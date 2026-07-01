@@ -1,0 +1,33 @@
+{
+  "name": "Kodbox",
+  "short_name": "Kodbox",
+  "description": "Çok-kiracılı modüler B2B SaaS platformu",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#532468",
+  "background_color": "#f7f8fa",
+  "lang": "tr",
+  "categories": ["business", "productivity"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Giriş Yap",
+      "url": "/giris",
+      "description": "Kodbox'a giriş yap"
+    }
+  ]
+}

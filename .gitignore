@@ -1,0 +1,27 @@
+node_modules/
+.pnpm-store/
+dist/
+build/
+.next/
+out/
+coverage/
+.turbo/
+
+# env / secrets (prd.md NFR — sırlar git'e girmez)
+.env
+.env.local
+.env.*.local
+apps/*/.env
+apps/*/.env.local
+
+# prisma generated client
+apps/api/src/generated/
+apps/api/prisma/generated/
+
+# TypeScript incremental build cache
+*.tsbuildinfo
+
+# logs / os
+*.log
+.DS_Store
+Thumbs.db

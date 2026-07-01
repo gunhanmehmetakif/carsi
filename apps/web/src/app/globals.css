@@ -1,0 +1,75 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+  Kodbox Core token'ları — DESIGN.md §2 (Light/Dark). Hex'ler birebir DESIGN.md'den
+  (renk uydurma yok — CLAUDE.md). Yapısal token'lar (boşluk/köşe/tipografi) Tailwind
+  config'te. Brand (Katman 2) token'ları misafir yüzeyinde BrandThemeProvider ile
+  enjekte edilecek (Faz 3+).
+*/
+:root {
+  /* Tipografi (DESIGN.md §4) — Geist/Inter sistem yedekli */
+  --font-display: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Geist Mono", "JetBrains Mono", ui-monospace, Menlo, monospace;
+
+  /* Köşe ölçeği (DESIGN.md §7) */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+
+  /* Core — Light (DESIGN.md §2.1) */
+  --core-bg: #f7f8fa;
+  --core-surface: #ffffff;
+  --core-surface-2: #f1f3f6;
+  --core-fg: #1a1d21;
+  --core-muted: #5b6470;
+  --core-border: #e2e5ea;
+  --core-border-strong: #cbd1da;
+  --core-accent: #532468;
+  --core-accent-hover: #431d54;
+  --core-accent-bright: #7e3fa0;
+  --core-accent-soft: #f3ebf8;
+  --core-accent-2: #0f766e;
+  --core-success: #15803d;
+  --core-success-soft: #e7f6ec;
+  --core-warn: #b45309;
+  --core-warn-soft: #fbf0e2;
+  --core-danger: #dc2626;
+  --core-danger-soft: #fcebeb;
+}
+
+[data-theme="dark"] {
+  /* Core — Dark (DESIGN.md §2.2) */
+  --core-bg: #0f1115;
+  --core-surface: #181b21;
+  --core-surface-2: #20242c;
+  --core-fg: #e8eaed;
+  --core-muted: #9aa3ae;
+  --core-border: #2a2f37;
+  --core-border-strong: #3a414b;
+  --core-accent: #c2a3e6;
+  --core-accent-hover: #8e4fb0;
+  --core-accent-bright: #7e3fa0;
+  --core-accent-soft: #251a33;
+  --core-accent-2: #2dd4bf;
+  --core-success: #4ade80;
+  --core-success-soft: #13251a;
+  --core-warn: #fbbf24;
+  --core-warn-soft: #2a2113;
+  --core-danger: #f87171;
+  --core-danger-soft: #2a1717;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--core-bg);
+    color: var(--core-fg);
+    font-family: var(--font-body);
+  }
+  * {
+    border-color: var(--core-border);
+  }
+}

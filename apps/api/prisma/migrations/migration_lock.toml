@@ -1,0 +1,2 @@
+# Bu dosya Prisma migration sağlayıcısını kilitler. Düzenlemeyin.
+provider = "postgresql"

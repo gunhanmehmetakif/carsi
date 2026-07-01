@@ -1,0 +1,461 @@
+// Kodbox — Prisma şeması (ÇEKİRDEK tablolar; SCHEMA.md §1-3).
+// Modül tabloları (qr_*, duyuru) Faz 0 kapsamı DIŞI — burada YOK.
+// Rezerve sözcükler: `user`, `grant` → PascalCase model + @@map (SCHEMA.md §0.0).
+// RLS politikaları Prisma migration'ıyla GELMEZ → ayrı raw SQL migration
+// (0002_rls) ile fail-closed USING+WITH CHECK uygulanır (SCHEMA.md §0.2, §7).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ----------------------------------------------------------------------------
+// Enum'lar (SCHEMA.md §0.3) — yalnız çekirdek tabloların kullandıkları.
+// Modül enum'ları (urun_durum, duyuru_durum, cagri_durum) Faz 0 dışı.
+// ----------------------------------------------------------------------------
+
+enum UserRol {
+  platform_admin
+  tenant_admin
+  tenant_user
+
+  @@map("user_rol")
+}
+
+enum TenantDurum {
+  aktif
+  donduruldu
+
+  @@map("tenant_durum")
+}
+
+enum TenantModuleDurum {
+  aktif
+  donduruldu
+  gizli
+  silindi
+
+  @@map("tenant_module_durum")
+}
+
+enum TokenTip {
+  kurulum
+  sifirlama
+
+  @@map("token_tip")
+}
+
+enum EmailDurum {
+  kuyrukta
+  gonderildi
+  basarisiz
+  dead_letter
+
+  @@map("email_durum")
+}
+
+enum AlertSeverity {
+  info
+  uyari
+  kritik
+
+  @@map("alert_severity")
+}
+
+enum TrashTur {
+  firma
+  modul_veri
+
+  @@map("trash_tur")
+}
+
+// ----------------------------------------------------------------------------
+// 1. Çekirdek — Kimlik & Firma
+// ----------------------------------------------------------------------------
+
+model Tenant {
+  id              String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ad              String
+  // Immutable; misafir subdomain'i + QR. TAM unique (soft-delete'te bile rezerve).
+  slug            String      @unique @db.Citext
+  logoUrl         String?     @map("logo_url")
+  kullaniciLimiti Int         @default(5) @map("kullanici_limiti")
+  durum           TenantDurum @default(aktif)
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime    @default(now()) @map("updated_at") @db.Timestamptz(6)
+  createdBy       String?     @map("created_by") @db.Uuid
+  updatedBy       String?     @map("updated_by") @db.Uuid
+  deletedAt       DateTime?   @map("deleted_at") @db.Timestamptz(6)
+
+  users         User[]
+  entitlements  Entitlement[]
+  tenantModules TenantModule[]
+  grants        Grant[]
+
+  @@index([durum])
+  @@map("tenant")
+}
+
+model User {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  // NULL = platform_admin (standart RLS ile erişilemez; yalnız bypass).
+  tenantId       String?   @map("tenant_id") @db.Uuid
+  // Giriş kimliği. Partial unique (WHERE deleted_at IS NULL) raw migration'da.
+  eposta         String    @db.Citext
+  ad             String
+  rol            UserRol
+  sifreHash      String?   @map("sifre_hash")
+  profilResimUrl String?   @map("profil_resim_url")
+  totpSecret     String?   @map("totp_secret")
+  ikiFaAktif     Boolean   @default(false) @map("iki_fa_aktif")
+  sonGirisAt     DateTime? @map("son_giris_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  createdBy      String?   @map("created_by") @db.Uuid
+  updatedBy      String?   @map("updated_by") @db.Uuid
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  tenant        Tenant?        @relation(fields: [tenantId], references: [id])
+  recoveryCodes RecoveryCode[]
+  authTokens    AuthToken[]
+  sessions      Session[]
+  grants        Grant[]
+
+  @@index([tenantId])
+  @@index([tenantId, deletedAt])
+  @@index([rol])
+  @@map("user")
+}
+
+model RecoveryCode {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  codeHash  String    @map("code_hash")
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@map("recovery_code")
+}
+
+model AuthToken {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tip       TokenTip
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("auth_token")
+}
+
+model Session {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  refreshTokenHash String    @unique @map("refresh_token_hash")
+  userAgent        String?   @map("user_agent")
+  ip               String?   @db.Inet
+  sonAktiviteAt    DateTime? @map("son_aktivite_at") @db.Timestamptz(6)
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([userId, revokedAt])
+  @@map("session")
+}
+
+// ----------------------------------------------------------------------------
+// 2. Yetkilendirme (İki Katman) — kayıt tutar; efektif yetki DB'de TUTULMAZ.
+// ----------------------------------------------------------------------------
+
+model Module {
+  id        String   @id // Manifest id (örn. "qr", "duyuru")
+  ad        String
+  aktif     Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  tenantModules TenantModule[]
+
+  @@map("module")
+}
+
+model TenantModule {
+  id        String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String            @map("tenant_id") @db.Uuid
+  moduleId  String            @map("module_id")
+  durum     TenantModuleDurum @default(aktif)
+  removedAt DateTime?         @map("removed_at") @db.Timestamptz(6)
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime          @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  module Module @relation(fields: [moduleId], references: [id])
+
+  @@unique([tenantId, moduleId])
+  @@index([tenantId])
+  @@map("tenant_module")
+}
+
+model Entitlement {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  capabilityKey String   @map("capability_key")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy     String?  @map("created_by") @db.Uuid
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, capabilityKey])
+  @@index([tenantId])
+  @@map("entitlement")
+}
+
+model Grant {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  capabilityKey String   @map("capability_key")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy     String?  @map("created_by") @db.Uuid
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@unique([userId, capabilityKey])
+  @@index([tenantId])
+  @@index([userId])
+  @@map("grant")
+}
+
+// ----------------------------------------------------------------------------
+// 3. Denetim, Çöp Kutusu, Bildirim, Operasyon
+// ----------------------------------------------------------------------------
+
+model AuditLog {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId     String?  @map("tenant_id") @db.Uuid
+  actorUserId  String?  @map("actor_user_id") @db.Uuid
+  action       String // Capability ile aynı 3-segment biçim
+  resourceType String?  @map("resource_type")
+  resourceId   String?  @map("resource_id")
+  oldValue     Json?    @map("old_value")
+  newValue     Json?    @map("new_value")
+  ip           String?  @db.Inet
+  isRlsBypass  Boolean  @default(false) @map("is_rls_bypass")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([tenantId, createdAt])
+  @@index([actorUserId])
+  @@index([action])
+  @@index([resourceType])
+  @@map("audit_log")
+}
+
+model TrashItem {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String?   @map("tenant_id") @db.Uuid
+  tur         TrashTur
+  resourceRef Json      @map("resource_ref")
+  deletedBy   String?   @map("deleted_by") @db.Uuid
+  deletedAt   DateTime  @default(now()) @map("deleted_at") @db.Timestamptz(6)
+  purgeAt     DateTime  @map("purge_at") @db.Timestamptz(6)
+  restoredAt  DateTime? @map("restored_at") @db.Timestamptz(6)
+
+  @@index([purgeAt])
+  @@index([tenantId])
+  @@index([tur])
+  @@map("trash_item")
+}
+
+model EmailTemplate {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  anahtar      String   @unique
+  ad           String
+  subject      String
+  html         String
+  placeholders String[]
+  updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  updatedBy    String?  @map("updated_by") @db.Uuid
+
+  @@map("email_template")
+}
+
+model EmailLog {
+  id              String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String?    @map("tenant_id") @db.Uuid
+  alici           String     @db.Citext
+  subject         String?
+  templateAnahtar String?    @map("template_anahtar")
+  durum           EmailDurum @default(kuyrukta)
+  deneme          Int        @default(0)
+  hata            String?
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  sentAt          DateTime?  @map("sent_at") @db.Timestamptz(6)
+
+  @@index([durum])
+  @@index([tenantId, createdAt])
+  @@map("email_log")
+}
+
+model IntegrationSetting {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kanal     String   @unique
+  config    Json
+  aktif     Boolean  @default(false)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  updatedBy String?  @map("updated_by") @db.Uuid
+
+  @@map("integration_setting")
+}
+
+model SystemAlert {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  severity       AlertSeverity
+  kaynak         String?
+  mesaj          String
+  acknowledgedAt DateTime?     @map("acknowledged_at") @db.Timestamptz(6)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([acknowledgedAt, createdAt])
+  @@map("system_alert")
+}
+
+// ----------------------------------------------------------------------------
+// 4. Modül: QR Dijital Menü (SCHEMA.md §4) — tenant-bağlı + fail-closed RLS.
+// tenantId scalar (Prisma relation Tenant modelini şişirmemek için); FK migration'da.
+// ----------------------------------------------------------------------------
+
+enum UrunDurum {
+  gorunur
+  tukendi
+  gizli
+
+  @@map("urun_durum")
+}
+
+enum DuyuruDurum {
+  aktif
+  taslak
+
+  @@map("duyuru_durum")
+}
+
+enum CagriDurum {
+  yeni
+  ilgilenildi
+
+  @@map("cagri_durum")
+}
+
+model QrKategori {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String    @map("tenant_id") @db.Uuid
+  ad        String
+  sira      Int       @default(0)
+  gorunur   Boolean   @default(true)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  urunler QrUrun[]
+
+  @@index([tenantId])
+  @@index([tenantId, sira])
+  @@map("qr_kategori")
+}
+
+model QrUrun {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  kategoriId String    @map("kategori_id") @db.Uuid
+  ad         String
+  aciklama   String?
+  fiyat      Decimal   @db.Decimal(10, 2)
+  gorselUrl  String?   @map("gorsel_url")
+  durum      UrunDurum @default(gorunur)
+  sira       Int       @default(0)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  createdBy  String?   @map("created_by") @db.Uuid
+  updatedBy  String?   @map("updated_by") @db.Uuid
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  kategori QrKategori @relation(fields: [kategoriId], references: [id])
+
+  @@index([tenantId])
+  @@index([kategoriId])
+  @@index([tenantId, durum])
+  @@map("qr_urun")
+}
+
+model QrMasa {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String    @map("tenant_id") @db.Uuid
+  ad        String
+  masaKodu  String    @map("masa_kodu")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  cagrilar QrGarsonCagri[]
+
+  @@unique([tenantId, masaKodu])
+  @@index([tenantId])
+  @@map("qr_masa")
+}
+
+model QrGarsonCagri {
+  id        String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String     @map("tenant_id") @db.Uuid
+  masaId    String     @map("masa_id") @db.Uuid
+  durum     CagriDurum @default(yeni)
+  handledBy String?    @map("handled_by") @db.Uuid
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  handledAt DateTime?  @map("handled_at") @db.Timestamptz(6)
+
+  masa QrMasa @relation(fields: [masaId], references: [id])
+
+  @@index([tenantId])
+  @@index([tenantId, durum])
+  @@map("qr_garson_cagri")
+}
+
+// ----------------------------------------------------------------------------
+// 5. Modül: Duyuru (SCHEMA.md §5) — cross-module kapı: aktifDuyurulariGetir(tenantId)
+// ----------------------------------------------------------------------------
+
+model Duyuru {
+  id        String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String      @map("tenant_id") @db.Uuid
+  baslik    String
+  icerik    String?
+  durum     DuyuruDurum @default(taslak)
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime    @default(now()) @map("updated_at") @db.Timestamptz(6)
+  createdBy String?     @map("created_by") @db.Uuid
+  updatedBy String?     @map("updated_by") @db.Uuid
+  deletedAt DateTime?   @map("deleted_at") @db.Timestamptz(6)
+
+  @@index([tenantId])
+  @@index([tenantId, durum])
+  @@map("duyuru")
+}

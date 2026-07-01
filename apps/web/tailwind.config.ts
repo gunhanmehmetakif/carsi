@@ -1,0 +1,64 @@
+import type { Config } from "tailwindcss";
+
+/**
+ * Tailwind teması DESIGN.md token'larına bağlanır (renk/font UYDURMA — CLAUDE.md).
+ * Renkler globals.css'teki CSS değişkenlerinden gelir (light/dark + ileride brand).
+ */
+const config: Config = {
+  darkMode: ["class", '[data-theme="dark"]'],
+  content: [
+    "./src/**/*.{ts,tsx}",
+    "../../packages/*/src/**/*.{ts,tsx}",
+  ],
+  theme: {
+    extend: {
+      colors: {
+        core: {
+          bg: "var(--core-bg)",
+          surface: "var(--core-surface)",
+          "surface-2": "var(--core-surface-2)",
+          fg: "var(--core-fg)",
+          muted: "var(--core-muted)",
+          border: "var(--core-border)",
+          "border-strong": "var(--core-border-strong)",
+          accent: "var(--core-accent)",
+          "accent-hover": "var(--core-accent-hover)",
+          "accent-bright": "var(--core-accent-bright)",
+          "accent-soft": "var(--core-accent-soft)",
+          "accent-2": "var(--core-accent-2)",
+          success: "var(--core-success)",
+          "success-soft": "var(--core-success-soft)",
+          warn: "var(--core-warn)",
+          "warn-soft": "var(--core-warn-soft)",
+          danger: "var(--core-danger)",
+          "danger-soft": "var(--core-danger-soft)",
+        },
+      },
+      borderRadius: {
+        sm: "6px", // --radius-sm
+        md: "10px", // --radius-md
+        lg: "16px", // --radius-lg
+      },
+      fontFamily: {
+        display: ["var(--font-display)"],
+        body: ["var(--font-body)"],
+        mono: ["var(--font-mono)"],
+      },
+      spacing: {
+        // DESIGN.md §6 boşluk ölçeği (8px tabanlı, 4px ara adım)
+        "1": "4px",
+        "2": "8px",
+        "3": "12px",
+        "4": "16px",
+        "6": "24px",
+        "8": "32px",
+        "12": "48px",
+        "16": "64px",
+        "24": "96px",
+      },
+    },
+  },
+  plugins: [require("tailwindcss-animate")],
+};
+
+export default config;

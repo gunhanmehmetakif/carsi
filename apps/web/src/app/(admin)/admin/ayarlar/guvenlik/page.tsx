@@ -1,0 +1,609 @@
+'use client';
+
+/**
+ * /admin/ayarlar/guvenlik — 2FA enrollment + kurtarma kodları + şifre değiştir.
+ * FRONTEND.md §6.B.11.
+ * Akış: meApi.twoFaEnroll → QR göster → OtpInput doğrula (twoFaVerify) →
+ * kurtarma kodları (twoFaRecovery) göster → indir/kopyala.
+ * Şifre değiştir: RHF+zod, setError ile alan hatası eşleme.
+ */
+
+import * as React from 'react';
+import QRCode from 'qrcode';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { toast } from 'sonner';
+import {
+  ShieldCheck,
+  ShieldOff,
+  ShieldAlert,
+  Eye,
+  EyeOff,
+  Copy,
+  Download,
+  RefreshCw,
+  Check,
+} from 'lucide-react';
+import { PageHeader } from '@/components/core/PageHeader';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Spinner } from '@/components/ui/spinner';
+import { OtpInput } from '@/components/ui/otp-input';
+import { Badge } from '@/components/ui/badge';
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from '@/components/ui/card';
+import {
+  Form,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormControl,
+  FormMessage,
+} from '@/components/ui/form';
+import { Separator } from '@/components/ui/separator';
+import { meApi } from '@/lib/api/endpoints';
+import { apiFetch } from '@/lib/api/client';
+import { queryKeys } from '@/lib/query/keys';
+
+// ── Tip tanımları ─────────────────────────────────────────────────────────────
+
+type EnrollAdim = 'baslangic' | 'qr-goster' | 'kodlar-goster';
+
+// ── Şifre şeması ──────────────────────────────────────────────────────────────
+
+const sifreSchema = z
+  .object({
+    eskiSifre: z.string().min(1, 'Mevcut şifre zorunludur'),
+    yeniSifre: z
+      .string()
+      .min(8, 'En az 8 karakter olmalıdır')
+      .regex(/[A-Z]/, 'En az bir büyük harf içermelidir')
+      .regex(/[0-9]/, 'En az bir rakam içermelidir'),
+    yeniSifreTekrar: z.string().min(1, 'Şifre tekrarı zorunludur'),
+  })
+  .refine((d) => d.yeniSifre === d.yeniSifreTekrar, {
+    message: 'Şifreler eşleşmiyor',
+    path: ['yeniSifreTekrar'],
+  });
+
+type SifreForm = z.infer<typeof sifreSchema>;
+
+// ── Yardımcı: şifre input ─────────────────────────────────────────────────────
+
+function SifreInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
+  const [goster, setGoster] = React.useState(false);
+  return (
+    <div className="relative">
+      <Input type={goster ? 'text' : 'password'} {...props} />
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label={goster ? 'Şifreyi gizle' : 'Şifreyi göster'}
+        className="absolute right-3 top-1/2 -translate-y-1/2 text-core-muted hover:text-core-fg"
+        onClick={() => setGoster((v) => !v)}
+      >
+        {goster ? (
+          <EyeOff className="h-4 w-4" aria-hidden />
+        ) : (
+          <Eye className="h-4 w-4" aria-hidden />
+        )}
+      </button>
+    </div>
+  );
+}
+
+// ── Kurtarma Kodları bileşeni ─────────────────────────────────────────────────
+
+function KurtarmaKodlari({
+  kodlar,
+  onKapat,
+}: {
+  kodlar: string[];
+  onKapat?: () => void;
+}) {
+  const [kopyalandi, setKopyalandi] = React.useState(false);
+
+  function kopyala() {
+    navigator.clipboard.writeText(kodlar.join('\n')).then(() => {
+      setKopyalandi(true);
+      setTimeout(() => setKopyalandi(false), 2000);
+    });
+  }
+
+  function indir() {
+    const blob = new Blob([kodlar.join('\n')], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'kodbox-2fa-kurtarma-kodlari.txt';
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="rounded-md border border-core-warn bg-core-warn-soft p-3">
+        <p className="text-sm font-medium text-core-warn">
+          Bu kodları güvenli bir yere kaydedin — bir kaha gösterilmeyecek.
+        </p>
+        <p className="mt-0.5 text-xs text-core-muted">
+          Telefonunuzu kaybederseniz bu kodlarla hesabınıza erişebilirsiniz.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {kodlar.map((kod, i) => (
+          <code
+            key={i}
+            className="rounded-sm bg-core-surface-2 px-2 py-1.5 text-center font-mono text-sm tracking-widest text-core-fg"
+          >
+            {kod}
+          </code>
+        ))}
+      </div>
+
+      <div className="flex gap-2">
+        <Button variant="secondary" size="sm" onClick={kopyala}>
+          {kopyalandi ? (
+            <Check className="mr-1.5 h-4 w-4 text-core-success" />
+          ) : (
+            <Copy className="mr-1.5 h-4 w-4" />
+          )}
+          {kopyalandi ? 'Kopyalandı' : 'Kopyala'}
+        </Button>
+        <Button variant="secondary" size="sm" onClick={indir}>
+          <Download className="mr-1.5 h-4 w-4" />
+          İndir
+        </Button>
+        {onKapat && (
+          <Button variant="ghost" size="sm" onClick={onKapat} className="ml-auto">
+            Tamam
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Ana bileşen ───────────────────────────────────────────────────────────────
+
+export default function AdminAyarlarGuvenlikPage() {
+  const qc = useQueryClient();
+
+  // Kullanıcı bilgisi → 2FA durumu
+  const { data: me, isLoading: meYukleniyor } = useQuery({
+    queryKey: queryKeys.me(),
+    queryFn: () => meApi.get(),
+  });
+
+  // 2FA enrollment state machine
+  const [adim, setAdim] = React.useState<EnrollAdim>('baslangic');
+  const [enrollData, setEnrollData] = React.useState<{
+    otpauthUri: string;
+    secret: string;
+  } | null>(null);
+  const [otpKodu, setOtpKodu] = React.useState('');
+  const [kurtarmaKodlari, setKurtarmaKodlari] = React.useState<string[] | null>(null);
+  const [kurtarmaKodlariniGoster, setKurtarmaKodlariniGoster] = React.useState(false);
+
+  // 2FA enroll mutation
+  const { mutate: enrollMutation, isPending: enrollPending } = useMutation({
+    mutationFn: () => meApi.twoFaEnroll(),
+    onSuccess: (data) => {
+      setEnrollData(data);
+      setOtpKodu('');
+      setAdim('qr-goster');
+    },
+    onError: () => {
+      toast.error('2FA başlatılamadı', { duration: Infinity });
+    },
+  });
+
+  // 2FA verify mutation
+  const { mutate: verifyMutation, isPending: verifyPending } = useMutation({
+    mutationFn: (kod: string) => meApi.twoFaVerify({ kod }),
+    onSuccess: async () => {
+      // Kurtarma kodlarını al
+      try {
+        const recovery = await meApi.twoFaRecovery();
+        setKurtarmaKodlari(recovery.kodlar);
+        setAdim('kodlar-goster');
+        qc.invalidateQueries({ queryKey: queryKeys.me() });
+        toast.success('2FA başarıyla etkinleştirildi');
+      } catch {
+        toast.error('Kurtarma kodları alınamadı', { duration: Infinity });
+      }
+    },
+    onError: () => {
+      toast.error('Kod doğrulanamadı. Lütfen tekrar deneyin.', {
+        duration: Infinity,
+      });
+    },
+  });
+
+  // Kurtarma kodları yenile
+  const { mutate: yenileKodlar, isPending: yenilePending } = useMutation({
+    mutationFn: () => meApi.twoFaRecovery(),
+    onSuccess: (data) => {
+      setKurtarmaKodlari(data.kodlar);
+      setKurtarmaKodlariniGoster(true);
+      toast.success('Kurtarma kodları yenilendi');
+    },
+    onError: () => {
+      toast.error('Kurtarma kodları yenilenemedi', { duration: Infinity });
+    },
+  });
+
+  // 2FA kaldır (DELETE /me/2fa — prd.md 2FA kaldırma)
+  const { mutate: kaldir2fa, isPending: kaldirPending } = useMutation({
+    mutationFn: () => apiFetch('/me/2fa', { method: 'DELETE' }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.me() });
+      setAdim('baslangic');
+      setEnrollData(null);
+      setKurtarmaKodlari(null);
+      toast.success('İki Adımlı Doğrulama kaldırıldı');
+    },
+    onError: () => {
+      toast.error('2FA kaldırılamadı', { duration: Infinity });
+    },
+  });
+
+  // Şifre formu
+  const sifreForm = useForm<SifreForm>({
+    resolver: zodResolver(sifreSchema),
+    defaultValues: { eskiSifre: '', yeniSifre: '', yeniSifreTekrar: '' },
+  });
+
+  const { mutate: sifreDegistir, isPending: sifrePending } = useMutation({
+    mutationFn: meApi.changeSifre,
+    onSuccess: () => {
+      sifreForm.reset();
+      toast.success('Şifre başarıyla güncellendi');
+    },
+    onError: (err: Error) => {
+      const msg = err.message ?? '';
+      if (
+        msg.toLowerCase().includes('eski') ||
+        msg.toLowerCase().includes('mevcut') ||
+        msg.toLowerCase().includes('incorrect') ||
+        msg.toLowerCase().includes('yanlis')
+      ) {
+        sifreForm.setError('eskiSifre', { message: 'Mevcut şifre hatalı.' });
+      } else {
+        toast.error('Şifre güncellenemedi', { description: msg, duration: Infinity });
+      }
+    },
+  });
+
+  const ikiFaAktif = me?.ikiFaAktif ?? false;
+
+  // QR kodu CLIENT-SIDE üretilir — otpauthUri (TOTP secret içerir) asla harici
+  // bir servise gönderilmez (bkz. eski chart.googleapis.com anti-pattern).
+  const [qrDataUrl, setQrDataUrl] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!enrollData) {
+      setQrDataUrl(null);
+      return;
+    }
+    let iptal = false;
+    QRCode.toDataURL(enrollData.otpauthUri, { width: 200, margin: 1 })
+      .then((url) => {
+        if (!iptal) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (!iptal) setQrDataUrl(null);
+      });
+    return () => {
+      iptal = true;
+    };
+  }, [enrollData]);
+
+  return (
+    <div className="space-y-8 max-w-2xl">
+      <PageHeader
+        baslik="Güvenlik"
+        aciklama="İki adımlı doğrulama ve şifre yönetimi."
+      />
+
+      {/* ── 2FA Bölümü ─────────────────────────────────────────────────── */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              {ikiFaAktif ? (
+                <ShieldCheck className="h-5 w-5 text-core-success" />
+              ) : (
+                <ShieldOff className="h-5 w-5 text-core-muted" />
+              )}
+              <CardTitle className="text-base">İki Adımlı Doğrulama (2FA)</CardTitle>
+            </div>
+            {meYukleniyor ? null : (
+              <Badge variant={ikiFaAktif ? 'aktif' : 'pasif'} dot>
+                {ikiFaAktif ? 'Aktif' : 'Pasif'}
+              </Badge>
+            )}
+          </div>
+          <CardDescription>
+            Kimlik doğrulayıcı uygulamasıyla (Google Authenticator, Authy vb.) hesabınızı
+            koruyun. Yıkıcı işlemler 2FA kodu gerektirir.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {/* Adım 1: Başlangıç */}
+          {adim === 'baslangic' && !kurtarmaKodlariniGoster && (
+            <>
+              {!ikiFaAktif ? (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2 rounded-md border border-core-border bg-core-surface-2 p-3">
+                    <ShieldAlert className="h-4 w-4 shrink-0 text-core-warn" />
+                    <p className="text-sm text-core-muted">
+                      2FA henüz etkinleştirilmedi. Yıkıcı işlemler için gereklidir.
+                    </p>
+                  </div>
+                  <Button
+                    onClick={() => enrollMutation()}
+                    disabled={enrollPending}
+                    size="md"
+                  >
+                    {enrollPending ? (
+                      <>
+                        <Spinner className="h-4 w-4" />
+                        Hazırlanıyor…
+                      </>
+                    ) : (
+                      'Etkinleştir'
+                    )}
+                  </Button>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <p className="text-sm text-core-muted">
+                    2FA aktif. Yıkıcı işlemlerde kimlik doğrulayıcı uygulamanızdan 6
+                    haneli kodu girmeniz istenir.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => yenileKodlar()}
+                      disabled={yenilePending}
+                    >
+                      {yenilePending ? (
+                        <Spinner className="h-4 w-4" />
+                      ) : (
+                        <RefreshCw className="mr-1.5 h-4 w-4" />
+                      )}
+                      Kurtarma Kodlarını Yenile
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => kaldir2fa()}
+                      disabled={kaldirPending}
+                    >
+                      {kaldirPending ? <Spinner className="h-4 w-4" /> : null}
+                      2FA'yı Kaldır
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+
+          {/* Kurtarma kodları yenilendi göster */}
+          {adim === 'baslangic' && kurtarmaKodlariniGoster && kurtarmaKodlari && (
+            <KurtarmaKodlari
+              kodlar={kurtarmaKodlari}
+              onKapat={() => setKurtarmaKodlariniGoster(false)}
+            />
+          )}
+
+          {/* Adım 2: QR kod göster + OTP doğrula */}
+          {adim === 'qr-goster' && enrollData && (
+            <div className="space-y-5">
+              <div>
+                <p className="mb-3 text-sm text-core-muted">
+                  Kimlik doğrulayıcı uygulamanızla aşağıdaki QR kodu tarayın, ardından
+                  gösterilen 6 haneli kodu girin.
+                </p>
+                <div className="flex flex-col items-start gap-4 sm:flex-row">
+                  {/* QR Kodu — client-side üretilir (data URL), harici istek YOK */}
+                  {qrDataUrl ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={qrDataUrl}
+                      alt="2FA QR Kodu"
+                      width={200}
+                      height={200}
+                      className="rounded-md border border-core-border bg-white p-2"
+                    />
+                  ) : (
+                    <div className="flex h-[200px] w-[200px] items-center justify-center rounded-md border border-core-border bg-white">
+                      <Spinner className="h-6 w-6" />
+                    </div>
+                  )}
+                  {/* Manuel giriş */}
+                  <div className="flex flex-col gap-2">
+                    <p className="text-xs font-medium uppercase tracking-[0.08em] text-core-muted">
+                      Manuel Kod
+                    </p>
+                    <code className="rounded-sm bg-core-surface-2 px-3 py-2 font-mono text-sm tracking-widest text-core-fg break-all">
+                      {enrollData.secret}
+                    </code>
+                    <p className="text-xs text-core-muted">
+                      QR kodu okutamazsanız bu kodu manuel olarak girin.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <Separator />
+
+              <div className="space-y-3">
+                <p className="text-sm text-core-muted">
+                  Uygulamanın gösterdiği 6 haneli kodu girin:
+                </p>
+                <OtpInput
+                  value={otpKodu}
+                  onChange={setOtpKodu}
+                  disabled={verifyPending}
+                />
+                <div className="flex gap-2">
+                  <Button
+                    onClick={() => verifyMutation(otpKodu)}
+                    disabled={otpKodu.length !== 6 || verifyPending}
+                    size="md"
+                  >
+                    {verifyPending ? (
+                      <>
+                        <Spinner className="h-4 w-4" />
+                        Doğrulanıyor…
+                      </>
+                    ) : (
+                      'Doğrula ve Etkinleştir'
+                    )}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="md"
+                    onClick={() => {
+                      setAdim('baslangic');
+                      setEnrollData(null);
+                      setOtpKodu('');
+                    }}
+                    disabled={verifyPending}
+                  >
+                    İptal
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Adım 3: Kurtarma kodlarını göster */}
+          {adim === 'kodlar-goster' && kurtarmaKodlari && (
+            <div className="space-y-4">
+              <div>
+                <p className="mb-1 text-sm font-semibold text-core-fg">
+                  2FA etkinleştirildi!
+                </p>
+                <p className="text-sm text-core-muted">
+                  Aşağıdaki kurtarma kodlarını güvenli bir yere kaydedin.
+                </p>
+              </div>
+              <KurtarmaKodlari
+                kodlar={kurtarmaKodlari}
+                onKapat={() => {
+                  setAdim('baslangic');
+                  setKurtarmaKodlari(null);
+                }}
+              />
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* ── Şifre Değiştir ────────────────────────────────────────────────── */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Şifre Değiştir</CardTitle>
+          <CardDescription>
+            En az 8 karakter, bir büyük harf ve bir rakam içermelidir.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Form {...sifreForm}>
+            <form
+              onSubmit={sifreForm.handleSubmit((data) =>
+                sifreDegistir({
+                  eskiSifre: data.eskiSifre,
+                  yeniSifre: data.yeniSifre,
+                }),
+              )}
+              className="space-y-4"
+            >
+              <FormField
+                control={sifreForm.control}
+                name="eskiSifre"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>
+                      Mevcut Şifre <span className="text-core-danger">*</span>
+                    </FormLabel>
+                    <FormControl>
+                      <SifreInput
+                        placeholder="Mevcut şifreniz"
+                        autoComplete="current-password"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={sifreForm.control}
+                name="yeniSifre"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>
+                      Yeni Şifre <span className="text-core-danger">*</span>
+                    </FormLabel>
+                    <FormControl>
+                      <SifreInput
+                        placeholder="En az 8 karakter"
+                        autoComplete="new-password"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={sifreForm.control}
+                name="yeniSifreTekrar"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>
+                      Yeni Şifre (Tekrar) <span className="text-core-danger">*</span>
+                    </FormLabel>
+                    <FormControl>
+                      <SifreInput
+                        placeholder="Şifreyi tekrar girin"
+                        autoComplete="new-password"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <div className="flex justify-end pt-1">
+                <Button type="submit" size="md" disabled={sifrePending}>
+                  {sifrePending ? (
+                    <>
+                      <Spinner className="h-4 w-4" />
+                      Güncelleniyor…
+                    </>
+                  ) : (
+                    'Şifreyi Güncelle'
+                  )}
+                </Button>
+              </div>
+            </form>
+          </Form>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
