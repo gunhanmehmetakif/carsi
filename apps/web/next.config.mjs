@@ -1,6 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Docker/Coolify: kendi kendine yeten (self-contained) sunucu çıktısı
+  // → .next/standalone; imaj küçük, node_modules taşımaya gerek yok.
+  output: "standalone",
   // Workspace paketleri kaynak TS olarak tüketilir (build adımı yok).
   transpilePackages: ["@kodbox/shared-types", "@kodbox/module-contract"],
 };

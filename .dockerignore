@@ -1,0 +1,30 @@
+# Docker build context'ini küçük tut — build çıktıları ve yerel dosyalar imaja girmesin.
+# (Build zaten imaj içinde yeniden yapılır; bunlar kopyalanırsa yavaşlar/çakışır.)
+
+**/node_modules
+**/.next
+**/.turbo
+**/dist
+**/build
+**/out
+**/coverage
+
+# generated prisma client (build sırasında yeniden üretilir)
+apps/api/src/generated
+apps/api/prisma/generated
+
+# env / sırlar (imaja asla girmez; env Coolify secret'tan gelir)
+**/.env
+**/.env.*
+!**/.env.example
+
+# yerel geliştirme / doküman / medya (deploy'a gerekmez)
+dosyalar
+db/init
+docker-compose.yml
+*.log
+.git
+.gitignore
+.DS_Store
+Thumbs.db
+**/*.tsbuildinfo
