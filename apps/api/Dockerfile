@@ -24,20 +24,20 @@ COPY packages/capability/package.json      packages/capability/package.json
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm install --frozen-lockfile --fetch-retries=5
 
-# --- 2) Build (prisma client üret + nest build) ---
+# --- 2) Build (prisma client üret + nest build) — SON İMAJ ---
+# Ayrı bir "runner" aşaması + `COPY --from=build /app ./` KULLANMIYORUZ:
+# o kopya, pnpm'in symlink'li node_modules deposunu (~2 GB, yüz binlerce dosya)
+# ikinci bir katmana taşıyor ve Coolify sunucusunda bu adım tekrar tekrar
+# sessizce ölüyordu (disk/süre). build aşaması zaten çalışma zamanı için
+# gereken her şeye (node_modules + dist + prisma client + openssl) sahip;
+# onu doğrudan final imaj yapıyoruz.
 FROM deps AS build
+ENV NODE_ENV=production
 COPY . .
 RUN pnpm --filter @kodbox/api prisma:generate \
  && pnpm --filter @kodbox/api build
-
-# --- 3) Runner ---
-# node_modules'ü olduğu gibi taşırız: hem çalışma zamanı hem de Coolify'ın
-# pre-deploy adımında `prisma migrate deploy` (prisma CLI) çalışabilsin diye.
-FROM base AS runner
-ENV NODE_ENV=production
-COPY --from=build /app ./
 WORKDIR /app/apps/api
 EXPOSE 3001
-# Migration'ı Coolify "Pre-deployment Command" ile ayrı çalıştır (aşağıdaki nota bak):
+# Migration'ı Coolify "Pre-deployment Command" ile ayrı çalıştır:
 #   pnpm --filter @kodbox/api migrate:deploy
 CMD ["node", "dist/main.js"]
