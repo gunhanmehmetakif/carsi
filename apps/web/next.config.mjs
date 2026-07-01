@@ -5,7 +5,7 @@ const nextConfig = {
   // → .next/standalone; imaj küçük, node_modules taşımaya gerek yok.
   output: "standalone",
   // Workspace paketleri kaynak TS olarak tüketilir (build adımı yok).
-  transpilePackages: ["@kodbox/shared-types", "@kodbox/module-contract"],
+  transpilePackages: ["@kodbox/shared-types", "@kodbox/module-contract", "@kodbox/capability"],
 };
 
 export default nextConfig;
