@@ -21,7 +21,8 @@ COPY apps/web/package.json            apps/web/package.json
 COPY packages/shared-types/package.json    packages/shared-types/package.json
 COPY packages/module-contract/package.json packages/module-contract/package.json
 COPY packages/capability/package.json      packages/capability/package.json
-RUN pnpm install --frozen-lockfile
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
+    pnpm install --frozen-lockfile --fetch-retries=5
 
 # --- 2) Build (prisma client üret + nest build) ---
 FROM deps AS build
