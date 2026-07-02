@@ -33,7 +33,9 @@ ENV NEXT_PUBLIC_API_BASE=$NEXT_PUBLIC_API_BASE \
     NEXT_PUBLIC_APP_DOMAIN=$NEXT_PUBLIC_APP_DOMAIN \
     APP_BUILD_ID=$APP_BUILD_ID
 COPY . .
-RUN pnpm --filter @kodbox/web build
+# @kodbox/capability artık dist'ten yayınlanıyor → web build'inden önce derle.
+RUN pnpm --filter @kodbox/capability build \
+ && pnpm --filter @kodbox/web build
 
 # --- 3) Runner (standalone) ---
 FROM base AS runner

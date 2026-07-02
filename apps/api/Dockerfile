@@ -34,7 +34,10 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
 FROM deps AS build
 ENV NODE_ENV=production
 COPY . .
-RUN pnpm --filter @kodbox/api prisma:generate \
+# @kodbox/capability runtime'da require edilir → derlenmiş JS (dist) şart.
+# (module-contract/shared-types API'de yalnız `import type` → runtime gerekmez.)
+RUN pnpm --filter @kodbox/capability build \
+ && pnpm --filter @kodbox/api prisma:generate \
  && pnpm --filter @kodbox/api build
 WORKDIR /app/apps/api
 EXPOSE 3001
