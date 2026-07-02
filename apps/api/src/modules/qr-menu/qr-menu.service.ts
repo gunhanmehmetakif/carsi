@@ -393,7 +393,8 @@ export class QrMenuService implements OnModuleInit, OnModuleDestroy {
 
   private misafirUrl(slug: string, masaKodu: string): string {
     const appDomain = process.env.APP_DOMAIN ?? "kodbox.com.tr";
-    return `https://${slug}.${appDomain}/menu/${masaKodu}`;
+    // Path-based misafir yüzeyi: tek proxy'li subdomain + firma slug'ı path'te.
+    return `https://qr.${appDomain}/${slug}/menu/${masaKodu}`;
   }
 
   private async getTenantSlug(tenantId: string): Promise<string> {

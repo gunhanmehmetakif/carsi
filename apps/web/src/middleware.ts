@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { resolveHost } from "@/lib/host/resolve";
+import { resolveHost, slugFromGuestPath } from "@/lib/host/resolve";
 
 /**
  * middleware.ts — Host→tenant çözümleme + JWT auth guard + rol soft-redirect
@@ -25,10 +25,11 @@ export function middleware(req: NextRequest): NextResponse {
   const { pathname } = req.nextUrl;
   const host = resolveHost(req.headers.get("host"));
 
-  // 1) Misafir yüzey ({slug}.) — auth aranmaz; firma host'tan çözülür.
+  // 1) Misafir yüzey (qr.) — auth aranmaz; firma slug'ı PATH'ten çözülür.
   if (host.kind === "guest") {
     const res = NextResponse.next();
-    if (host.slug) res.headers.set("x-kodbox-tenant-slug", host.slug);
+    const slug = slugFromGuestPath(pathname);
+    if (slug) res.headers.set("x-kodbox-tenant-slug", slug);
     return res;
   }
 

@@ -4,7 +4,7 @@
  * id         : "qr"  (capability öneki, DB module.id)
  * Panel route: /qr-menu/*   (Türkçe slug, FRONTEND.md §3.1)
  * API öneki  : /qr          (MODULE-STANDARD §1.13)
- * Misafir    : /menu        ({slug}.kodbox.com.tr/menu/[masaKodu])
+ * Misafir    : /menu        (qr.kodbox.com.tr/{slug}/menu/[masaKodu])
  */
 import type { ModuleManifest } from "@kodbox/module-contract";
 
@@ -71,7 +71,7 @@ export const manifest: ModuleManifest = {
   dosyaGorunurluk: "public",
 
   misafirYuzey: {
-    yolOneki: "/menu", // {slug}.kodbox.com.tr/menu/[masaKodu]
+    yolOneki: "/menu", // qr.kodbox.com.tr/{slug}/menu/[masaKodu]
     publicVeri: ["menu", "kategori", "urun"],
     yazmaEylemleri: ["garson_cagri.olustur"], // Yalnız entitlement açıksa
   },

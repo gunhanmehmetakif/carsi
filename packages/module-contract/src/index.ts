@@ -42,7 +42,7 @@ export interface ModuleSidebar {
  * Modül misafir yüzeyi sunmuyorsa manifest'te `misafirYuzey: null`.
  */
 export interface ModuleMisafirYuzey {
-  /** Misafir yol öneki, örn. "/menu" → {slug}.kodbox.com.tr/menu/... */
+  /** Misafir yol öneki, örn. "/menu" → qr.kodbox.com.tr/{slug}/menu/... */
   yolOneki: string;
   /** Public (misafire açık) veri kümeleri, örn. ["menu", "kategori", "urun"]. */
   publicVeri: string[];

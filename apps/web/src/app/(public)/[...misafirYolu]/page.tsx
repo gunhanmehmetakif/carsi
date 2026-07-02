@@ -1,13 +1,13 @@
 'use client';
 
 /**
- * Misafir QR Dijital Menü — {firmaSlug}.kodbox.com.tr/menu/[masaKodu]
+ * Misafir QR Dijital Menü — qr.kodbox.com.tr/{firmaSlug}/menu/[masaKodu]
  * (FRONTEND.md §6.G, §5.5; DESIGN.md §9-10; prd.md "Anonim/public erişim").
  *
  * Katman 2 — Tenant-Branded Surface:
  *   firma --brand-* token'larını override eder; yapı ve erişilebilirlik sabittir.
  *
- * Yol şeması: misafirYolu[0] = 'menu', misafirYolu[1] = masaKodu.
+ * Yol şeması: misafirYolu[0] = firmaSlug, [1] = 'menu', [2] = masaKodu.
  * Diğer yollar → nazik 404.
  *
  * Auth yok; publicApi kullanılır; garson çağır = cooldown + localStorage.
@@ -23,7 +23,6 @@ import { BrandThemeProvider } from '@/components/core/BrandThemeProvider';
 import { Skeleton } from '@/components/ui/skeleton';
 import { publicApi } from '@/lib/api/endpoints';
 import { queryKeys } from '@/lib/query/keys';
-import { resolveHost } from '@/lib/host/resolve';
 
 // ── Core misafir sabit palet (DESIGN.md §3.3) ─────────────────────────────────
 // Tenant katmanında DEĞİŞMEZ; dark mode'dan bağımsız (misafir yüzeyi her zaman
@@ -187,19 +186,18 @@ export default function MisafirMenuPage() {
     ? params.misafirYolu
     : [];
 
-  // Yol ayrıştırma: yalnız 'menu/[masaKodu]' desteklenir
+  // Yol ayrıştırma: yalnız '{slug}/menu/{masaKodu}' desteklenir
   const isMenuRoute =
-    misafirYolu[0] === 'menu' && misafirYolu.length === 2;
-  const masaKodu: string | null = isMenuRoute ? (misafirYolu[1] ?? null) : null;
+    misafirYolu.length === 3 && misafirYolu[1] === 'menu';
+  const masaKodu: string | null = isMenuRoute ? (misafirYolu[2] ?? null) : null;
 
-  // Tenant slug — window.location.host'un subdomain'inden çözülür (C5). Web
-  // sabit bir API domain'ine fetch yaptığından Host header'ı backend'de
-  // gerçek tenant'ı yansıtmayabilir; bu yüzden açık `x-kodbox-tenant-slug`
-  // header'ı gönderilir (bkz. lib/api/endpoints.ts publicApi).
-  const tenantSlug = React.useMemo<string | undefined>(() => {
-    if (typeof window === 'undefined') return undefined;
-    return resolveHost(window.location.host).slug;
-  }, []);
+  // Tenant slug — path'in ilk segmentinden gelir (qr.kodbox.com.tr/{slug}/menu/..).
+  // Web sabit bir API domain'ine fetch yaptığından Host backend'de gerçek tenant'ı
+  // yansıtmaz; bu yüzden slug açık `x-kodbox-tenant-slug` header'ı ile gönderilir
+  // (bkz. lib/api/endpoints.ts publicApi).
+  const tenantSlug: string | undefined = isMenuRoute
+    ? (misafirYolu[0] ?? undefined)
+    : undefined;
 
   // ── Aktif kategori + garson çağır durumu ──────────────────────────────────────
   const [aktifKategoriId, setAktifKategoriId] = React.useState<string | null>(null);

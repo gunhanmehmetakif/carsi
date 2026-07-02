@@ -89,7 +89,9 @@ const APP_DOMAIN =
   process.env.NEXT_PUBLIC_APP_DOMAIN ?? 'kodbox.com.tr';
 
 function misafirUrlOlustur(slug: string | undefined, masaKodu: string): string {
-  if (slug) return `https://${slug}.${APP_DOMAIN}/menu/${masaKodu}`;
+  // slug (firma profili) yüklenene dek geçici placeholder; QR üretimi/gösterim
+  // firmaProfil geldikten sonra doğru mutlak URL'i alır.
+  if (slug) return `https://qr.${APP_DOMAIN}/${slug}/menu/${masaKodu}`;
   return `/menu/${masaKodu}`;
 }
 
@@ -516,7 +518,7 @@ export default function MasalarPage() {
                   <p className="text-xs text-core-muted">
                     Misafir adresi:{' '}
                     <span className="font-mono text-core-fg">
-                      {firmaProfil.slug}.{APP_DOMAIN}/menu/&lt;otomatik-kod&gt;
+                      qr.{APP_DOMAIN}/{firmaProfil.slug}/menu/&lt;otomatik-kod&gt;
                     </span>
                   </p>
                 </div>

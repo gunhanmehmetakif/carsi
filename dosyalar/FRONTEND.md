@@ -108,7 +108,7 @@ Her modül manifesti frontend için şunları ilan eder (çatıya dokunmadan kay
     ],
   },
   misafirYuzey: {                 // genel desen — QR'a özel değil
-    yolOneki: "/menu",            // {slug}.kodbox.com.tr/menu/[masa]
+    yolOneki: "/menu",            // qr.kodbox.com.tr/{slug}/menu/[masa]
     publicVeri: ["menu", "kategori", "urun"],
     yazmaEylemleri: ["garson_cagri.olustur"],  // entitlement'a bağlı
   },
@@ -515,7 +515,7 @@ Kategori ▿  Durum ▿   🔍
 #### 6.D.4 Masalar (QR üretme) — `/qr-menu/masalar`
 - **Erişim:** `qr.masa.yonet`.
 - **Bölgeler:** PageHeader + [+ Masa]; masa listesi (ad/no · QR önizleme · misafir URL · [QR indir/yazdır] · ⋯).
-- **Aksiyonlar:** masa ekle (ad/no) → QR üretilir (`{slug}.kodbox.com.tr/menu/[masaKodu]`); QR PNG indir / toplu yazdır. Masa sil (onay). masaKodu stabil (immutable, QR kırılmasın).
+- **Aksiyonlar:** masa ekle (ad/no) → QR üretilir (`qr.kodbox.com.tr/{slug}/menu/[masaKodu]`); QR PNG indir / toplu yazdır. Masa sil (onay). masaKodu stabil (immutable, QR kırılmasın). masaKodu verilmezse backend `ad`'dan benzersiz üretir.
 
 ```
 QR Menü › Masalar                         [+ Masa]
@@ -563,7 +563,7 @@ QR Menü › Garson Çağrı   ● canlı
 
 ---
 
-### 6.G — Misafir Yüzey (`{firmaSlug}.kodbox.com.tr/menu/[masaKodu]`)
+### 6.G — Misafir Yüzey (`qr.kodbox.com.tr/{firmaSlug}/menu/[masaKodu]`)
 
 #### 6.G.1 QR Dijital Menü (misafir)
 - **Amaç:** Anonim misafir menüyü görür; firma açtıysa garson çağırır.
