@@ -2,10 +2,19 @@
 
 /**
  * /admin/firmalar/[firmaId]/moduller — Firma entitlement yönetimi (FRONTEND.md §6.B.5, §7.6).
- * Kayıtlı modüller (modullerApi) + firma entitlement (firmalarApi.getEntitlements/updateEntitlements).
- * Modül aç/kapa toggle + iç-özellik toggle'ları.
- * "Modülü kaldır" 3 mod: Tam Silme → TwoFADialog / Dondur / Gizle.
- * Optimistic update + toast.
+ *
+ * Veri modeli (backend TEK doğruluk kaynağı):
+ *   - GET  /moduller                 → ModuleRegistryDto[] (düz dizi: id, ad, capabilities[], icOzellikler[])
+ *   - GET  /firmalar/:id/entitlements → { capabilityKeys: string[] }
+ *   - PUT  /firmalar/:id/entitlements → body { capabilityKeys: string[] } (TAM set, mevcutları değiştirir)
+ *
+ * Eşleme:
+ *   - Modül AÇIK  ⟺ firmanın capabilityKeys'inde o modülün capability'lerinden en az biri var.
+ *   - Modül aç    → modülün tüm capabilities'i sete eklenir.
+ *   - Modül kapa  → `<id>.` önekli tüm key'ler (capabilities + iç-özellik) setten çıkarılır.
+ *   - İç-özellik  ⟺ ilgili wildcard key (örn. "qr.garson_cagri.*") sette var/yok.
+ *
+ * "Modülü kaldır" 3 modu (dondur/gizle/tam-silme) AYRI uçtur (modulKaldir) — burada değişmez.
  */
 
 import * as React from 'react';
@@ -42,22 +51,16 @@ import { queryKeys } from '@/lib/query/keys';
 
 // ── Tipler ───────────────────────────────────────────────────────────────────
 
-interface IcOzellik {
-  id: string;
-  ad: string;
-}
-
+/** GET /moduller cevabındaki modül kaydı (ModuleRegistryDto). */
 interface ModulKayit {
   id: string;
   ad: string;
-  icOzellikler?: IcOzellik[];
-}
-
-interface FirmaEntitlement {
-  moduleId: string;
+  /** Registry aktif mi (kodda kayıtlı) — false → tarihsel/kaldırılmış modül. */
   aktif: boolean;
-  mod?: 'aktif' | 'donduruldu' | 'gizli';
-  icOzellikler?: Record<string, boolean>;
+  /** Sağladığı capability'ler, örn. ["qr.kategori.yonet", ...]. */
+  capabilities: string[];
+  /** Toggle'lanabilir iç-özellik entitlement'ları, örn. ["qr.garson_cagri.*"]. */
+  icOzellikler: string[];
 }
 
 type ModulKaldirMod = 'tam-silme' | 'dondur' | 'gizle';
@@ -71,34 +74,26 @@ interface OnayDialogState {
   mod: 'dondur' | 'gizle';
 }
 
-// ── Yardımcı ─────────────────────────────────────────────────────────────────
+// ── Yardımcılar ──────────────────────────────────────────────────────────────
 
-function entitlementBul(
-  entitlements: FirmaEntitlement[],
-  moduleId: string,
-): FirmaEntitlement | undefined {
-  return entitlements.find((e) => e.moduleId === moduleId);
+/** Cevabı normalize eder: düz dizi / { data } / { items } → dizi. */
+function diziCoz<T>(veri: unknown): T[] {
+  if (Array.isArray(veri)) return veri as T[];
+  const o = veri as { data?: unknown; items?: unknown } | null | undefined;
+  if (o && Array.isArray(o.data)) return o.data as T[];
+  if (o && Array.isArray(o.items)) return o.items as T[];
+  return [];
 }
 
-function modulDurumBadge(ent: FirmaEntitlement | undefined) {
-  if (!ent || !ent.aktif) return null;
-  if (ent.mod === 'donduruldu') {
-    return (
-      <Badge variant="donduruldu" className="text-xs">
-        <Lock className="mr-1 h-2.5 w-2.5" aria-hidden />
-        Salt-okunur
-      </Badge>
-    );
-  }
-  if (ent.mod === 'gizli') {
-    return (
-      <Badge variant="pasif" className="text-xs">
-        <EyeOff className="mr-1 h-2.5 w-2.5" aria-hidden />
-        Gizli
-      </Badge>
-    );
-  }
-  return null;
+/** "qr.garson_cagri.*" → "Garson Cagri" (okunur etiket, modül önekini atar). */
+function icOzellikEtiketi(key: string): string {
+  const parcalar = key.split('.');
+  const orta = parcalar.length >= 2 ? parcalar[1]! : key;
+  return orta
+    .split('_')
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toLocaleUpperCase('tr') + w.slice(1))
+    .join(' ');
 }
 
 // ── Sayfa ────────────────────────────────────────────────────────────────────
@@ -118,13 +113,13 @@ export default function FirmaModullerPage() {
     queryFn: () => meApi.get(),
   });
 
-  // Kayıtlı modüller (platform registry)
+  // Kayıtlı modüller (platform registry) — düz ModuleRegistryDto[]
   const { data: modullerData, isLoading: modullerYukleniyor } = useQuery({
     queryKey: queryKeys.moduller(),
     queryFn: () => modullerApi.liste(),
   });
 
-  // Firma entitlements
+  // Firma entitlements — { capabilityKeys: string[] }
   const {
     data: entitlementData,
     isLoading: entYukleniyor,
@@ -136,21 +131,34 @@ export default function FirmaModullerPage() {
     enabled: !!firmaId,
   });
 
-  const moduller: ModulKayit[] = ((modullerData as any)?.items ?? []) as ModulKayit[];
-  const entitlements: FirmaEntitlement[] =
-    ((entitlementData as any)?.items ?? []) as FirmaEntitlement[];
+  const moduller = React.useMemo(
+    () => diziCoz<ModulKayit>(modullerData),
+    [modullerData],
+  );
+
+  const capabilityKeys: string[] = React.useMemo(
+    () => (entitlementData as { capabilityKeys?: string[] } | undefined)?.capabilityKeys ?? [],
+    [entitlementData],
+  );
+  const capSet = React.useMemo(() => new Set(capabilityKeys), [capabilityKeys]);
+
+  /** Bir modül firma için açık mı? (capability'lerinden biri verilmişse). */
+  const modulAcikMi = React.useCallback(
+    (modul: ModulKayit) => modul.capabilities.some((c) => capSet.has(c)),
+    [capSet],
+  );
 
   // ── Entitlement güncelle (optimistic) ──────────────────────────────────────
 
   const guncelleEntMutation = useMutation({
-    mutationFn: (yeniItems: FirmaEntitlement[]) =>
-      firmalarApi.updateEntitlements(firmaId, { items: yeniItems } as any),
-    onMutate: async (yeniItems) => {
+    mutationFn: (yeniKeyler: string[]) =>
+      firmalarApi.updateEntitlements(firmaId, { capabilityKeys: yeniKeyler }),
+    onMutate: async (yeniKeyler) => {
       await qc.cancelQueries({ queryKey: queryKeys.firmaEntitlements(firmaId) });
       const onceki = qc.getQueryData(queryKeys.firmaEntitlements(firmaId));
       qc.setQueryData(queryKeys.firmaEntitlements(firmaId), (old: unknown) => ({
         ...(old as object),
-        items: yeniItems,
+        capabilityKeys: yeniKeyler,
       }));
       return { onceki };
     },
@@ -165,45 +173,25 @@ export default function FirmaModullerPage() {
     },
   });
 
-  // Tüm modüller için güncel items oluşturur
-  function yeniEntitlementItems(
-    moduleId: string,
-    patch: Partial<FirmaEntitlement>,
-  ): FirmaEntitlement[] {
-    return moduller.map((m) => {
-      const mevcut = entitlementBul(entitlements, m.id);
-      if (m.id === moduleId) {
-        return {
-          moduleId: m.id,
-          aktif: mevcut?.aktif ?? false,
-          mod: mevcut?.mod ?? 'aktif',
-          icOzellikler: mevcut?.icOzellikler ?? {},
-          ...patch,
-        };
+  function modulToggle(modul: ModulKayit, yeniAktif: boolean) {
+    const next = new Set(capSet);
+    if (yeniAktif) {
+      modul.capabilities.forEach((c) => next.add(c));
+    } else {
+      // Modüle ait tüm key'leri çıkar (capability + iç-özellik wildcard'ları)
+      for (const k of Array.from(next)) {
+        if (k === modul.id || k.startsWith(`${modul.id}.`)) next.delete(k);
       }
-      return {
-        moduleId: m.id,
-        aktif: mevcut?.aktif ?? false,
-        mod: mevcut?.mod ?? 'aktif',
-        icOzellikler: mevcut?.icOzellikler ?? {},
-      };
-    });
-  }
-
-  function modulToggle(moduleId: string, yeniAktif: boolean) {
-    const yeniItems = yeniEntitlementItems(moduleId, { aktif: yeniAktif, mod: yeniAktif ? 'aktif' : 'aktif' });
-    guncelleEntMutation.mutate(yeniItems);
+    }
+    guncelleEntMutation.mutate(Array.from(next));
     toast.success(yeniAktif ? 'Modül açıldı' : 'Modül kapatıldı');
   }
 
-  function icOzellikToggle(moduleId: string, ozellikId: string, yeniAktif: boolean) {
-    const mevcut = entitlementBul(entitlements, moduleId);
-    const yeniIcOzellikler = {
-      ...(mevcut?.icOzellikler ?? {}),
-      [ozellikId]: yeniAktif,
-    };
-    const yeniItems = yeniEntitlementItems(moduleId, { icOzellikler: yeniIcOzellikler });
-    guncelleEntMutation.mutate(yeniItems);
+  function icOzellikToggle(icKey: string, yeniAktif: boolean) {
+    const next = new Set(capSet);
+    if (yeniAktif) next.add(icKey);
+    else next.delete(icKey);
+    guncelleEntMutation.mutate(Array.from(next));
     toast.success(yeniAktif ? 'Özellik açıldı' : 'Özellik kapatıldı');
   }
 
@@ -217,10 +205,10 @@ export default function FirmaModullerPage() {
       totpKodu?: string;
     }) =>
       firmalarApi.modulKaldir(firmaId, vars.moduleId, {
-        mod: vars.mod,
+        mod: vars.mod === 'tam-silme' ? 'silindi' : vars.mod === 'dondur' ? 'donduruldu' : 'gizli',
         ...(vars.onayAdi ? { onayAdi: vars.onayAdi } : {}),
         ...(vars.totpKodu ? { totpKodu: vars.totpKodu } : {}),
-      } as any),
+      } as never),
     onSuccess: (_data, vars) => {
       const mesajlar: Record<ModulKaldirMod, string> = {
         'tam-silme': 'Modül tamamen kaldırıldı. Verisi 30 gün çöp kutusunda bekleyecek.',
@@ -296,11 +284,7 @@ export default function FirmaModullerPage() {
       ) : (
         <div className="space-y-4">
           {moduller.map((modul) => {
-            const ent = entitlementBul(entitlements, modul.id);
-            const aktif = ent?.aktif ?? false;
-            const donduruldu = ent?.mod === 'donduruldu';
-            const gizli = ent?.mod === 'gizli';
-            const durum = modulDurumBadge(ent);
+            const aktif = modulAcikMi(modul);
 
             return (
               <Card key={modul.id} className="overflow-hidden">
@@ -315,7 +299,11 @@ export default function FirmaModullerPage() {
                       <CardTitle className="text-base font-semibold text-core-fg">
                         {modul.ad}
                       </CardTitle>
-                      {durum}
+                      {!modul.aktif && (
+                        <Badge variant="pasif" className="text-xs">
+                          Kayıt dışı
+                        </Badge>
+                      )}
                     </div>
                   </div>
 
@@ -384,8 +372,8 @@ export default function FirmaModullerPage() {
                       </span>
                       <Switch
                         checked={aktif}
-                        onCheckedChange={(val) => modulToggle(modul.id, val)}
-                        disabled={islemYapiliyor || donduruldu}
+                        onCheckedChange={(val) => modulToggle(modul, val)}
+                        disabled={islemYapiliyor}
                         aria-label={`${modul.ad} modülünü ${aktif ? 'kapat' : 'aç'}`}
                       />
                     </div>
@@ -393,30 +381,27 @@ export default function FirmaModullerPage() {
                 </CardHeader>
 
                 {/* İç özellikler — modül açıkken gösterilir */}
-                {aktif && !gizli && modul.icOzellikler && modul.icOzellikler.length > 0 && (
+                {aktif && modul.icOzellikler.length > 0 && (
                   <CardContent className="border-t border-core-border bg-core-surface-2/50 px-4 py-3">
                     <p className="mb-2 text-xs font-medium text-core-muted uppercase tracking-wide">
                       İç Özellikler
                     </p>
                     <div className="space-y-2">
-                      {modul.icOzellikler.map((ozellik) => {
-                        const ozellikAktif =
-                          ent?.icOzellikler?.[ozellik.id] ?? false;
+                      {modul.icOzellikler.map((icKey) => {
+                        const ozellikAktif = capSet.has(icKey);
                         return (
                           <div
-                            key={ozellik.id}
+                            key={icKey}
                             className="flex items-center gap-3 py-0.5"
                           >
                             <Switch
                               checked={ozellikAktif}
-                              onCheckedChange={(val) =>
-                                icOzellikToggle(modul.id, ozellik.id, val)
-                              }
-                              disabled={islemYapiliyor || donduruldu}
-                              aria-label={`${ozellik.ad} özelliğini ${ozellikAktif ? 'kapat' : 'aç'}`}
+                              onCheckedChange={(val) => icOzellikToggle(icKey, val)}
+                              disabled={islemYapiliyor}
+                              aria-label={`${icOzellikEtiketi(icKey)} özelliğini ${ozellikAktif ? 'kapat' : 'aç'}`}
                             />
                             <span className="flex-1 text-sm text-core-fg">
-                              {ozellik.ad}
+                              {icOzellikEtiketi(icKey)}
                             </span>
                             <Badge
                               variant={ozellikAktif ? 'aktif' : 'pasif'}

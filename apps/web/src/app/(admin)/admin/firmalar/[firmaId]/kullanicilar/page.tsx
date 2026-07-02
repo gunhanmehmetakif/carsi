@@ -236,8 +236,13 @@ export default function FirmaKullanicilarPage() {
     enabled: !!firmaId,
   });
 
-  const kullanicilar: FirmaKullanici[] =
-    ((kullaniciData as any)?.items ?? []) as FirmaKullanici[];
+  // API `{ data: items, meta }` döndürür → apiFetch `data`'yı açınca düz dizi gelir.
+  // Geriye dönük uyum için hem dizi hem `{ items }` biçimini karşılar.
+  const kullanicilar: FirmaKullanici[] = (
+    Array.isArray(kullaniciData)
+      ? kullaniciData
+      : (kullaniciData as any)?.items ?? []
+  ) as FirmaKullanici[];
 
   const kullaniciSayisi = firma?.kullaniciSayisi ?? kullanicilar.length;
   const kullaniciLimiti = firma?.kullaniciLimiti;
@@ -275,9 +280,14 @@ export default function FirmaKullanicilarPage() {
       qc.invalidateQueries({ queryKey: queryKeys.firma(firmaId) });
       yeniDialogKapat();
 
-      const link = res?.davetLinki ?? res?.setupLink ?? res?.inviteLink;
+      // Backend `kurulumLinki` döndürür (firmalar.service.ts olusturKullanici).
+      const link =
+        res?.kurulumLinki ?? res?.davetLinki ?? res?.setupLink ?? res?.inviteLink;
       if (link) {
-        setDavetModal({ ad: res?.ad ?? form.getValues('ad'), link });
+        setDavetModal({
+          ad: res?.kullanici?.ad ?? res?.ad ?? form.getValues('ad'),
+          link,
+        });
       } else {
         toast.success('Kullanıcı oluşturuldu');
       }
