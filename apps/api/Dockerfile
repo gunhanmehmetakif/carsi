@@ -41,6 +41,7 @@ RUN pnpm --filter @kodbox/capability build \
  && pnpm --filter @kodbox/api build
 WORKDIR /app/apps/api
 EXPOSE 3001
-# Migration'ı Coolify "Pre-deployment Command" ile ayrı çalıştır:
-#   pnpm --filter @kodbox/api migrate:deploy
-CMD ["node", "dist/main.js"]
+# Coolify "Pre-deployment Command" YALNIZ çalışan container varken çalışır → ilk
+# deploy'da atlanır. Bu yüzden migration'ı container başlangıcında çalıştırıyoruz
+# (migrate deploy idempotent'tir; tablolar varsa no-op).
+CMD ["sh", "-c", "pnpm --filter @kodbox/api migrate:deploy && node dist/main.js"]
