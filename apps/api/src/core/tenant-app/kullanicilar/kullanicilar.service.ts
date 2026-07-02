@@ -9,13 +9,14 @@
  * Grant sınırı: SADECE firmanın entitlement'ı kapsamındaki capability'ler.
  * Auth token: admin client (auth_token tablosunda tenant_id yok).
  */
-import { Injectable } from "@nestjs/common";
+import { Injectable, Optional } from "@nestjs/common";
 import { createHash, randomBytes } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { anyMatch } from "@kodbox/capability";
 
 import { PrismaService } from "../../prisma/prisma.service";
 import { AuditService } from "../../../common/audit.service";
+import { RealtimeService } from "../../realtime/realtime.service";
 import {
   conflict,
   forbidden,
@@ -93,6 +94,7 @@ export class KullanicilarService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    @Optional() private readonly realtime?: RealtimeService,
   ) {}
 
   /* ---------------------------------------------------------------- */
@@ -304,6 +306,17 @@ export class KullanicilarService {
         updatedAt: new Date(),
       },
     });
+
+    // GÜVENLİK: silinen kullanıcının tüm oturumlarını hemen iptal et. Aksi halde
+    // elindeki access token TTL boyunca (≤15dk) geçerli kalır VE refresh token'ı
+    // döndüğü için sonsuza dek oturumda kalabilir. Refresh tokenları DB'de revoke
+    // et; auth_token tenant'sız → admin client. Sonra canlı soket(ler)ini düşür
+    // (çok-instance için Redis pub-sub) ki açık sekme anında /giris'e atılsın.
+    await this.prisma.admin.session.updateMany({
+      where: { userId: id, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    this.realtime?.revokeSession(id);
 
     await this.audit.log({
       action: "core.kullanici.sil",

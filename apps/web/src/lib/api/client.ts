@@ -110,6 +110,12 @@ async function executeWithAuth<T>(
     }
   }
 
+  // 204 No Content (ör. DELETE) — gövde yok; başarı say, parse etme.
+  // Aksi halde boş body JSON parse'ta null olur ve aşağıda yanlışlıkla hata sayılırdı.
+  if (res.status === 204 || res.status === 205) {
+    return undefined as T;
+  }
+
   const json = await res.json().catch(() => null);
   if (!res.ok || !json || "error" in json) {
     const errBody = (json as ApiError | null)?.error ?? {

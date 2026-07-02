@@ -268,6 +268,9 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     if (!session) throw unauthenticated("Oturum bulunamadı");
     if (session.revokedAt) throw unauthenticated("Oturum iptal edilmiş");
     if (session.expiresAt < new Date()) throw unauthenticated("Oturum süresi dolmuş");
+    // Kullanıcı silinmişse (soft delete) oturumu tazeleme — silme anında sessionlar
+    // revoke edilse de bu, denetim kaçağına karşı ikinci savunma hattıdır.
+    if (session.user.deletedAt) throw unauthenticated("Hesap kapatılmış");
 
     // Rotate: yeni refresh token oluştur
     const newRefreshToken = this.generateSecureToken();

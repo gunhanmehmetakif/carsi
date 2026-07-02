@@ -12,8 +12,10 @@
 import { Module } from "@nestjs/common";
 import { KullanicilarService } from "./kullanicilar.service";
 import { KullanicilarController } from "./kullanicilar.controller";
+import { RealtimeModule } from "../../realtime/realtime.module";
 
 @Module({
+  imports: [RealtimeModule],
   controllers: [KullanicilarController],
   providers: [KullanicilarService],
 })
