@@ -6,6 +6,10 @@ const nextConfig = {
   output: "standalone",
   // Workspace paketleri kaynak TS olarak tüketilir (build adımı yok).
   transpilePackages: ["@kodbox/shared-types", "@kodbox/module-contract", "@kodbox/capability"],
+  // Düşük RAM'li VPS'te (Coolify) build sırasında webpack bellek zirvesini düşürür.
+  experimental: {
+    webpackMemoryOptimizations: true,
+  },
 };
 
 export default nextConfig;

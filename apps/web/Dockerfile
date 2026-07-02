@@ -31,7 +31,9 @@ ARG APP_BUILD_ID
 ENV NEXT_PUBLIC_API_BASE=$NEXT_PUBLIC_API_BASE \
     NEXT_PUBLIC_SOCKET_URL=$NEXT_PUBLIC_SOCKET_URL \
     NEXT_PUBLIC_APP_DOMAIN=$NEXT_PUBLIC_APP_DOMAIN \
-    APP_BUILD_ID=$APP_BUILD_ID
+    APP_BUILD_ID=$APP_BUILD_ID \
+    NEXT_TELEMETRY_DISABLED=1 \
+    NODE_OPTIONS=--max-old-space-size=4096
 COPY . .
 # @kodbox/capability artık dist'ten yayınlanıyor → web build'inden önce derle.
 RUN pnpm --filter @kodbox/capability build \
