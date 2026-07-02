@@ -27,6 +27,7 @@ import {
   Logger,
 } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
+import type { JwtSignOptions } from "@nestjs/jwt";
 import {
   createHash,
   randomBytes,
@@ -839,8 +840,14 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
       tenantId: user.tenantId,
       role: user.rol,
     };
-    const ttl = parseInt(process.env.ACCESS_TOKEN_TTL ?? "900", 10);
-    return this.jwtService.sign(payload, { expiresIn: ttl });
+    // ACCESS_TOKEN_TTL hem saniye ("900") hem süre biçimi ("15m", "30d") kabul eder.
+    // DİKKAT: parseInt("15m") === 15 → 15 SANİYE olurdu; bu yüzden sayısal değilse
+    // string'i olduğu gibi jsonwebtoken'a veririz (o "15m"i doğru yorumlar).
+    const rawTtl = process.env.ACCESS_TOKEN_TTL ?? "900";
+    const expiresIn = (/^\d+$/.test(rawTtl)
+      ? Number(rawTtl)
+      : rawTtl) as JwtSignOptions["expiresIn"];
+    return this.jwtService.sign(payload, { expiresIn });
   }
 
   /**
