@@ -48,9 +48,28 @@ function jsonRequest(path: string, opts: RequestOptions): Promise<Response> {
   });
 }
 
+/**
+ * Oturumu tamamen kapat ve /giris'e yönlendir.
+ *
+ * KRİTİK: middleware yalnız non-httpOnly `kb_refresh`/`kb_role` marker cookie'lerine
+ * bakar. Bunları temizlemezsek middleware hâlâ "girişli" sanıp /giris'i tekrar
+ * panele atar → sonsuz reload döngüsü. Bu yüzden token + marker cookie'ler birlikte
+ * temizlenir. Zaten /giris'teysek yönlendirme yapılmaz (döngü kırıcı).
+ */
+export function clearSessionAndRedirect(): void {
+  setAccessToken(null);
+  if (typeof document !== "undefined") {
+    document.cookie = "kb_refresh=; path=/; max-age=0; SameSite=Lax";
+    document.cookie = "kb_role=; path=/; max-age=0; SameSite=Lax";
+  }
+  if (typeof window !== "undefined" && window.location.pathname !== "/giris") {
+    window.location.assign("/giris");
+  }
+}
+
 /** /auth/refresh ile access token'ı tazele (rotating). Başarı → true. */
 /** Aynı anda birden fazla çağrı tekilleştirilir (dedup). */
-async function tryRefresh(): Promise<boolean> {
+export async function tryRefresh(): Promise<boolean> {
   if (refreshPromise) return refreshPromise;
 
   refreshPromise = (async () => {
@@ -87,8 +106,7 @@ async function executeWithAuth<T>(
     if (refreshed) {
       res = await makeRequest();
     } else {
-      setAccessToken(null);
-      if (typeof window !== "undefined") window.location.assign("/giris");
+      clearSessionAndRedirect();
     }
   }
 

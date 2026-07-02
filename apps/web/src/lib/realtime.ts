@@ -22,6 +22,7 @@ import React, {
 import { io, type Socket } from 'socket.io-client';
 import { toast } from 'sonner';
 import { useAuthStore } from './store';
+import { clearSessionAndRedirect } from './api/client';
 
 const SocketContext = createContext<Socket | null>(null);
 
@@ -56,7 +57,8 @@ export function SocketProvider({ children }: { children: ReactNode }) {
         duration: Infinity,
       });
       useAuthStore.getState().clear();
-      if (typeof window !== 'undefined') window.location.assign('/giris');
+      // Token + marker cookie'leri birlikte temizle (middleware bounce'unu önler).
+      clearSessionAndRedirect();
     });
 
     setSocket(s);

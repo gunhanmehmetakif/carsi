@@ -9,7 +9,7 @@
  * login / logout            : form'dan çağrılır; store + cookie senkronlar.
  */
 
-import { apiFetch } from '../api/client';
+import { apiFetch, tryRefresh } from '../api/client';
 import { setAccessToken } from '../api/token';
 import { useAuthStore } from '../store';
 import type {
@@ -17,9 +17,6 @@ import type {
   AbilitiesDto,
   LoginResponseDto,
 } from '@kodbox/shared-types';
-
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE ?? 'http://localhost:3001/api/v1';
 
 // ── Bootstrap ────────────────────────────────────────────────────────────────
 
@@ -32,17 +29,12 @@ export async function tryRefreshAndBoot(): Promise<{
   abilities: string[];
 } | null> {
   try {
-    const refreshRes = await fetch(`${API_BASE}/auth/refresh`, {
-      method: 'POST',
-      credentials: 'include',
-    });
-    if (!refreshRes.ok) return null;
-
-    const json = (await refreshRes.json()) as { data: { accessToken: string } };
-    const token = json.data.accessToken;
-
-    // Tek doğruluk kaynağına yaz; store abonelikle otomatik aynalanır.
-    setAccessToken(token);
+    // KRİTİK: client.ts'in dedup'lı tryRefresh'ini kullan (ayrı ham fetch DEĞİL).
+    // Rotating refresh token'da, bootstrap ve bileşenlerin paralel 401'leri iki ayrı
+    // /auth/refresh atarsa biri token'ı döndürür, diğeri "Oturum bulunamadı" 401'i alıp
+    // sonsuz reload döngüsünü tetikler. Tek refreshPromise ile bu yarış tümden biter.
+    const ok = await tryRefresh();
+    if (!ok) return null;
 
     const [me, abilitiesDto] = await Promise.all([
       apiFetch<MeDto>('/me'),
