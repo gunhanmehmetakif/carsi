@@ -1,29 +1,20 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
-import { Inter } from 'next/font/google';
 import './globals.css';
 import { Providers } from '@/lib/providers';
 
 /**
  * Kök layout — FRONTEND.md §3, §4.10.
  *
- * - Inter (next/font/google) — display + body (Geist kurulu değil; fallback Inter)
- * - <html suppressHydrationWarning> — ThemeProvider data-theme attribute'u client'ta set eder
+ * - Font: globals.css `--font-body` fallback zinciri ("Inter", system-ui, …).
+ *   `next/font/google` BİLEREK kullanılmıyor: build sırasında Google Fonts'tan
+ *   indirme yapıyordu ve ağı kısıtlı/kesintili VPS'te build'i düşürüyordu
+ *   (NextFontError: Failed to fetch `Inter`). Font artık kullanıcı cihazındaki
+ *   Inter'e, yoksa yerel sistem UI fontuna düşer — build tamamen offline.
+ * - <html suppressHydrationWarning> — ThemeProvider data-theme'i client'ta set eder
  * - <Providers> — QueryClient + Tema + Socket + Tooltip + AuthBootstrap + Toaster
  * - PWA: manifest link + theme-color meta
  */
-
-/**
- * Inter — body + display (Geist kurulu değil; Inter her iki rol için).
- * variable: '--font-body' → globals.css'teki :root'un üzerine yazar
- * (html element'teki class daha spesifik olduğu için kazanır).
- */
-const inter = Inter({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
-  variable: '--font-body',
-  display: 'swap',
-});
 
 export const metadata: Metadata = {
   title: {
@@ -60,7 +51,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     // suppressHydrationWarning: ThemeProvider data-theme'i client'ta set eder → mismatch yok
-    <html lang="tr" suppressHydrationWarning className={inter.variable ?? ''}>
+    <html lang="tr" suppressHydrationWarning>
       <body className="font-body antialiased bg-core-bg text-core-fg">
         <Providers>{children}</Providers>
       </body>
