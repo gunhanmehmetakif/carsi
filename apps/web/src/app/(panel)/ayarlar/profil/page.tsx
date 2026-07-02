@@ -16,6 +16,7 @@ import { AlertCircle, Building2, Lock, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { firmaApi } from "@/lib/api/endpoints";
+import { apiUpload } from "@/lib/api/client";
 import { queryKeys } from "@/lib/query/keys";
 import { useAuthStore } from "@/lib/store";
 import { PageHeader } from "@/components/core/PageHeader";
@@ -57,9 +58,6 @@ type ProfilForm = z.infer<typeof profilSchema>;
 // FirmaController.guncelleProfil multipart/form-data bekler: `ad` (metin) +
 // `logo` (dosya, opsiyonel). Bu yüzden apiFetch (JSON) yerine ham fetch.
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:3001/api/v1";
-
 async function firmaProfilGuncelle(
   ad: string,
   logo: File | null,
@@ -67,21 +65,8 @@ async function firmaProfilGuncelle(
   const fd = new FormData();
   fd.append("ad", ad);
   if (logo) fd.append("logo", logo);
-  const token = useAuthStore.getState().accessToken;
-  const res = await fetch(`${API_BASE}/firma/profil`, {
-    method: "PATCH",
-    body: fd,
-    credentials: "include",
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-  });
-  const json = await res.json().catch(() => null);
-  if (!res.ok || !json || "error" in json) {
-    const msg =
-      (json as { error?: { message?: string } } | null)?.error?.message ??
-      "Profil güncellenemedi";
-    throw new Error(msg);
-  }
-  return (json as { data: FirmaProfilDto }).data;
+  // apiUpload: apiFetch ile aynı token + 401 refresh-retry + zarf mantığı.
+  return apiUpload<FirmaProfilDto>("/firma/profil", fd, { method: "PATCH" });
 }
 
 // ── Bileşen ──────────────────────────────────────────────────────────────────

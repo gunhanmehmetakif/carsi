@@ -1,24 +1,22 @@
 /**
- * API fetch client + /auth/refresh akışı iskeleti (FRONTEND.md §4.1, §4.6).
+ * API fetch client + /auth/refresh akışı (FRONTEND.md §4.1, §4.6).
  *
- * - Access token bellekte (Zustand — Faz 1). Burada iskelet: in-memory değişken.
+ * - Access token bellekte, TEK doğruluk kaynağı `./token` modülünde (store + client aynı).
  * - İstek `credentials: 'include'` (refresh httpOnly cookie).
  * - 401 → bir kez /auth/refresh dener → başarısızsa oturum temizlenir + /giris.
+ * - JSON (apiFetch) ve multipart (apiUpload) aynı auth + refresh-retry + zarf mantığını paylaşır.
  * - Yanıt zarfı: { data, meta } / { error } (BACKEND.md §5.2; @kodbox/shared-types).
- *
- * Faz 0: yalnız iskelet — controller'lar yok, gerçek login Faz 1.
  */
 import type { ApiError, ApiSuccess } from "@kodbox/shared-types";
+import { getAccessToken, setAccessToken } from "./token";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:3001/api/v1";
 
-let accessToken: string | null = null;
-let refreshPromise: Promise<boolean> | null = null;
+// Token'ın tek sahibi ./token; geriye dönük uyum için buradan da re-export edilir.
+export { getAccessToken, setAccessToken } from "./token";
 
-export function setAccessToken(token: string | null): void {
-  accessToken = token;
-}
+let refreshPromise: Promise<boolean> | null = null;
 
 export class ApiRequestError extends Error {
   constructor(
@@ -32,15 +30,15 @@ export class ApiRequestError extends Error {
 
 interface RequestOptions extends Omit<RequestInit, "body"> {
   body?: unknown;
-  /** İç kullanım: refresh sonrası tek seferlik yeniden deneme bayrağı. */
-  _retried?: boolean;
 }
 
-async function rawFetch(path: string, opts: RequestOptions): Promise<Response> {
+/** JSON isteği için tek Request üretici (Authorization + zarf başlıkları). */
+function jsonRequest(path: string, opts: RequestOptions): Promise<Response> {
   const headers = new Headers(opts.headers);
   headers.set("Accept", "application/json");
   if (opts.body !== undefined) headers.set("Content-Type", "application/json");
-  if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
+  const token = getAccessToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
 
   return fetch(`${API_BASE}${path}`, {
     ...opts,
@@ -57,7 +55,7 @@ async function tryRefresh(): Promise<boolean> {
 
   refreshPromise = (async () => {
     try {
-      const res = await rawFetch("/auth/refresh", { method: "POST" });
+      const res = await jsonRequest("/auth/refresh", { method: "POST" });
       if (!res.ok) return false;
       const json = (await res.json()) as ApiSuccess<{ accessToken: string }>;
       setAccessToken(json.data.accessToken);
@@ -72,17 +70,22 @@ async function tryRefresh(): Promise<boolean> {
   return refreshPromise;
 }
 
-/** Tipli API çağrısı. Başarıda T döner; hata → ApiRequestError fırlatır. */
-export async function apiFetch<T>(
-  path: string,
-  opts: RequestOptions = {},
+/**
+ * Ortak auth çekirdeği — hem JSON hem multipart yolları kullanır.
+ * `makeRequest`'i çağırır; 401'de bir kez /auth/refresh deneyip retry eder;
+ * refresh başarısızsa oturumu temizler ve /giris'e yönlendirir. Son olarak
+ * { data, meta } / { error } zarfını çözer; hata → ApiRequestError fırlatır.
+ */
+async function executeWithAuth<T>(
+  makeRequest: () => Promise<Response>,
+  fallbackMessage: string,
 ): Promise<T> {
-  let res = await rawFetch(path, opts);
+  let res = await makeRequest();
 
-  if (res.status === 401 && !opts._retried) {
+  if (res.status === 401) {
     const refreshed = await tryRefresh();
     if (refreshed) {
-      res = await rawFetch(path, { ...opts, _retried: true });
+      res = await makeRequest();
     } else {
       setAccessToken(null);
       if (typeof window !== "undefined") window.location.assign("/giris");
@@ -93,9 +96,46 @@ export async function apiFetch<T>(
   if (!res.ok || !json || "error" in json) {
     const errBody = (json as ApiError | null)?.error ?? {
       code: "INTERNAL" as const,
-      message: "Beklenmeyen hata",
+      message: fallbackMessage,
     };
     throw new ApiRequestError(res.status, errBody);
   }
   return (json as ApiSuccess<T>).data;
+}
+
+/** Tipli JSON API çağrısı. Başarıda T döner; hata → ApiRequestError fırlatır. */
+export async function apiFetch<T>(
+  path: string,
+  opts: RequestOptions = {},
+): Promise<T> {
+  return executeWithAuth<T>(
+    () => jsonRequest(path, opts),
+    "Beklenmeyen hata",
+  );
+}
+
+/**
+ * Multipart (FormData) yükleme çağrısı — apiFetch ile aynı token + refresh-retry + zarf.
+ * Content-Type BİLEREK set edilmez: tarayıcı multipart boundary'yi kendi ekler.
+ */
+export async function apiUpload<T>(
+  path: string,
+  formData: FormData,
+  opts: { method?: string } = {},
+): Promise<T> {
+  const method = opts.method ?? "POST";
+  const makeRequest = (): Promise<Response> => {
+    const headers = new Headers();
+    headers.set("Accept", "application/json");
+    const token = getAccessToken();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    return fetch(`${API_BASE}${path}`, {
+      method,
+      headers,
+      credentials: "include",
+      body: formData,
+    });
+  };
+
+  return executeWithAuth<T>(makeRequest, "Yükleme başarısız");
 }

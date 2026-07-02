@@ -63,10 +63,10 @@ import {
 } from '@/components/ui/select';
 
 import { qrApi } from '@/lib/api/endpoints';
+import { apiUpload } from '@/lib/api/client';
 import { queryKeys } from '@/lib/query/keys';
 import { useAbility } from '@/lib/ability';
 import { useRealtime } from '@/lib/realtime';
-import { useAuthStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
 
 // ── Tipler ───────────────────────────────────────────────────────────────────
@@ -128,22 +128,15 @@ const DURUM_BADGE: Record<
 
 // ── Görsel yükleme (R2 public, FilesService.uploadPublic) ───────────────────
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE ?? 'http://localhost:3001/api/v1';
-
 async function gorselYukle(dosya: File): Promise<string> {
   const fd = new FormData();
   fd.append('gorsel', dosya);
-  const token = useAuthStore.getState().accessToken;
-  const res = await fetch(`${API_BASE}/qr/urunler/gorsel`, {
-    method: 'POST',
-    body: fd,
-    credentials: 'include',
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-  });
-  if (!res.ok) throw new Error('Görsel yüklenemedi');
-  const json = (await res.json()) as { data: { gorselUrl: string } };
-  return json.data.gorselUrl;
+  // apiUpload: apiFetch ile aynı token + 401 refresh-retry + zarf mantığı.
+  const { gorselUrl } = await apiUpload<{ gorselUrl: string }>(
+    '/qr/urunler/gorsel',
+    fd,
+  );
+  return gorselUrl;
 }
 
 // ── Sayfa ────────────────────────────────────────────────────────────────────

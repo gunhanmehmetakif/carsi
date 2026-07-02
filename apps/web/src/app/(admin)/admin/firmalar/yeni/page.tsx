@@ -30,7 +30,7 @@ import {
 } from '@/components/ui/form';
 
 import { firmalarApi } from '@/lib/api/endpoints';
-import { useAuthStore } from '@/lib/store';
+import { apiUpload } from '@/lib/api/client';
 import { queryKeys } from '@/lib/query/keys';
 import { cn } from '@/lib/utils';
 
@@ -73,22 +73,15 @@ type YeniFirmaForm = z.infer<typeof yeniFirmaSchema>;
 // ── Logo yükleme (R2 public, FilesService.uploadPublic — qr-menu/urunler'deki
 //    gorselYukle deseni örnek alınmıştır) ─────────────────────────────────────
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE ?? 'http://localhost:3001/api/v1';
-
 async function logoYukle(firmaId: string, dosya: File): Promise<string> {
   const fd = new FormData();
   fd.append('logo', dosya);
-  const token = useAuthStore.getState().accessToken;
-  const res = await fetch(`${API_BASE}/firmalar/${firmaId}/logo`, {
-    method: 'POST',
-    body: fd,
-    credentials: 'include',
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-  });
-  if (!res.ok) throw new Error('Logo yüklenemedi');
-  const json = (await res.json()) as { data: { logoUrl: string } };
-  return json.data.logoUrl;
+  // apiUpload: apiFetch ile aynı token + 401 refresh-retry + zarf mantığı.
+  const { logoUrl } = await apiUpload<{ logoUrl: string }>(
+    `/firmalar/${firmaId}/logo`,
+    fd,
+  );
+  return logoUrl;
 }
 
 // ── Sayfa ────────────────────────────────────────────────────────────────────

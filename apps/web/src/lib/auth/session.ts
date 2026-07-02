@@ -9,7 +9,8 @@
  * login / logout            : form'dan çağrılır; store + cookie senkronlar.
  */
 
-import { apiFetch, setAccessToken } from '../api/client';
+import { apiFetch } from '../api/client';
+import { setAccessToken } from '../api/token';
 import { useAuthStore } from '../store';
 import type {
   MeDto,
@@ -40,9 +41,8 @@ export async function tryRefreshAndBoot(): Promise<{
     const json = (await refreshRes.json()) as { data: { accessToken: string } };
     const token = json.data.accessToken;
 
-    // Hem client.ts module değişkenini hem store'u güncelle
+    // Tek doğruluk kaynağına yaz; store abonelikle otomatik aynalanır.
     setAccessToken(token);
-    useAuthStore.getState().setAccessToken(token);
 
     const [me, abilitiesDto] = await Promise.all([
       apiFetch<MeDto>('/me'),

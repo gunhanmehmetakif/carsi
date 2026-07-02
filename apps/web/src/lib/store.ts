@@ -8,7 +8,10 @@
  * useUiStore: tema + mobil sidebar durumu.
  */
 import { create } from 'zustand';
-import { setAccessToken as setTokenInClient } from './api/client';
+import {
+  setAccessToken as setTokenInClient,
+  subscribeAccessToken,
+} from './api/token';
 import type { UserRol } from '@kodbox/shared-types';
 
 // BUILD-CONTRACT §2 CurrentUser tipi (web kısmı — eposta + ad ek alanlar)
@@ -46,24 +49,27 @@ export const useAuthStore = create<AuthState>((set) => ({
   abilities: [],
 
   setAuth({ currentUser, abilities, accessToken }) {
-    if (accessToken !== undefined) {
-      setTokenInClient(accessToken);
-      set({ currentUser, abilities, accessToken });
-    } else {
-      set({ currentUser, abilities });
-    }
+    // accessToken alanı ./api/token aboneliğiyle aynalanır (aşağıda).
+    if (accessToken !== undefined) setTokenInClient(accessToken);
+    set({ currentUser, abilities });
   },
 
   setAccessToken(token) {
-    setTokenInClient(token);
-    set({ accessToken: token });
+    setTokenInClient(token); // abone store.accessToken'ı eşitler
   },
 
   clear() {
     setTokenInClient(null);
-    set({ currentUser: null, accessToken: null, abilities: [] });
+    set({ currentUser: null, abilities: [] });
   },
 }));
+
+// Token'ın tek doğruluk kaynağı ./api/token; store bu kaynağı AYNALAR.
+// Böylece arka plan tazelemesi (apiFetch 401 → /auth/refresh) dahil her değişimde
+// store.accessToken otomatik güncel kalır — asla bayatlayamaz.
+subscribeAccessToken((token) => {
+  useAuthStore.setState({ accessToken: token });
+});
 
 // ── UI Store ─────────────────────────────────────────────────────────────────
 
