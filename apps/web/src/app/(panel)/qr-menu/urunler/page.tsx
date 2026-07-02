@@ -128,12 +128,14 @@ const DURUM_BADGE: Record<
 
 // ── Görsel yükleme (R2 public, FilesService.uploadPublic) ───────────────────
 
-async function gorselYukle(dosya: File): Promise<string> {
+// Görsel yükleme MEVCUT bir ürün id'si gerektirir: POST /qr/urunler/:id/gorsel.
+// (Backend id'siz route tanımlamaz → id'siz çağrı 404 alır.)
+async function gorselYukle(id: string, dosya: File): Promise<string> {
   const fd = new FormData();
   fd.append('gorsel', dosya);
   // apiUpload: apiFetch ile aynı token + 401 refresh-retry + zarf mantığı.
   const { gorselUrl } = await apiUpload<{ gorselUrl: string }>(
-    '/qr/urunler/gorsel',
+    `/qr/urunler/${id}/gorsel`,
     fd,
   );
   return gorselUrl;
@@ -193,9 +195,14 @@ export default function UrunlerPage() {
 
   const olusturMutation = useMutation({
     mutationFn: async (body: UrunForm) => {
-      let gorselUrl = body.gorselUrl ?? '';
-      if (gorselDosya) gorselUrl = await gorselYukle(gorselDosya);
-      return qrApi.urunler.olustur({ ...body, gorselUrl });
+      // Görsel yüklemek için önce ürünü oluştur (id gerekir), sonra görseli yükle.
+      // Upload servisi gorselUrl'i ürüne kalıcı yazar → ekstra PATCH gerekmez.
+      const created = (await qrApi.urunler.olustur({
+        ...body,
+        gorselUrl: body.gorselUrl ?? '',
+      })) as { id: string };
+      if (gorselDosya) await gorselYukle(created.id, gorselDosya);
+      return created;
     },
     onMutate: async (yeni) => {
       await queryClient.cancelQueries({ queryKey: queryKeys.qr.urunler() });
@@ -229,7 +236,7 @@ export default function UrunlerPage() {
   const guncelleMutation = useMutation({
     mutationFn: async ({ id, body }: { id: string; body: UrunForm }) => {
       let gorselUrl = body.gorselUrl ?? '';
-      if (gorselDosya) gorselUrl = await gorselYukle(gorselDosya);
+      if (gorselDosya) gorselUrl = await gorselYukle(id, gorselDosya);
       return qrApi.urunler.guncelle(id, { ...body, gorselUrl });
     },
     onMutate: async ({ id, body }) => {

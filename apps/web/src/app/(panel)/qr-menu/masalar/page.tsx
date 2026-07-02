@@ -234,8 +234,10 @@ export default function MasalarPage() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.qr.masalar() });
     },
     onError: (err: Error) => {
-      const details = (err as unknown as { details?: Record<string, string> })
-        ?.details;
+      // Alan bazlı hata backend zarfında err.body.details altında gelir (err.details DEĞİL).
+      const details = (
+        err as unknown as { body?: { details?: Record<string, string> } }
+      )?.body?.details;
       if (details && typeof details === 'object') {
         Object.entries(details).forEach(([alan, mesaj]) => {
           form.setError(alan as keyof MasaForm, { message: String(mesaj) });

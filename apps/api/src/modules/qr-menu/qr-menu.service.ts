@@ -46,6 +46,27 @@ export interface IDuyuruGate {
 /** Injection token — DuyuruModule bu token ile gate'ini export eder. */
 export const DUYURU_GATE_TOKEN = "DUYURU_GATE";
 
+/** Türkçe karakter → ascii eşlemesi (masaKodu slug üretimi için). */
+const TR_ASCII: Record<string, string> = {
+  ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u",
+  Ç: "c", Ğ: "g", İ: "i", I: "i", Ö: "o", Ş: "s", Ü: "u",
+};
+
+/**
+ * `ad`'dan masaKodu tabanı üretir: Türkçe harfleri asciile, küçült,
+ * [a-z0-9] dışını tireye çevir, baş/son tireleri kırp. Boşsa "masa".
+ * Sonuç masaKodu regex'ine (`^[a-z0-9-]+$`) uyar.
+ */
+function masaKoduTabani(ad: string): string {
+  const ascii = ad.replace(/[çğıöşüÇĞİIÖŞÜ]/g, (c) => TR_ASCII[c] ?? c);
+  const slug = ascii
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40); // benzersizlik soneki için pay bırak (kolon 50)
+  return slug || "masa";
+}
+
 @Injectable()
 export class QrMenuService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(QrMenuService.name);
@@ -406,20 +427,46 @@ export class QrMenuService implements OnModuleInit, OnModuleDestroy {
     return { ...masa, misafirUrl: this.misafirUrl(slug, masa.masaKodu) };
   }
 
+  /**
+   * `taban` slug'ından tenant içinde benzersiz masaKodu döndürür.
+   * Çakışma varsa -2, -3 … soneki dener. Yalnız silinmemiş masalarla karşılaştırır.
+   */
+  private async benzersizMasaKodu(taban: string): Promise<string> {
+    const db = this.prisma.forCurrentTenant();
+    let aday = taban;
+    let n = 2;
+    while (
+      await db.qrMasa.findFirst({
+        where: { masaKodu: aday, deletedAt: null },
+      })
+    ) {
+      aday = `${taban}-${n}`;
+      n += 1;
+    }
+    return aday;
+  }
+
   async olusturMasa(dto: MasaOlusturDto, user: CurrentUser, ip: string) {
     const db = this.prisma.forCurrentTenant();
-    // masaKodu unique kontrolü (tenant bazlı)
-    const mevcutMasa = await db.qrMasa.findFirst({
-      where: { masaKodu: dto.masaKodu, deletedAt: null },
-    });
-    if (mevcutMasa)
-      throw conflict("Bu masa kodu zaten kullanımda");
+
+    // masaKodu: verilmişse aynen kullan (benzersiz olmalı); verilmemişse `ad`'dan
+    // tenant içinde benzersiz üret. Kod QR kimliği olduğundan sonradan değişmez.
+    let masaKodu: string;
+    if (dto.masaKodu) {
+      const mevcutMasa = await db.qrMasa.findFirst({
+        where: { masaKodu: dto.masaKodu, deletedAt: null },
+      });
+      if (mevcutMasa) throw conflict("Bu masa kodu zaten kullanımda");
+      masaKodu = dto.masaKodu;
+    } else {
+      masaKodu = await this.benzersizMasaKodu(masaKoduTabani(dto.ad));
+    }
 
     const masa = await db.qrMasa.create({
       data: {
         tenantId: user.tenantId!,
         ad: dto.ad,
-        masaKodu: dto.masaKodu,
+        masaKodu,
         createdBy: user.userId,
         updatedBy: user.userId,
       },

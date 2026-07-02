@@ -9,6 +9,8 @@ export const MasaOlusturSchema = z.object({
     .string()
     .min(1, "Ad zorunludur")
     .max(50, "Ad en fazla 50 karakter olabilir"),
+  // Opsiyonel: verilmezse backend `ad`'dan benzersiz üretir (bkz. olusturMasa).
+  // Verilirse format doğrulanır; QR kırılmasın diye sonradan değiştirilemez.
   masaKodu: z
     .string()
     .min(1, "Masa kodu zorunludur")
@@ -16,7 +18,8 @@ export const MasaOlusturSchema = z.object({
     .regex(
       /^[a-z0-9-]+$/,
       "Masa kodu yalnız küçük harf, rakam ve tire içerebilir",
-    ),
+    )
+    .optional(),
 });
 export type MasaOlusturDto = z.infer<typeof MasaOlusturSchema>;
 
