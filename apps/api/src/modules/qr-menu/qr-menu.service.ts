@@ -36,6 +36,7 @@ import type { CurrentUser } from "../../common/decorators/current-user.decorator
 import type { KategoriOlusturDto, KategoriGuncelleDto } from "./dto/kategori.dto";
 import type { UrunOlusturDto, UrunGuncelleDto } from "./dto/urun.dto";
 import type { MasaOlusturDto } from "./dto/masa.dto";
+import type { AyarlarGuncelleDto } from "./dto/ayarlar.dto";
 import { QrEvents } from "./events";
 
 /** DuyuruGate cross-module arayüzü (duyuru modülü tarafından sağlanır). */
@@ -585,6 +586,65 @@ export class QrMenuService implements OnModuleInit, OnModuleDestroy {
   }
 
   // ─────────────────────────────────────────────────────────────────────────
+  // AYARLAR — tenant başına tek satır (qr_menu_ayarlari)
+  // ─────────────────────────────────────────────────────────────────────────
+
+  async getirAyarlar(user: CurrentUser) {
+    const db = this.prisma.forCurrentTenant();
+    const ayarlar = await db.qrMenuAyarlari.findUnique({
+      where: { tenantId: user.tenantId! },
+    });
+    return {
+      acilisAnimasyonuAktif: ayarlar?.acilisAnimasyonuAktif ?? false,
+      acilisAnimasyonuTuru: ayarlar?.acilisAnimasyonuTuru ?? "coffee-love",
+    };
+  }
+
+  async guncelleAyarlar(dto: AyarlarGuncelleDto, user: CurrentUser, ip: string) {
+    const db = this.prisma.forCurrentTenant();
+    const onceki = await db.qrMenuAyarlari.findUnique({
+      where: { tenantId: user.tenantId! },
+    });
+    const guncellendi = await db.qrMenuAyarlari.upsert({
+      where: { tenantId: user.tenantId! },
+      create: {
+        tenantId: user.tenantId!,
+        acilisAnimasyonuAktif: dto.acilisAnimasyonuAktif,
+        acilisAnimasyonuTuru: dto.acilisAnimasyonuTuru,
+        updatedBy: user.userId,
+      },
+      update: {
+        acilisAnimasyonuAktif: dto.acilisAnimasyonuAktif,
+        acilisAnimasyonuTuru: dto.acilisAnimasyonuTuru,
+        updatedBy: user.userId,
+        updatedAt: new Date(),
+      },
+    });
+    await this.audit.log({
+      action: "qr.ayarlar.guncelle",
+      resourceType: "qr_menu_ayarlari",
+      resourceId: guncellendi.id,
+      oldValue: onceki
+        ? {
+            acilisAnimasyonuAktif: onceki.acilisAnimasyonuAktif,
+            acilisAnimasyonuTuru: onceki.acilisAnimasyonuTuru,
+          }
+        : null,
+      newValue: {
+        acilisAnimasyonuAktif: guncellendi.acilisAnimasyonuAktif,
+        acilisAnimasyonuTuru: guncellendi.acilisAnimasyonuTuru,
+      },
+      actorUserId: user.userId,
+      tenantId: user.tenantId,
+      ip,
+    });
+    return {
+      acilisAnimasyonuAktif: guncellendi.acilisAnimasyonuAktif,
+      acilisAnimasyonuTuru: guncellendi.acilisAnimasyonuTuru,
+    };
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
   // PUBLIC ENDPOINTLERİ (auth yok — misafir yüzey)
   // ─────────────────────────────────────────────────────────────────────────
 
@@ -676,6 +736,11 @@ export class QrMenuService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
+    // QR Menü ayarları — misafir açılış animasyonu (satır yoksa varsayılan kapalı)
+    const ayarlar = await db.qrMenuAyarlari.findUnique({
+      where: { tenantId: tenant.id },
+    });
+
     // NOT: Şekil misafir frontend sözleşmesiyle (PublicMenuDto) BİREBİR eşleşmeli
     // — alan adları (firmaAd, masaAd, kategoriler, garsonCagriEntitlement, ...).
     return {
@@ -695,6 +760,8 @@ export class QrMenuService implements OnModuleInit, OnModuleDestroy {
       })),
       aktifDuyurular: duyurular,
       garsonCagriEntitlement: garsonCagriAktif,
+      acilisAnimasyonuAktif: ayarlar?.acilisAnimasyonuAktif ?? false,
+      acilisAnimasyonuTuru: ayarlar?.acilisAnimasyonuTuru ?? "coffee-love",
     };
   }
 

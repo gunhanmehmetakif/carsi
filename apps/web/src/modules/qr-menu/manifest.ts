@@ -18,6 +18,7 @@ export const qrMenuManifest: ModuleManifest = {
     'qr.urun.sil',
     'qr.masa.yonet',
     'qr.garson_cagri.yonet',
+    'qr.ayarlar.yonet',
   ],
   icOzellikler: ['qr.garson_cagri.*'],
   sidebar: {
@@ -43,9 +44,14 @@ export const qrMenuManifest: ModuleManifest = {
         yol: '/qr-menu/garson-cagri',
         icOzellik: 'qr.garson_cagri.*',
       },
+      {
+        ad: 'Ayarlar',
+        yol: '/qr-menu/ayarlar',
+        capability: 'qr.ayarlar.yonet',
+      },
     ],
   },
-  tablolar: ['qr_kategori', 'qr_urun', 'qr_masa', 'qr_garson_cagri'],
+  tablolar: ['qr_kategori', 'qr_urun', 'qr_masa', 'qr_garson_cagri', 'qr_menu_ayarlari'],
   realtimeEventler: ['qr.garson_cagri.yeni', 'qr.urun.degisti'],
   hassasAlanlar: [],
   dosyaGorunurluk: 'public',

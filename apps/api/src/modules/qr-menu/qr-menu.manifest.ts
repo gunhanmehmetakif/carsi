@@ -20,6 +20,7 @@ export const manifest: ModuleManifest = {
     "qr.urun.sil",
     "qr.masa.yonet",
     "qr.garson_cagri.yonet",
+    "qr.ayarlar.yonet",
   ],
 
   /**
@@ -51,10 +52,15 @@ export const manifest: ModuleManifest = {
         yol: "/qr-menu/garson-cagri",
         icOzellik: "qr.garson_cagri.*", // İç-özellik entitlement açıksa görünür
       },
+      {
+        ad: "Ayarlar",
+        yol: "/qr-menu/ayarlar",
+        capability: "qr.ayarlar.yonet",
+      },
     ],
   },
 
-  tablolar: ["qr_kategori", "qr_urun", "qr_masa", "qr_garson_cagri"],
+  tablolar: ["qr_kategori", "qr_urun", "qr_masa", "qr_garson_cagri", "qr_menu_ayarlari"],
 
   realtimeEventler: [
     "qr.garson_cagri.yeni",

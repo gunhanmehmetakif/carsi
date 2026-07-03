@@ -66,6 +66,7 @@ export const queryKeys = {
       params
         ? (['qr', 'garson-cagri', params] as const)
         : (['qr', 'garson-cagri'] as const),
+    ayarlar: () => ['qr', 'ayarlar'] as const,
   },
 
   // Modül: Duyurular

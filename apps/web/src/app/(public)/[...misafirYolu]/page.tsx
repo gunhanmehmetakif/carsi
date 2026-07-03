@@ -31,6 +31,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { publicApi } from '@/lib/api/endpoints';
 import { queryKeys } from '@/lib/query/keys';
 import { cn } from '@/lib/utils';
+import { AcilisAnimasyonuOverlay } from '@/components/qr/AcilisAnimasyonuOverlay';
 
 // ── Core misafir sabit palet (DESIGN.md §3.3) ─────────────────────────────────
 // Tenant katmanında DEĞİŞMEZ; dark mode'dan bağımsız (misafir yüzeyi her zaman
@@ -82,6 +83,9 @@ interface PublicMenuDto {
   aktifDuyurular?: AktifDuyuruDto[] | null;
   /** Firma bu entitlement'ı açtıysa garson butonu gösterilir. */
   garsonCagriEntitlement: boolean;
+  /** Ayarlar sayfasından açılıp kapatılan misafir karşılama animasyonu. */
+  acilisAnimasyonuAktif: boolean;
+  acilisAnimasyonuTuru?: string;
 }
 
 // ─── Sabitler ─────────────────────────────────────────────────────────────────
@@ -212,6 +216,9 @@ export default function MisafirMenuPage() {
   const [aktifKategoriId, setAktifKategoriId] = React.useState<string | null>(null);
   const [garsonGonderildi, setGarsonGonderildi] = React.useState(false);
   const [cooldownSaniye, setCooldownSaniye] = React.useState(0);
+
+  // Açılış animasyonu — her mount'ta `false` başlar → "her ziyarette oynar".
+  const [acilisKapandi, setAcilisKapandi] = React.useState(false);
 
   // Cooldown başlangıç değeri (localStorage'dan)
   React.useEffect(() => {
@@ -369,6 +376,14 @@ export default function MisafirMenuPage() {
         className="min-h-screen bg-white"
         style={{ fontFamily: 'Inter, system-ui, sans-serif', ...GUEST_PALETTE_VARS }}
       >
+        {/* ── Açılış animasyonu — her ziyarette, veri geldikten hemen sonra ── */}
+        {menu.acilisAnimasyonuAktif && !acilisKapandi && (
+          <AcilisAnimasyonuOverlay
+            tur={menu.acilisAnimasyonuTuru ?? 'coffee-love'}
+            brandPrimary={brandPrimary}
+            onBitti={() => setAcilisKapandi(true)}
+          />
+        )}
 
         {/* ── Sticky Firma Başlığı (FRONTEND.md §5.5 ASCII wireframe) ── */}
         <header

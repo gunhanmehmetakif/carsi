@@ -439,6 +439,19 @@ model QrGarsonCagri {
   @@map("qr_garson_cagri")
 }
 
+/** Tenant başına tek satır — QR menü genel ayarları (misafir açılış animasyonu vb.). */
+model QrMenuAyarlari {
+  id                     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId               String   @unique @map("tenant_id") @db.Uuid
+  acilisAnimasyonuAktif  Boolean  @default(false) @map("acilis_animasyonu_aktif")
+  acilisAnimasyonuTuru   String   @default("coffee-love") @map("acilis_animasyonu_turu")
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  updatedBy              String?  @map("updated_by") @db.Uuid
+
+  @@map("qr_menu_ayarlari")
+}
+
 // ----------------------------------------------------------------------------
 // 5. Modül: Duyuru (SCHEMA.md §5) — cross-module kapı: aktifDuyurulariGetir(tenantId)
 // ----------------------------------------------------------------------------

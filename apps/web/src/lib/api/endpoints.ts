@@ -291,6 +291,11 @@ export const qrApi = {
         method: 'PATCH',
       }),
   },
+  ayarlar: {
+    getir: () => apiFetch<unknown>('/qr/ayarlar'),
+    guncelle: (body: unknown) =>
+      apiFetch<unknown>('/qr/ayarlar', { method: 'PATCH', body }),
+  },
 };
 
 // ── Duyurular ─────────────────────────────────────────────────────────────────

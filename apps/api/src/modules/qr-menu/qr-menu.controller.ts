@@ -52,6 +52,10 @@ import {
   MasaOlusturSchema,
   type MasaOlusturDto,
 } from "./dto/masa.dto";
+import {
+  AyarlarGuncelleSchema,
+  type AyarlarGuncelleDto,
+} from "./dto/ayarlar.dto";
 
 @Controller("qr")
 @UseGuards(JwtAuthGuard, RequireCapGuard)
@@ -267,5 +271,25 @@ export class QrMenuController {
     @ClientIp() ip: string,
   ) {
     return this.qrMenuService.ilgilenildi(id, user, ip);
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // AYARLAR — cap: qr.ayarlar.yonet
+  // ─────────────────────────────────────────────────────────────────────────
+
+  @Get("ayarlar")
+  @RequireCap("qr.ayarlar.yonet")
+  getirAyarlar(@CurrentUser() user: ICurrentUser) {
+    return this.qrMenuService.getirAyarlar(user);
+  }
+
+  @Patch("ayarlar")
+  @RequireCap("qr.ayarlar.yonet")
+  guncelleAyarlar(
+    @Body(new ZodValidationPipe(AyarlarGuncelleSchema)) dto: AyarlarGuncelleDto,
+    @CurrentUser() user: ICurrentUser,
+    @ClientIp() ip: string,
+  ) {
+    return this.qrMenuService.guncelleAyarlar(dto, user, ip);
   }
 }
