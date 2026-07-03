@@ -1,5 +1,7 @@
 import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
+import { anyMatch } from "@kodbox/capability";
 import { PrismaService } from "../prisma/prisma.service";
+import { AuditService } from "../../common/audit.service";
 import { type ModuleManifest, registeredModules } from "./registered-modules";
 
 /**
@@ -33,7 +35,10 @@ export interface ModuleListItem {
 export class ModulesRegistryService implements OnModuleInit {
   private readonly logger = new Logger(ModulesRegistryService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   /**
    * Bootstrap adımı: kayıtlı her manifesti `module` tablosuna upsert eder.
@@ -80,6 +85,109 @@ export class ModulesRegistryService implements OnModuleInit {
 
     this.logger.log(
       `Toplam ${registeredModules.length} modül aktif; eksik kayıtlar pasif işaretlendi.`,
+    );
+
+    // Modülü zaten açık olan firmalara, manifest'e sonradan eklenen temel
+    // yetkileri geriye dönük yay. Hata boot'u düşürmesin (yetki ekleme
+    // kritik-yol değil; uygulamanın ayağa kalkması önceliklidir).
+    try {
+      await this.reconcileEntitlements();
+    } catch (err) {
+      this.logger.error("Entitlement reconcile başarısız (boot devam ediyor):", err);
+    }
+  }
+
+  /**
+   * Entitlement reconcile — manifest'e sonradan eklenen TEMEL (base) capability'leri,
+   * o modülü zaten açık olan firmalara geriye dönük ekler (SCHEMA.md §2.5 kapsama).
+   *
+   * Kurallar:
+   *   - "Firma modüle sahip" = entitlement'ında ilk segmenti modül id'sine eşit
+   *     en az bir key var (enumerate `qr.urun.olustur` VEYA wildcard `qr.*`).
+   *   - Yalnız TEMEL capability eklenir; iç-özellik kapılı olanlar (icOzellik
+   *     pattern'ini eşleyen, örn. `qr.garson_cagri.yonet`) ASLA eklenmez —
+   *     bunlar süper admin'in bilinçli iç-özellik toggle'ına bağlı kalır.
+   *   - Zaten kapsanan (wildcard veya birebir) eklenmez → idempotent.
+   *   - tenant_module.durum === 'silindi' olan firma-modül çifti atlanır.
+   *
+   * Yalnız EKLER; hiçbir şey silmez, grant'a dokunmaz. Global tablolar (RLS yok)
+   * → prisma.admin (SCHEMA.md §2.1).
+   */
+  private async reconcileEntitlements(): Promise<void> {
+    if (registeredModules.length === 0) return;
+
+    const [tumEntitlements, tumTenantModules] = await Promise.all([
+      this.prisma.admin.entitlement.findMany({
+        select: { tenantId: true, capabilityKey: true },
+      }),
+      this.prisma.admin.tenantModule.findMany({
+        select: { tenantId: true, moduleId: true, durum: true },
+      }),
+    ]);
+
+    // tenantId → capabilityKey[]
+    const byTenant = new Map<string, string[]>();
+    for (const e of tumEntitlements) {
+      const arr = byTenant.get(e.tenantId);
+      if (arr) arr.push(e.capabilityKey);
+      else byTenant.set(e.tenantId, [e.capabilityKey]);
+    }
+
+    // `${tenantId}:${moduleId}` → purge edilmiş (silindi) çiftler
+    const purged = new Set<string>();
+    for (const tm of tumTenantModules) {
+      if (tm.durum === "silindi") purged.add(`${tm.tenantId}:${tm.moduleId}`);
+    }
+
+    const eklenecek: Array<{ tenantId: string; capabilityKey: string }> = [];
+    const etkilenenFirmalar = new Map<string, string[]>();
+
+    for (const M of registeredModules) {
+      // Temel capability = iç-özellik kapılı OLMAYAN capability'ler
+      const baseCaps = M.capabilities.filter((c) => !anyMatch(M.icOzellikler, c));
+      if (baseCaps.length === 0) continue;
+
+      for (const [tenantId, keys] of byTenant) {
+        const modulSahip = keys.some((k) => k.split(".")[0] === M.id);
+        if (!modulSahip) continue;
+        if (purged.has(`${tenantId}:${M.id}`)) continue;
+
+        const missing = baseCaps.filter((c) => !anyMatch(keys, c));
+        for (const c of missing) {
+          eklenecek.push({ tenantId, capabilityKey: c });
+          const caps = etkilenenFirmalar.get(tenantId);
+          if (caps) caps.push(c);
+          else etkilenenFirmalar.set(tenantId, [c]);
+        }
+      }
+    }
+
+    if (eklenecek.length === 0) {
+      this.logger.log("Entitlement reconcile: eklenecek yeni yetki yok.");
+      return;
+    }
+
+    await this.prisma.admin.entitlement.createMany({
+      data: eklenecek.map((e) => ({ ...e, createdBy: null })),
+      skipDuplicates: true, // @@unique([tenantId, capabilityKey])
+    });
+
+    // Firma başına tek audit satırı (sistem aktörü — boot reconcile)
+    for (const [tenantId, caps] of etkilenenFirmalar) {
+      await this.audit.log({
+        action: "core.firma.entitlement_reconcile",
+        resourceType: "entitlement",
+        resourceId: tenantId,
+        newValue: { eklenenCapabilityKeys: caps },
+        actorUserId: null,
+        tenantId: null,
+        isRlsBypass: true,
+      });
+    }
+
+    this.logger.log(
+      `Entitlement reconcile: ${etkilenenFirmalar.size} firmaya ` +
+        `${eklenecek.length} yeni temel yetki eklendi.`,
     );
   }
 
