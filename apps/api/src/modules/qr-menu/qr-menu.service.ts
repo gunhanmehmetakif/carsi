@@ -17,6 +17,7 @@ import {
 } from "@nestjs/common";
 import IORedis, { Redis } from "ioredis";
 import * as QRCode from "qrcode";
+import sharp from "sharp";
 
 import { PrismaService } from "../../core/prisma/prisma.service";
 import { AuditService } from "../../common/audit.service";
@@ -28,6 +29,7 @@ import {
   conflict,
   forbidden,
   rateLimited,
+  validation,
 } from "../../common/errors";
 import type { CurrentUser } from "../../common/decorators/current-user.decorator";
 
@@ -332,14 +334,29 @@ export class QrMenuService implements OnModuleInit, OnModuleDestroy {
     const urun = await db.qrUrun.findFirst({ where: { id, deletedAt: null } });
     if (!urun) throw notFound("Ürün bulunamadı");
 
-    const ext = file.originalname.split(".").pop() ?? "jpg";
-    const key = `urunler/${urun.id}.${ext}`;
-    const gorselUrl = await this.files.uploadPublic(
+    // Görsel her zaman 800x800 WebP'ye normalize edilir — misafir/admin
+    // gösteriminde tek bir 1:1 oran garantisi + bozuk dosyaya karşı güvenli
+    // yeniden encode (client zaten kırpıp gönderse de bu katman korunur).
+    const key = `urunler/${urun.id}.webp`;
+    let webpBuffer: Buffer;
+    try {
+      webpBuffer = await sharp(file.buffer)
+        .resize(800, 800, { fit: "cover", position: "center" })
+        .webp({ quality: 80 })
+        .toBuffer();
+    } catch {
+      throw validation({ gorsel: "Geçersiz veya bozuk görsel dosyası" });
+    }
+    const gorselUrlHam = await this.files.uploadPublic(
       user.tenantId!,
       key,
-      file.buffer,
-      file.mimetype,
+      webpBuffer,
+      "image/webp",
     );
+    // Cache-busting — aynı ürün için tekrar yükleme aynı key'i overwrite
+    // eder; versiyon query-string'i olmadan tarayıcı/CDN eski görseli
+    // gösterebilir.
+    const gorselUrl = `${gorselUrlHam}?v=${Date.now()}`;
 
     const guncellendi = await db.qrUrun.update({
       where: { id },

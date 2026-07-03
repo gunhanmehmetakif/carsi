@@ -17,12 +17,20 @@
 import * as React from 'react';
 import { useParams } from 'next/navigation';
 import { useQuery, useMutation } from '@tanstack/react-query';
-import { Bell, Megaphone, UtensilsCrossed } from 'lucide-react';
+import {
+  Bell,
+  Megaphone,
+  UtensilsCrossed,
+  LayoutGrid,
+  List,
+  Search,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { BrandThemeProvider } from '@/components/core/BrandThemeProvider';
 import { Skeleton } from '@/components/ui/skeleton';
 import { publicApi } from '@/lib/api/endpoints';
 import { queryKeys } from '@/lib/query/keys';
+import { cn } from '@/lib/utils';
 
 // ── Core misafir sabit palet (DESIGN.md §3.3) ─────────────────────────────────
 // Tenant katmanında DEĞİŞMEZ; dark mode'dan bağımsız (misafir yüzeyi her zaman
@@ -79,6 +87,7 @@ interface PublicMenuDto {
 // ─── Sabitler ─────────────────────────────────────────────────────────────────
 
 const GARSON_COOLDOWN_MS = 60_000; // 60 saniye
+const GORUNUM_STORAGE_KEY = 'kodbox-menu-gorunum';
 
 function garsonCooldownKey(masaKodu: string): string {
   return `kodbox-garson-cooldown-${masaKodu}`;
@@ -139,7 +148,7 @@ function MenuSkeleton() {
                   key={p}
                   className="overflow-hidden rounded-[10px] border border-[color:var(--guest-border)]"
                 >
-                  <Skeleton className="aspect-video w-full" />
+                  <Skeleton className="aspect-square w-full" />
                   <div className="space-y-2 p-3">
                     <Skeleton className="h-4 w-full" />
                     <Skeleton className="h-3 w-3/4" />
@@ -269,6 +278,29 @@ export default function MisafirMenuPage() {
     }
   }, [menu, aktifKategoriId]);
 
+  // ── Görünüm (grid/liste) + arama ───────────────────────────────────────────────
+  const [gorunum, setGorunum] = React.useState<'grid' | 'liste'>('grid');
+  const [arama, setArama] = React.useState('');
+
+  // Kayıtlı görünüm tercihini yükle (SSR güvenli, localStorage erişilemezse sessizce geç)
+  React.useEffect(() => {
+    try {
+      const kayitli = localStorage.getItem(GORUNUM_STORAGE_KEY);
+      if (kayitli === 'liste' || kayitli === 'grid') setGorunum(kayitli);
+    } catch {
+      /* localStorage erişilemez — varsayılan grid ile devam */
+    }
+  }, []);
+
+  function gorunumDegistir(yeni: 'grid' | 'liste') {
+    setGorunum(yeni);
+    try {
+      localStorage.setItem(GORUNUM_STORAGE_KEY, yeni);
+    } catch {
+      /* localStorage erişilemez — sessizce geç */
+    }
+  }
+
   // ── Erken dönüşler (hooks tamamlandıktan sonra) ───────────────────────────────
 
   // Geçersiz yol
@@ -290,6 +322,25 @@ export default function MisafirMenuPage() {
   );
 
   const menuBos = gorunurKategoriler.length === 0;
+
+  /** Arama sorgusuyla eşleşiyor mu (ad veya açıklama, case-insensitive). */
+  function eslesiyorMu(urun: UrunDto): boolean {
+    if (!arama.trim()) return true;
+    const q = arama.trim().toLowerCase();
+    return (
+      urun.ad.toLowerCase().includes(q) ||
+      (urun.aciklama ?? '').toLowerCase().includes(q)
+    );
+  }
+
+  const aramaAktif = arama.trim().length > 0;
+  const aramaSonucuBos =
+    aramaAktif &&
+    !menuBos &&
+    gorunurKategoriler.every(
+      (kat) =>
+        !kat.urunler.some((u) => u.durum !== 'gizli' && eslesiyorMu(u)),
+    );
 
   /** Bir kategoriye kaydır ve sekmeyi etkinleştir. */
   function scrollToKategori(katId: string) {
@@ -362,45 +413,99 @@ export default function MisafirMenuPage() {
           </div>
         </header>
 
-        {/* ── Sticky Kategori Sekmeleri ── */}
+        {/* ── Sticky Kategori Sekmeleri + Görünüm Seçimi ── */}
         {gorunurKategoriler.length > 0 && (
           <nav
-            className="sticky top-[57px] z-20 overflow-x-auto border-b bg-white"
+            className="sticky top-[57px] z-20 border-b bg-white"
             style={{ borderBottomColor: 'var(--guest-border)' }}
             aria-label="Menü kategorileri"
           >
-            <div className="mx-auto flex max-w-lg gap-1 px-4 py-2">
-              {gorunurKategoriler.map((kat) => {
-                const isActive = aktifKategoriId === kat.id;
-                return (
-                  <button
-                    key={kat.id}
-                    type="button"
-                    onClick={() => scrollToKategori(kat.id)}
-                    aria-pressed={isActive}
-                    className="inline-flex min-h-[44px] flex-shrink-0 items-center rounded-full px-4 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[var(--brand-primary)]"
-                    style={
-                      isActive
-                        ? {
-                            background: 'var(--brand-primary)',
-                            color: 'var(--brand-on-primary)',
-                          }
-                        : {
-                            background: 'var(--brand-primary-soft)',
-                            color: 'var(--brand-primary-text-safe)',
-                          }
-                    }
-                  >
-                    {kat.ad}
-                  </button>
-                );
-              })}
+            <div className="mx-auto flex max-w-lg items-center gap-2 px-4 py-2">
+              <div className="flex flex-1 gap-1 overflow-x-auto">
+                {gorunurKategoriler.map((kat) => {
+                  const isActive = aktifKategoriId === kat.id;
+                  return (
+                    <button
+                      key={kat.id}
+                      type="button"
+                      onClick={() => scrollToKategori(kat.id)}
+                      aria-pressed={isActive}
+                      className="inline-flex min-h-[44px] flex-shrink-0 items-center rounded-full px-4 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[var(--brand-primary)]"
+                      style={
+                        isActive
+                          ? {
+                              background: 'var(--brand-primary)',
+                              color: 'var(--brand-on-primary)',
+                            }
+                          : {
+                              background: 'var(--brand-primary-soft)',
+                              color: 'var(--brand-primary-text-safe)',
+                            }
+                      }
+                    >
+                      {kat.ad}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Görünüm seçimi: grid / liste */}
+              <div className="flex flex-shrink-0 gap-1">
+                {(
+                  [
+                    { deger: 'grid' as const, ikon: LayoutGrid, etiket: 'Izgara görünüm' },
+                    { deger: 'liste' as const, ikon: List, etiket: 'Liste görünüm' },
+                  ]
+                ).map(({ deger, ikon: Ikon, etiket }) => {
+                  const isActive = gorunum === deger;
+                  return (
+                    <button
+                      key={deger}
+                      type="button"
+                      onClick={() => gorunumDegistir(deger)}
+                      aria-pressed={isActive}
+                      aria-label={etiket}
+                      className="flex min-h-[44px] min-w-[44px] flex-shrink-0 items-center justify-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[var(--brand-primary)]"
+                      style={
+                        isActive
+                          ? {
+                              background: 'var(--brand-primary)',
+                              color: 'var(--brand-on-primary)',
+                            }
+                          : {
+                              background: 'var(--brand-primary-soft)',
+                              color: 'var(--brand-primary-text-safe)',
+                            }
+                      }
+                    >
+                      <Ikon className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </nav>
         )}
 
         {/* ── Ana İçerik ── */}
         <main className="mx-auto max-w-lg px-4 py-6">
+          {/* Arama kutusu */}
+          {!menuBos && (
+            <div className="relative mb-6">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[color:var(--guest-icon-muted)]"
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                value={arama}
+                onChange={(e) => setArama(e.target.value)}
+                placeholder="Ürün ara…"
+                aria-label="Menüde ürün ara"
+                className="w-full rounded-full border border-[color:var(--guest-border)] bg-white px-4 py-2.5 pl-10 text-sm text-[color:var(--guest-fg)] placeholder:text-[color:var(--guest-muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
+              />
+            </div>
+          )}
 
           {/* Menü boş durumu */}
           {menuBos && (
@@ -457,10 +562,27 @@ export default function MisafirMenuPage() {
               </div>
             )}
 
+          {/* Arama sonucu tümüyle boşsa */}
+          {aramaSonucuBos && (
+            <div className="py-16 text-center">
+              <Search
+                className="mx-auto mb-4 h-10 w-10 text-[color:var(--guest-icon-muted)]"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
+              <p className="text-base font-semibold text-[color:var(--guest-fg)]">
+                Sonuç bulunamadı
+              </p>
+              <p className="mt-1 text-sm text-[color:var(--guest-muted)]">
+                Farklı bir arama terimi deneyin.
+              </p>
+            </div>
+          )}
+
           {/* Kategori + Ürün Kartları */}
           {gorunurKategoriler.map((kat) => {
             const gorunurUrunler = kat.urunler.filter(
-              (u) => u.durum !== 'gizli',
+              (u) => u.durum !== 'gizli' && eslesiyorMu(u),
             );
             if (!gorunurUrunler.length) return null;
 
@@ -479,76 +601,170 @@ export default function MisafirMenuPage() {
                   />
                 </div>
 
-                {/* 2 sütun ürün grid */}
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  {gorunurUrunler.map((urun) => (
-                    <div
-                      key={urun.id}
-                      className="overflow-hidden rounded-[10px] border border-[color:var(--guest-border)] bg-white"
-                      aria-label={`${urun.ad}, ${urun.durum === 'tukendi' ? 'tükendi' : `₺${urun.fiyat}`}`}
-                    >
-                      {/* Ürün görseli (DESIGN.md §9.1) */}
-                      {urun.gorselUrl ? (
-                        <img
-                          src={urun.gorselUrl}
-                          alt={urun.ad}
-                          className="aspect-video w-full object-cover"
-                          loading="lazy"
-                        />
-                      ) : (
-                        <div className="flex aspect-video w-full items-center justify-center bg-[color:var(--guest-surface-2)]">
-                          <UtensilsCrossed
-                            className="h-8 w-8 text-[color:var(--guest-icon-muted)]"
-                            strokeWidth={1.5}
-                            aria-hidden="true"
-                          />
-                        </div>
-                      )}
-
-                      {/* Ürün bilgisi */}
-                      <div className="p-3">
-                        <p className="text-sm font-semibold leading-snug text-[color:var(--guest-fg)]">
-                          {urun.ad}
-                        </p>
-                        {urun.aciklama && (
-                          <p className="mt-0.5 line-clamp-2 text-xs text-[color:var(--guest-muted)]">
-                            {urun.aciklama}
-                          </p>
-                        )}
-                        <div className="mt-2 flex items-center justify-between gap-1">
-                          {/* Fiyat (DESIGN.md §9.3 — mono tabular-nums) */}
-                          {urun.durum !== 'tukendi' ? (
-                            <span
-                              className="font-mono text-sm font-semibold tabular-nums"
-                              style={{ color: 'var(--brand-primary-text-safe)' }}
-                            >
-                              ₺
-                              {urun.fiyat.toLocaleString('tr-TR', {
-                                minimumFractionDigits: 0,
-                                maximumFractionDigits: 2,
-                              })}
-                            </span>
+                {gorunum === 'grid' ? (
+                  /* 2 sütun ürün grid — görsel 1:1 kare (admin yükleme ile aynı oran) */
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {gorunurUrunler.map((urun) => {
+                      const tukendi = urun.durum === 'tukendi';
+                      return (
+                        <div
+                          key={urun.id}
+                          className="overflow-hidden rounded-[10px] border border-[color:var(--guest-border)] bg-white"
+                          aria-label={`${urun.ad}, ${tukendi ? 'tükendi' : `₺${urun.fiyat}`}`}
+                        >
+                          {/* Ürün görseli (DESIGN.md §9.1) */}
+                          {urun.gorselUrl ? (
+                            <img
+                              src={urun.gorselUrl}
+                              alt={urun.ad}
+                              className={cn(
+                                'aspect-square w-full object-cover',
+                                tukendi && 'opacity-50 grayscale',
+                              )}
+                              loading="lazy"
+                            />
                           ) : (
-                            <span className="font-mono text-sm font-semibold tabular-nums text-[color:var(--guest-icon-muted)] line-through">
-                              ₺
-                              {urun.fiyat.toLocaleString('tr-TR', {
-                                minimumFractionDigits: 0,
-                                maximumFractionDigits: 2,
-                              })}
-                            </span>
+                            <div
+                              className={cn(
+                                'flex aspect-square w-full items-center justify-center bg-[color:var(--guest-surface-2)]',
+                                tukendi && 'opacity-50 grayscale',
+                              )}
+                            >
+                              <UtensilsCrossed
+                                className="h-8 w-8 text-[color:var(--guest-icon-muted)]"
+                                strokeWidth={1.5}
+                                aria-hidden="true"
+                              />
+                            </div>
                           )}
 
-                          {/* Tükendi rozeti */}
-                          {urun.durum === 'tukendi' && (
-                            <span className="rounded-full bg-[color:var(--guest-surface-2)] px-2 py-0.5 text-xs text-[color:var(--guest-muted)]">
-                              Tükendi
-                            </span>
-                          )}
+                          {/* Ürün bilgisi */}
+                          <div className="p-3">
+                            <p className="text-sm font-semibold leading-snug text-[color:var(--guest-fg)]">
+                              {urun.ad}
+                            </p>
+                            {urun.aciklama && (
+                              <p className="mt-0.5 line-clamp-2 text-xs text-[color:var(--guest-muted)]">
+                                {urun.aciklama}
+                              </p>
+                            )}
+                            <div className="mt-2 flex items-center justify-between gap-1">
+                              {/* Fiyat (DESIGN.md §9.3 — mono tabular-nums) */}
+                              {!tukendi ? (
+                                <span
+                                  className="font-mono text-sm font-semibold tabular-nums"
+                                  style={{ color: 'var(--brand-primary-text-safe)' }}
+                                >
+                                  ₺
+                                  {urun.fiyat.toLocaleString('tr-TR', {
+                                    minimumFractionDigits: 0,
+                                    maximumFractionDigits: 2,
+                                  })}
+                                </span>
+                              ) : (
+                                <span className="font-mono text-sm font-semibold tabular-nums text-[color:var(--guest-icon-muted)] line-through">
+                                  ₺
+                                  {urun.fiyat.toLocaleString('tr-TR', {
+                                    minimumFractionDigits: 0,
+                                    maximumFractionDigits: 2,
+                                  })}
+                                </span>
+                              )}
+
+                              {/* Tükendi rozeti */}
+                              {tukendi && (
+                                <span className="rounded-full bg-[color:var(--guest-surface-2)] px-2 py-0.5 text-xs text-[color:var(--guest-muted)]">
+                                  Tükendi
+                                </span>
+                              )}
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  /* Liste görünümü — yatay satır: küçük kare görsel + isim/açıklama + fiyat */
+                  <div className="space-y-2">
+                    {gorunurUrunler.map((urun) => {
+                      const tukendi = urun.durum === 'tukendi';
+                      return (
+                        <div
+                          key={urun.id}
+                          className="flex items-center gap-3 overflow-hidden rounded-[10px] border border-[color:var(--guest-border)] bg-white p-2"
+                          aria-label={`${urun.ad}, ${tukendi ? 'tükendi' : `₺${urun.fiyat}`}`}
+                        >
+                          {/* Ürün görseli */}
+                          <div className="h-16 w-16 flex-shrink-0 overflow-hidden rounded-[8px]">
+                            {urun.gorselUrl ? (
+                              <img
+                                src={urun.gorselUrl}
+                                alt={urun.ad}
+                                className={cn(
+                                  'aspect-square h-full w-full object-cover',
+                                  tukendi && 'opacity-50 grayscale',
+                                )}
+                                loading="lazy"
+                              />
+                            ) : (
+                              <div
+                                className={cn(
+                                  'flex h-full w-full items-center justify-center bg-[color:var(--guest-surface-2)]',
+                                  tukendi && 'opacity-50 grayscale',
+                                )}
+                              >
+                                <UtensilsCrossed
+                                  className="h-6 w-6 text-[color:var(--guest-icon-muted)]"
+                                  strokeWidth={1.5}
+                                  aria-hidden="true"
+                                />
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Ürün bilgisi */}
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-semibold leading-snug text-[color:var(--guest-fg)]">
+                              {urun.ad}
+                            </p>
+                            {urun.aciklama && (
+                              <p className="mt-0.5 line-clamp-2 text-xs text-[color:var(--guest-muted)]">
+                                {urun.aciklama}
+                              </p>
+                            )}
+                            <div className="mt-1 flex items-center gap-2">
+                              {!tukendi ? (
+                                <span
+                                  className="font-mono text-sm font-semibold tabular-nums"
+                                  style={{ color: 'var(--brand-primary-text-safe)' }}
+                                >
+                                  ₺
+                                  {urun.fiyat.toLocaleString('tr-TR', {
+                                    minimumFractionDigits: 0,
+                                    maximumFractionDigits: 2,
+                                  })}
+                                </span>
+                              ) : (
+                                <span className="font-mono text-sm font-semibold tabular-nums text-[color:var(--guest-icon-muted)] line-through">
+                                  ₺
+                                  {urun.fiyat.toLocaleString('tr-TR', {
+                                    minimumFractionDigits: 0,
+                                    maximumFractionDigits: 2,
+                                  })}
+                                </span>
+                              )}
+                              {tukendi && (
+                                <span className="rounded-full bg-[color:var(--guest-surface-2)] px-2 py-0.5 text-xs text-[color:var(--guest-muted)]">
+                                  Tükendi
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </section>
             );
           })}

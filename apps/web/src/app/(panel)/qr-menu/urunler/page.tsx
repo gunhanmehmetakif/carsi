@@ -68,6 +68,7 @@ import { queryKeys } from '@/lib/query/keys';
 import { useAbility } from '@/lib/ability';
 import { useRealtime } from '@/lib/realtime';
 import { cn } from '@/lib/utils';
+import { ImageCropDialog } from '@/components/qr/ImageCropDialog';
 
 // ── Tipler ───────────────────────────────────────────────────────────────────
 
@@ -161,6 +162,7 @@ export default function UrunlerPage() {
   // Görsel yükleme
   const [gorselDosya, setGorselDosya] = useState<File | null>(null);
   const [gorselOnizleme, setGorselOnizleme] = useState<string | null>(null);
+  const [cropKaynak, setCropKaynak] = useState<string | null>(null);
   const gorselInputRef = useRef<HTMLInputElement>(null);
 
   // Yetkiler
@@ -308,6 +310,8 @@ export default function UrunlerPage() {
       URL.revokeObjectURL(gorselOnizleme);
     }
     setGorselOnizleme(null);
+    if (cropKaynak) URL.revokeObjectURL(cropKaynak);
+    setCropKaynak(null);
     if (gorselInputRef.current) gorselInputRef.current.value = '';
   }
 
@@ -349,12 +353,9 @@ export default function UrunlerPage() {
       toast.error('Lütfen bir görsel dosyası seçin');
       return;
     }
-    if (gorselOnizleme && gorselOnizleme.startsWith('blob:')) {
-      URL.revokeObjectURL(gorselOnizleme);
-    }
-    setGorselDosya(dosya);
-    setGorselOnizleme(URL.createObjectURL(dosya));
-    form.setValue('gorselUrl', '');
+    // Kırpma zorunlu — ham dosya doğrudan kullanılmaz, önce kadraj seçtirilir.
+    if (cropKaynak) URL.revokeObjectURL(cropKaynak);
+    setCropKaynak(URL.createObjectURL(dosya));
   }
 
   async function onSubmit(values: UrunForm) {
@@ -717,7 +718,7 @@ export default function UrunlerPage() {
                     <img
                       src={gorselOnizleme}
                       alt="Görsel önizleme"
-                      className="h-40 w-full object-cover"
+                      className="aspect-square w-full object-cover"
                     />
                     <button
                       type="button"
@@ -798,6 +799,28 @@ export default function UrunlerPage() {
           </Form>
         </DialogContent>
       </Dialog>
+
+      {/* Görsel kırpma — zorunlu 1:1 kadraj seçimi */}
+      <ImageCropDialog
+        open={!!cropKaynak}
+        imageSrc={cropKaynak}
+        aspect={1}
+        onCropped={(file) => {
+          if (gorselOnizleme && gorselOnizleme.startsWith('blob:')) {
+            URL.revokeObjectURL(gorselOnizleme);
+          }
+          setGorselDosya(file);
+          setGorselOnizleme(URL.createObjectURL(file));
+          if (cropKaynak) URL.revokeObjectURL(cropKaynak);
+          setCropKaynak(null);
+          form.setValue('gorselUrl', '');
+        }}
+        onCancel={() => {
+          if (cropKaynak) URL.revokeObjectURL(cropKaynak);
+          setCropKaynak(null);
+          if (gorselInputRef.current) gorselInputRef.current.value = '';
+        }}
+      />
 
       {/* Sil onayı */}
       <ConfirmDialog
