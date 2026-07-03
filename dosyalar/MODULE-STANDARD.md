@@ -38,7 +38,7 @@ Manifest en az şunları ilan eder (prd.md + SCHEMA.md + FRONTEND.md ile uyumlu)
 - Servis katmanında ayrıca tenant guard (kuşak + kemer). super_admin bypass yalnız loglu bağlamda.
 
 ### 1.4 İki katmanlı yetki
-- Her aksiyon bir capability'ye bağlanır. Efektif yetki = **Entitlement ∩ Grant**, **sunucuda** hesaplanır (token'a gömülmez).
+- Her aksiyon bir capability'ye bağlanır. Efektif yetki = **Entitlement ∩ Grant**, **sunucuda** hesaplanır (token'a gömülmez) — bu kesişim yalnız `tenant_user` için geçerlidir. **`tenant_admin` grant'tan muaftır:** firmasının sahip olduğu tüm entitlement'lara otomatik sahiptir (2026-07 kararı, `AbilityService`).
 - **Üç katman gizleme aynı yetkiyi uygular:** UI (menü/buton render), route guard, API. Yetkisiz öğe UI'da hiç görünmez; API reddeder (son söz API).
 - İç-özellik entitlement'ı kapalıysa ilgili capability hiç verilemez ve UI'da hiç görünmez.
 

@@ -10,7 +10,7 @@
 import { use } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { ChevronLeft, AlertCircle, ShieldOff } from "lucide-react";
+import { ChevronLeft, AlertCircle, ShieldOff, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 
 import { kullanicilarApi } from "@/lib/api/endpoints";
@@ -189,6 +189,23 @@ export default function KullaniciGrantPage({
           <Skeleton className="h-8 w-48" />
           <Skeleton className="h-48 rounded-md" />
         </div>
+      ) : kullanici?.rol === "tenant_admin" ? (
+        <>
+          <PageHeader
+            baslik={`${kullanici?.ad ?? "Kullanıcı"} — Yetkiler`}
+            aciklama="Firma admini için yetki kısıtlanamaz."
+          />
+          <div className="flex items-start gap-3 rounded-md border border-core-border bg-core-surface p-4">
+            <ShieldCheck
+              className="mt-0.5 h-5 w-5 shrink-0 text-core-accent"
+              aria-hidden
+            />
+            <p className="text-sm text-core-fg">
+              Firma admini, firmanızın sahip olduğu tüm yetkilere otomatik
+              sahiptir. Bu sayfadan yetki değişikliği yapılamaz.
+            </p>
+          </div>
+        </>
       ) : (
         <>
           <PageHeader

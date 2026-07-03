@@ -25,10 +25,12 @@
  *      testinin anlamlı olması için firma entitlement'ı modül-geneli DEĞİL,
  *      yalnızca `qr.urun.*` gibi dar/granüler tutulur.)
  *   d) entitlement geri alınınca (silinince) → can = false; grant SİLİNMEZ (inert).
+ *   e) tenant_admin — grant HİÇ verilmeden, yalnız entitlement varken can = true
+ *      (grant'tan muaf; AbilityService.can'in tenant_admin dalı — 2026-07 kararı).
  */
 import { PrismaClient } from "@prisma/client";
 import { createTenantClient } from "../src/core/prisma/tenant-extension";
-import { can as capCan } from "@kodbox/capability";
+import { can as capCan, anyMatch } from "@kodbox/capability";
 
 const SLUG = "__ability_test__";
 
@@ -36,6 +38,7 @@ let base: PrismaClient;
 let admin: PrismaClient;
 let tenantId: string;
 let userId: string;
+let adminUserId: string;
 
 /** Test verisini (bu spec'e ait) bypass rolüyle temizle. */
 async function temizle(): Promise<void> {
@@ -52,6 +55,7 @@ async function temizle(): Promise<void> {
  * AbilityService.can(user, cap) ile dışa dönük olarak AYNI hesap:
  * entitlement + grant, tenant-scoped RLS istemcisinden (forCurrentTenant ile
  * aynı uzantı) okunur → @kodbox/capability.can() ile kesiştirilir.
+ * `tenant_user` (varsayılan) rolü içindir.
  */
 async function effectiveCan(cap: string): Promise<boolean> {
   const tenantClient = createTenantClient(base, tenantId);
@@ -67,6 +71,23 @@ async function effectiveCan(cap: string): Promise<boolean> {
   return capCan(
     entitlements.map((e) => e.capabilityKey),
     grants.map((g) => g.capabilityKey),
+    cap,
+  );
+}
+
+/**
+ * AbilityService.can(user, cap)'in tenant_admin dalı ile dışa dönük olarak
+ * AYNI hesap: yalnız entitlement kontrol edilir, grant'a HİÇ bakılmaz.
+ */
+async function effectiveCanTenantAdmin(cap: string): Promise<boolean> {
+  const tenantClient = createTenantClient(base, tenantId);
+
+  const entitlements = await tenantClient.entitlement.findMany({
+    select: { capabilityKey: true },
+  });
+
+  return anyMatch(
+    entitlements.map((e) => e.capabilityKey),
     cap,
   );
 }
@@ -95,6 +116,16 @@ beforeAll(async () => {
     },
   });
   userId = user.id;
+
+  const adminUser = await admin.user.create({
+    data: {
+      tenantId,
+      eposta: "ability-admin@ability-test.local",
+      ad: "Ability Test Firma Admini",
+      rol: "tenant_admin",
+    },
+  });
+  adminUserId = adminUser.id;
 });
 
 afterAll(async () => {
@@ -170,5 +201,24 @@ describe("AbilityService DB entegrasyonu — Entitlement ∩ Grant (SCHEMA.md §
     // Entitlement geri verilirse yetki kendiliğinden döner (yeniden atama gerekmez).
     await admin.entitlement.create({ data: { tenantId, capabilityKey: "qr.*" } });
     expect(await effectiveCan("qr.urun.sil")).toBe(true);
+  });
+
+  it("e) tenant_admin — grant HİÇ verilmeden, yalnız entitlement varken can = true (2026-07 kararı)", async () => {
+    await admin.entitlement.create({ data: { tenantId, capabilityKey: "qr.ayarlar.yonet" } });
+
+    // Grant tablosunda adminUserId için HİÇBİR satır yok — tenant_admin buna rağmen yetkili olmalı.
+    const adminGrantVarMi = await admin.grant.findFirst({
+      where: { tenantId, userId: adminUserId },
+    });
+    expect(adminGrantVarMi).toBeNull();
+
+    expect(await effectiveCanTenantAdmin("qr.ayarlar.yonet")).toBe(true);
+
+    // Karşıt kanıt: entitlement kapsamayan bir capability için tenant_admin de yetkisiz.
+    expect(await effectiveCanTenantAdmin("duyuru.duyuru.sil")).toBe(false);
+
+    // tenant_user (adminUserId değil, userId) için mevcut model DEĞİŞMEDİ:
+    // aynı entitlement varken bile grant verilmemişse yetkisiz kalmalı.
+    expect(await effectiveCan("qr.ayarlar.yonet")).toBe(false);
   });
 });
