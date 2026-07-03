@@ -306,6 +306,9 @@ export default function FirmaAyarlarPage() {
                   </span>
                 </Label>
                 <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
+                  <span className="shrink-0 text-sm text-core-muted font-mono">
+                    qr.kodbox.com.tr/
+                  </span>
                   <Input
                     value={firma.slug}
                     readOnly
@@ -313,9 +316,6 @@ export default function FirmaAyarlarPage() {
                     className="bg-core-surface-2 font-mono text-core-muted sm:flex-1"
                     aria-readonly
                   />
-                  <span className="shrink-0 text-sm text-core-muted font-mono">
-                    .kodbox.com.tr
-                  </span>
                 </div>
                 <p className="flex items-center gap-1 text-xs text-core-muted">
                   <AlertCircle className="h-3 w-3 shrink-0" aria-hidden />

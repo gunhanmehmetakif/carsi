@@ -3,7 +3,7 @@
 /**
  * /admin/firmalar/yeni — Yeni firma oluştur (FRONTEND.md §6.B.3, §7.3).
  * Form: ad, slug (debounce canlı kontrol), logo yükleme önizleme, kullanıcı limiti.
- * Slug sonradan değişmez uyarısı + {slug}.kodbox.com.tr önizleme.
+ * Slug sonradan değişmez uyarısı + qr.kodbox.com.tr/{slug} önizleme.
  */
 
 import * as React from 'react';
@@ -280,7 +280,7 @@ export default function YeniFirmaPage() {
                         <p className="text-sm text-core-muted">
                           Misafir adresi:{' '}
                           <span className="font-mono font-medium text-core-fg">
-                            {field.value}.kodbox.com.tr
+                            qr.kodbox.com.tr/{field.value}
                           </span>{' '}
                           {slugUygun && (
                             <span className="text-core-success">✓ uygun</span>

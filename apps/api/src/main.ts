@@ -27,7 +27,14 @@ async function bootstrap(): Promise<void> {
     origin: true,
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "X-CSRF-Token"],
+    // x-kodbox-tenant-slug: misafir yüzey (qr.kodbox.com.tr) tenant'ı bu header'la
+    // gönderir; cross-origin preflight'ta izinli olmazsa menü fetch'i düşer.
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "X-CSRF-Token",
+      "x-kodbox-tenant-slug",
+    ],
   });
 
   // Global hata filtresi — { error: { code, message, details } } (BACKEND.md §5.2)
