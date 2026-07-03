@@ -59,6 +59,11 @@ self.addEventListener('message', (event) => {
 // ── Fetch ─────────────────────────────────────────────────────────────────────
 
 self.addEventListener('fetch', (event) => {
+  // 0) Yalnız GET önbelleklenebilir. POST/PUT/DELETE vb. isteklere HİÇ dokunma
+  //    (Cache.put yalnız GET destekler; aksi halde "Request method 'POST' is
+  //    unsupported" atar ve isteği network error'a çevirir).
+  if (event.request.method !== 'GET') return;
+
   const url = new URL(event.request.url);
 
   // 1) API istekleri + socket.io → network only (önbellek YOK)

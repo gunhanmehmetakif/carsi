@@ -659,20 +659,25 @@ export class QrMenuService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
+    // NOT: Şekil misafir frontend sözleşmesiyle (PublicMenuDto) BİREBİR eşleşmeli
+    // — alan adları (firmaAd, masaAd, kategoriler, garsonCagriEntitlement, ...).
     return {
-      tenant: { ad: tenant.ad, logoUrl: tenant.logoUrl },
-      masa,
-      menu: kategoriler.map((k) => ({
+      firmaAd: tenant.ad,
+      firmaLogoUrl: tenant.logoUrl,
+      masaAd: masa.ad,
+      masaKodu: masa.masaKodu,
+      kategoriler: kategoriler.map((k) => ({
         id: k.id,
         ad: k.ad,
         sira: k.sira,
         urunler: k.urunler.map((u) => ({
           ...u,
+          kategoriId: k.id,
           fiyat: parseFloat(u.fiyat.toString()),
         })),
       })),
-      duyurular,
-      garsonCagriAktif,
+      aktifDuyurular: duyurular,
+      garsonCagriEntitlement: garsonCagriAktif,
     };
   }
 
