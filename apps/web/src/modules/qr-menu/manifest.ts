@@ -62,3 +62,5 @@ export const qrMenuManifest: ModuleManifest = {
   },
   kapi: ['aktifMenuyuGetir(tenantId, masaKodu)'],
 };
+
+

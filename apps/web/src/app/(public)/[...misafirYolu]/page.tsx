@@ -27,7 +27,6 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { BrandThemeProvider } from '@/components/core/BrandThemeProvider';
-import { Skeleton } from '@/components/ui/skeleton';
 import { publicApi } from '@/lib/api/endpoints';
 import { queryKeys } from '@/lib/query/keys';
 import { cn } from '@/lib/utils';
@@ -119,51 +118,29 @@ function setGarsonCooldown(masaKodu: string): void {
 
 // ─── Bileşenler ───────────────────────────────────────────────────────────────
 
-/** Yükleme sırasında gösterilen iskelet (marka rengi olmadan). */
-function MenuSkeleton() {
+/**
+ * Yükleme sırasında gösterilen nötr beyaz splash (marka rengi olmadan).
+ *
+ * Bilinçli olarak iskelet DEĞİL: `acilisAnimasyonuAktif` bilgisi ancak menü
+ * verisi geldikten sonra bilinebildiğinden, yükleme anında animasyonun açık
+ * olup olmadığını bilemeyiz. Gri iskelet placeholder'ları göstermek, animasyon
+ * açık firmalarda "gri iskelet → beyaz animasyon → menü" gibi rahatsız edici
+ * bir çift geçişe yol açıyordu. Açılış animasyonu overlay'i de beyaz zeminli
+ * olduğundan, yüklemede düz beyaz + ince bir yükleniyor göstergesi kullanmak
+ * her iki duruma da dikişsiz geçiş sağlar.
+ */
+function MenuYuklemeSplash() {
   return (
-    <div className="min-h-screen bg-white" style={GUEST_PALETTE_VARS}>
-      {/* Başlık iskeleti */}
-      <div className="sticky top-0 z-30 border-b border-[color:var(--guest-border)] bg-white px-4 py-3 shadow-sm">
-        <div className="mx-auto flex max-w-lg items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Skeleton className="h-10 w-10 rounded-full" />
-            <Skeleton className="h-5 w-32" />
-          </div>
-          <Skeleton className="h-6 w-16 rounded-full" />
-        </div>
-      </div>
-      {/* Sekme iskeleti */}
-      <div className="sticky top-[57px] z-20 border-b border-[color:var(--guest-border)] bg-white px-4 py-2">
-        <div className="mx-auto flex max-w-lg gap-2">
-          {[1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-9 w-20 rounded-full" />
-          ))}
-        </div>
-      </div>
-      {/* Ürün iskeletleri */}
-      <div className="mx-auto max-w-lg space-y-8 px-4 py-6">
-        {[1, 2].map((cat) => (
-          <div key={cat}>
-            <Skeleton className="mb-4 h-6 w-28" />
-            <div className="grid grid-cols-2 gap-3">
-              {[1, 2, 3, 4].map((p) => (
-                <div
-                  key={p}
-                  className="overflow-hidden rounded-[10px] border border-[color:var(--guest-border)]"
-                >
-                  <Skeleton className="aspect-square w-full" />
-                  <div className="space-y-2 p-3">
-                    <Skeleton className="h-4 w-full" />
-                    <Skeleton className="h-3 w-3/4" />
-                    <Skeleton className="h-5 w-14" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
+    <div
+      className="flex min-h-screen items-center justify-center bg-white"
+      style={GUEST_PALETTE_VARS}
+      role="status"
+      aria-label="Menü yükleniyor"
+    >
+      <div
+        className="h-8 w-8 animate-spin rounded-full border-2 border-[color:var(--guest-border)] border-t-[color:var(--guest-icon-muted)]"
+        aria-hidden="true"
+      />
     </div>
   );
 }
@@ -313,8 +290,8 @@ export default function MisafirMenuPage() {
   // Geçersiz yol
   if (!isMenuRoute) return <NazikNotFound />;
 
-  // Yükleniyor
-  if (isLoading) return <MenuSkeleton />;
+  // Yükleniyor — nötr beyaz splash (iskelet değil; animasyona dikişsiz geçiş)
+  if (isLoading) return <MenuYuklemeSplash />;
 
   // API hatası veya bilinmeyen masa/firma
   if (isError || !menu) return <NazikNotFound />;
