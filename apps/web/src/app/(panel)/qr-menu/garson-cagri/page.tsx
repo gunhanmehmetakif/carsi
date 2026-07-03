@@ -92,20 +92,11 @@ export default function GarsonCagriPage() {
   // ── Yetki kontrolü ────────────────────────────────────────────────────────
 
   // İç-özellik: qr.garson_cagri.* (entitlement + grant gerekli)
+  // NOT: Bu değer render'lar arasında değişebildiği için (yetki store'dan
+  // gecikmeli gelebilir), erken `return` YAPILMAZ — aşağıdaki tüm hook'lar
+  // koşulsuz çağrılmalı (Rules of Hooks). Yetki reddi render aşamasında,
+  // hook'lardan SONRA ele alınır.
   const canYonet = ability.can('qr.garson_cagri.yonet');
-
-  if (!canYonet) {
-    return (
-      <div className="space-y-6">
-        <PageHeader baslik="Garson Çağrı" />
-        <EmptyState
-          ikon={ShieldAlert}
-          baslik="Bu özellik etkin değil"
-          aciklama="Garson çağırma özelliğine erişmek için gerekli entitlement veya yetki tanımlanmamış. Lütfen yöneticinizle iletişime geçin."
-        />
-      </div>
-    );
-  }
 
   // ── Sorgu ─────────────────────────────────────────────────────────────────
 
@@ -116,7 +107,19 @@ export default function GarsonCagriPage() {
     refetch,
   } = useQuery({
     queryKey: queryKeys.qr.garsonCagri(),
-    queryFn: () => qrApi.garsonCagri.liste() as Promise<GarsonCagri[]>,
+    queryFn: async () => {
+      // Backend `masa: { ad, masaKodu }` iç içe + `createdAt` döner;
+      // sayfa düz alanlar bekliyor (realtime `setQueryData` ile tutarlı olsun diye).
+      const raw = (await qrApi.garsonCagri.liste()) as any[];
+      return raw.map((c) => ({
+        id: c.id,
+        masaAd: c.masa?.ad ?? c.masaAd ?? 'Masa',
+        masaKodu: c.masa?.masaKodu ?? c.masaKodu,
+        durum: c.durum,
+        created_at: c.createdAt ?? c.created_at,
+      })) as GarsonCagri[];
+    },
+    enabled: canYonet,
     refetchInterval: 60_000, // arka plan tazeleme (fallback)
   });
 
@@ -126,8 +129,17 @@ export default function GarsonCagriPage() {
     // Ses + toast bildirimi
     bildirimSesi();
 
-    const yeni = payload as Partial<GarsonCagri>;
-    toast.info(`Garson çağrısı — ${yeni.masaAd ?? 'Masa'}`, {
+    // Backend payload'ı `{ cagriId, masaAd, masaKodu, olusturulduAt }` şeklinde
+    // gönderir (bkz. qr-menu.service.ts publicGarsonCagir) — `id`/`created_at`
+    // değil. İkisini de kabul et ki alan adı değişse bile kırılmasın.
+    const yeni = payload as Record<string, unknown>;
+    const yeniId = (yeni.cagriId ?? yeni.id) as string | undefined;
+    const yeniMasaAd = (yeni.masaAd as string | undefined) ?? 'Masa';
+    const yeniOlusturulduAt =
+      (yeni.olusturulduAt as string | undefined) ??
+      (yeni.created_at as string | undefined);
+
+    toast.info(`Garson çağrısı — ${yeniMasaAd}`, {
       description: 'Yeni bir garson çağrısı geldi.',
       icon: <Bell className="h-4 w-4" aria-hidden />,
     });
@@ -136,13 +148,13 @@ export default function GarsonCagriPage() {
     queryClient.setQueryData<GarsonCagri[]>(
       queryKeys.qr.garsonCagri(),
       (old) => {
-        if (!yeni.id) return old;
+        if (!yeniId) return old;
         const tamCagri: GarsonCagri = {
-          id: yeni.id,
-          masaAd: yeni.masaAd ?? 'Masa',
-          masaKodu: yeni.masaKodu,
+          id: yeniId,
+          masaAd: yeniMasaAd,
+          masaKodu: yeni.masaKodu as string | undefined,
           durum: 'yeni',
-          created_at: yeni.created_at ?? new Date().toISOString(),
+          created_at: yeniOlusturulduAt ?? new Date().toISOString(),
         };
         return [tamCagri, ...(old ?? [])];
       },
@@ -195,6 +207,22 @@ export default function GarsonCagriPage() {
   useEffect(() => {
     setYeniBadge(0);
   }, []);
+
+  // ── Yetki reddi ──────────────────────────────────────────────────────────────
+  // Tüm hook'lardan SONRA — Rules of Hooks ihlali (React #310) yaratmaz.
+
+  if (!canYonet) {
+    return (
+      <div className="space-y-6">
+        <PageHeader baslik="Garson Çağrı" />
+        <EmptyState
+          ikon={ShieldAlert}
+          baslik="Bu özellik etkin değil"
+          aciklama="Garson çağırma özelliğine erişmek için gerekli entitlement veya yetki tanımlanmamış. Lütfen yöneticinizle iletişime geçin."
+        />
+      </div>
+    );
+  }
 
   // ── Hata durumu ──────────────────────────────────────────────────────────────
 
