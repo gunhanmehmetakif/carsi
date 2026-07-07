@@ -14,6 +14,8 @@ import { QrMenuService, DUYURU_GATE_TOKEN } from "./qr-menu.service";
 import { QrMenuController } from "./qr-menu.controller";
 import { PublicQrController } from "./public.controller";
 import { QrGate } from "./qr-menu.gate";
+import { QrOzetProvider } from "./qr-menu.ozet";
+import { QrRaporProvider } from "./qr-menu.rapor";
 import { DuyuruModule } from "../duyuru/duyuru.module";
 import { DuyuruGate } from "../duyuru/duyuru.gate";
 
@@ -26,8 +28,11 @@ import { DuyuruGate } from "../duyuru/duyuru.gate";
   providers: [
     QrMenuService,
     QrGate,
+    QrOzetProvider,
+    QrRaporProvider,
     { provide: DUYURU_GATE_TOKEN, useExisting: DuyuruGate },
   ],
-  exports: [QrGate], // Diğer modüller QrGate üzerinden masa listesi alabilir
+  // Diğer modüller QrGate; platform katmanı QrOzetProvider (özet) + QrRaporProvider (KPI) kullanır
+  exports: [QrGate, QrOzetProvider, QrRaporProvider],
 })
 export class QrMenuModule {}

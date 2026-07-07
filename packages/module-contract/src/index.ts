@@ -61,6 +61,12 @@ export interface ModuleManifest {
   ad: string;
   /** lucide-react ikon adı (DESIGN.md §8.1 ile uyumlu). */
   ikon: string;
+  /** Kısa açıklama — modül ne işe yarar (detay ekranı kimlik başlığı). */
+  aciklama?: string;
+  /** Modül sürümü (semver), örn. "1.0.0". */
+  surum?: string;
+  /** Gruplama etiketi, örn. "Restoran". */
+  kategori?: string;
   /** Sağladığı capability'ler: `<modül>.<kaynak>.<aksiyon>` listesi. */
   capabilities: string[];
   /** Toggle'lanabilir iç-özellik entitlement'ları (yoksa boş dizi). */
@@ -82,4 +88,135 @@ export interface ModuleManifest {
    * amaçlı string listesi, örn. "aktifDuyurulariGetir(tenantId)".
    */
   kapi: string[];
+  /**
+   * Firma-bazlı ayar/limit şeması (MODULE-STANDARD "Modül Ayar Şeması").
+   * Yoksa modülün firma-bazlı ayarı yok demektir (boş dizi/undefined).
+   * Değerler `tenant_module.ayarlar` (jsonb) içinde saklanır; enforcement
+   * modülün kendi servisinin sorumluluğundadır.
+   */
+  ayarSemasi?: ModulAyarAlani[];
+  /**
+   * Platform (ana) ayar şeması (MODULE-STANDARD §1.17 "Modül Platform Ayarları").
+   * `ayarSemasi`'nın platform ikizi — super_admin `/admin/moduller/[id]` ekranından
+   * düzenler; değerler `module.ayarlar` (jsonb) içinde saklanır. Firma karşılığı
+   * olmayan, modül geneli ayarlar içindir (örn. "modül en fazla N firmaya verilebilir").
+   */
+  platformAyarSemasi?: ModulAyarAlani[];
+  /**
+   * Kota şeması (MODULE-STANDARD §1.17). Her kota hem platform (tavan) hem firma
+   * seviyesinde set edilebilir; efektif = min(firma, platform), null = sınırsız.
+   * Pencere takvim-bazlıdır. Enforcement modülün kendi servisinde (core
+   * `KotaService` sarmalayıcısı ile). Aşımda operasyonel uyarı üretilir.
+   */
+  kotaSemasi?: ModulKotaTanimi[];
+}
+
+/** Bir modülün tek bir firma-bazlı ayar/limit alanı (admin formu bundan üretilir). */
+export interface ModulAyarAlani {
+  /** Ayarlar jsonb objesindeki anahtar, örn. "urunLimiti". */
+  key: string;
+  /** Görünen ad (TR), örn. "Ürün Limiti". */
+  ad: string;
+  tip: "sayi" | "switch" | "metin";
+  /** Değer yoksa uygulanacak varsayılan (örn. sayı için null = sınırsız). */
+  varsayilan: number | boolean | string | null;
+  aciklama?: string;
+  /** tip="sayi" için opsiyonel sınırlar. */
+  min?: number;
+  max?: number;
+}
+
+/**
+ * Bir kota tanımı (MODULE-STANDARD §1.17 "Modül Platform Ayarları & Kota").
+ * Hem platform (`module.ayarlar.kotalar[key]`) hem firma (`tenant_module.ayarlar.kotalar[key]`)
+ * seviyesinde aynı tanım kullanılır; efektif limit = min(firma, platform), null = sınırsız.
+ */
+export interface ModulKotaTanimi {
+  /** Kota anahtarı, örn. "aylikUrunEkleme". */
+  key: string;
+  /** Görünen ad (TR), örn. "Aylık Ürün Ekleme". */
+  ad: string;
+  /** Sayım penceresi — takvim-bazlı ("aylik" = bu ay, "yillik" = bu yıl, "toplam" = penceresiz). */
+  pencere: "aylik" | "yillik" | "toplam";
+  /**
+   * Kullanım kaynağı: "sayac" → `audit_log`'ta `action` sayımı (pencere içi, §1.16 deseni);
+   * "mevcut" → modülün canlı satır sayısı (stok kotası; core modülün tablosunu bilmez,
+   * modül `KotaService`'e callback ile sayımı verir).
+   */
+  kaynak: "sayac" | "mevcut";
+  /** kaynak="sayac" için sayılacak audit action, örn. "qr.urun.olustur". */
+  action?: string;
+  aciklama?: string;
+  /** Kullanım/limit oranı bu değeri geçince bilgi uyarısı üretilir (0..1), örn. 0.9. */
+  uyariEsigi?: number;
+}
+
+/**
+ * Modül Özeti — platform (sistem geneli) sağlayıcı sözleşmesi
+ * (MODULE-STANDARD.md "Modül Özeti" bölümü).
+ *
+ * Her modül isterse bir `ModulOzetProvider` sağlar; core hiçbir modülü isimle
+ * bilmez, yalnız bu sözleşme üzerinden çağırır (cross-module gate deseniyle
+ * aynı: injection token + self-register).
+ */
+
+/** Tek bir istatistik kartı — "şu ne kadar oldu". */
+export interface ModulOzetIstatistik {
+  /** Overline etiket, örn. "Bugünkü garson çağrısı". */
+  etiket: string;
+  deger: number | string;
+  /** lucide-react ikon adı (DESIGN.md §8.1). */
+  ikon?: string;
+  /** Semantic renk sinyali — StatCard/Badge tonunu belirler. */
+  sinyal?: "notr" | "iyi" | "uyari";
+}
+
+/** Tek bir son hareket kaydı — "nerede ne oldu". */
+export interface ModulOzetHareket {
+  /** ISO zaman damgası. */
+  zaman: string;
+  baslik: string;
+  aciklama?: string;
+  /** Hangi firmada olduğu (platform görünümü — "nerede"). */
+  firma?: string;
+}
+
+export interface ModulOzetDto {
+  istatistikler: ModulOzetIstatistik[];
+  sonHareketler: ModulOzetHareket[];
+}
+
+/**
+ * Modülün platform (sistem geneli, agrege) özetini sağlayan sözleşme.
+ * Uygulayan modül `prisma.admin` (RLS bypass, salt-okunur) ile agrege sorgu
+ * yapar; tenant'a özel veri döndürmez.
+ */
+export interface ModulOzetProvider {
+  /** Manifest id ile birebir eşleşir (örn. "qr", "duyuru"). */
+  readonly modulId: string;
+  ozet(): Promise<ModulOzetDto>;
+}
+
+/**
+ * Modül İşlem Günlüğü & Raporları — domain KPI sağlayıcı sözleşmesi
+ * (MODULE-STANDARD.md §1.16 "Modül İşlem Günlüğü & Raporları").
+ *
+ * Zaman-bazlı rapor (günlük/aylık/yıllık) ve işlem günlüğü `audit_log`'tan
+ * JENERİKTİR — modül bu sözleşmeyi uygulamasa da otomatik çalışır. Bu sözleşme
+ * yalnız **o firmanın o modüldeki güncel-durum domain KPI'larını** ("aktif ürün
+ * sayısı" gibi) sağlar — opsiyoneldir; `ModulOzetProvider`'ın firma-ölçekli ikizi.
+ */
+export interface ModulRaporKpi {
+  etiket: string;
+  deger: number | string;
+  /** lucide-react ikon adı (DESIGN.md §8.1). */
+  ikon?: string;
+  sinyal?: "notr" | "iyi" | "uyari";
+}
+
+export interface ModulRaporProvider {
+  /** Manifest id ile birebir eşleşir (örn. "qr", "duyuru"). */
+  readonly modulId: string;
+  /** O firmanın güncel-durum domain KPI'ları (tenant'a filtreli, salt-okunur). */
+  firmaKpi(tenantId: string): Promise<ModulRaporKpi[]>;
 }

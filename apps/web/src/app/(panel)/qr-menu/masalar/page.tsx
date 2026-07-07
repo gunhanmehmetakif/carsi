@@ -87,11 +87,15 @@ type MasaForm = z.infer<typeof masaSchema>;
 
 const APP_DOMAIN =
   process.env.NEXT_PUBLIC_APP_DOMAIN ?? 'kodbox.com.tr';
+// Yerelde qr.kodbox.com.tr'ye erişilemediği için override edilebilir
+// (örn. NEXT_PUBLIC_GUEST_BASE_URL="http://qr.localhost:3000").
+const GUEST_BASE_URL =
+  process.env.NEXT_PUBLIC_GUEST_BASE_URL ?? `https://qr.${APP_DOMAIN}`;
 
 function misafirUrlOlustur(slug: string | undefined, masaKodu: string): string {
   // slug (firma profili) yüklenene dek geçici placeholder; QR üretimi/gösterim
   // firmaProfil geldikten sonra doğru mutlak URL'i alır.
-  if (slug) return `https://qr.${APP_DOMAIN}/${slug}/menu/${masaKodu}`;
+  if (slug) return `${GUEST_BASE_URL}/${slug}/menu/${masaKodu}`;
   return `/menu/${masaKodu}`;
 }
 

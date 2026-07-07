@@ -24,10 +24,13 @@ import {
   LayoutGrid,
   List,
   Search,
+  WifiOff,
+  RefreshCw,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { BrandThemeProvider } from '@/components/core/BrandThemeProvider';
 import { publicApi } from '@/lib/api/endpoints';
+import { ApiRequestError } from '@/lib/api/client';
 import { queryKeys } from '@/lib/query/keys';
 import { cn } from '@/lib/utils';
 import { AcilisAnimasyonuOverlay } from '@/components/qr/AcilisAnimasyonuOverlay';
@@ -42,6 +45,10 @@ const GUEST_PALETTE_VARS = {
   '--guest-border': '#E4E7EC',
   '--guest-surface-2': '#F5F6F8',
   '--guest-icon-muted': '#9AA3AE',
+  // Sticky yığın yüksekliği — kategori sekmeleri (nav) bu kadar aşağıdan
+  // yapışır. Header içeriği (logo h-10=40px) + py-3 (24px) + border (1px) = 65px.
+  // Tek kaynak: nav'ın `top`'u ve scroll offset fallback'i buradan okur.
+  '--guest-header-h': '65px',
 } as React.CSSProperties;
 
 // ─── Tipler ───────────────────────────────────────────────────────────────────
@@ -145,6 +152,51 @@ function MenuYuklemeSplash() {
   );
 }
 
+/**
+ * Geçici hata (ağ / 5xx) — gerçek 404'ten ayrıdır: burada menü büyük olasılıkla
+ * mevcut ama an itibarıyla erişilemiyor, bu yüzden kullanıcıya tekrar deneme
+ * verilir (sayfayı yenilemeye zorlamak yerine).
+ */
+function MenuHataDurumu({
+  onRetry,
+  deneniyor,
+}: {
+  onRetry: () => void;
+  deneniyor: boolean;
+}) {
+  return (
+    <div
+      className="flex min-h-screen flex-col items-center justify-center bg-white px-6 text-center"
+      style={GUEST_PALETTE_VARS}
+      role="alert"
+    >
+      <WifiOff
+        className="mb-4 h-12 w-12 text-[color:var(--guest-icon-muted)]"
+        strokeWidth={1.5}
+        aria-hidden="true"
+      />
+      <h1 className="font-display text-2xl font-semibold text-[color:var(--guest-fg)]">
+        Menü şu an yüklenemedi
+      </h1>
+      <p className="mt-2 max-w-sm text-sm text-[color:var(--guest-muted)]">
+        Bağlantıda geçici bir sorun olabilir. Lütfen tekrar deneyin.
+      </p>
+      <button
+        type="button"
+        onClick={onRetry}
+        disabled={deneniyor}
+        className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[color:var(--guest-border)] bg-white px-6 py-2.5 text-sm font-medium text-[color:var(--guest-fg)] transition-colors hover:bg-[color:var(--guest-surface-2)] focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[color:var(--guest-icon-muted)] disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        <RefreshCw
+          className={cn('h-4 w-4', deneniyor && 'animate-spin')}
+          aria-hidden="true"
+        />
+        {deneniyor ? 'Deneniyor…' : 'Tekrar dene'}
+      </button>
+    </div>
+  );
+}
+
 /** Hatalı masa/firma için marka rengi olmayan nötr 404. */
 function NazikNotFound() {
   return (
@@ -226,6 +278,9 @@ export default function MisafirMenuPage() {
     data: menu,
     isLoading,
     isError,
+    error,
+    refetch,
+    isFetching,
   } = useQuery({
     queryKey: queryKeys.publicMenu(masaKodu ?? ''),
     queryFn: async () => {
@@ -266,6 +321,11 @@ export default function MisafirMenuPage() {
   const [gorunum, setGorunum] = React.useState<'grid' | 'liste'>('grid');
   const [arama, setArama] = React.useState('');
 
+  // Sticky header ve kategori çubuğu — scroll offset'i sihirli sayı yerine
+  // bunların gerçek yüksekliğinden ölçülür (ileride header değişse de doğru kalır).
+  const headerRef = React.useRef<HTMLElement>(null);
+  const navRef = React.useRef<HTMLElement>(null);
+
   // Kayıtlı görünüm tercihini yükle (SSR güvenli, localStorage erişilemezse sessizce geç)
   React.useEffect(() => {
     try {
@@ -293,8 +353,18 @@ export default function MisafirMenuPage() {
   // Yükleniyor — nötr beyaz splash (iskelet değil; animasyona dikişsiz geçiş)
   if (isLoading) return <MenuYuklemeSplash />;
 
-  // API hatası veya bilinmeyen masa/firma
-  if (isError || !menu) return <NazikNotFound />;
+  // Hata ayrımı: 404 = gerçekten geçersiz QR/masa → nazik "bulunamadı".
+  // Diğer her şey (5xx, ağ hatası, zaman aşımı) = geçici → tekrar dene.
+  if (isError) {
+    const status = error instanceof ApiRequestError ? error.status : 0;
+    if (status === 404) return <NazikNotFound />;
+    return (
+      <MenuHataDurumu onRetry={() => void refetch()} deneniyor={isFetching} />
+    );
+  }
+
+  // Başarılı ama veri yok — beklenmedik; nazik bulunamadı.
+  if (!menu) return <NazikNotFound />;
 
   // ── Yardımcılar ───────────────────────────────────────────────────────────────
 
@@ -331,8 +401,11 @@ export default function MisafirMenuPage() {
     setAktifKategoriId(katId);
     const el = document.getElementById(`kat-${katId}`);
     if (el) {
-      // sticky header (~57px) + sekme çubuğu (~49px) = ~106px
-      const offset = 116;
+      // Sticky yığının gerçek yüksekliği (header + kategori çubuğu) ölçülür;
+      // sabit tahmin yerine gerçek değer → başlık çubuğun altında saklanmaz.
+      const headerH = headerRef.current?.offsetHeight ?? 65;
+      const navH = navRef.current?.offsetHeight ?? 49;
+      const offset = headerH + navH + 8; // 8px nefes payı
       const top = el.getBoundingClientRect().top + window.scrollY - offset;
       window.scrollTo({ top, behavior: 'smooth' });
     }
@@ -350,20 +423,20 @@ export default function MisafirMenuPage() {
       brandLogo={menu.firmaLogoUrl ?? undefined}
     >
       <div
-        className="min-h-screen bg-white"
+        className="flex min-h-screen flex-col bg-white"
         style={{ fontFamily: 'Inter, system-ui, sans-serif', ...GUEST_PALETTE_VARS }}
       >
         {/* ── Açılış animasyonu — her ziyarette, veri geldikten hemen sonra ── */}
         {menu.acilisAnimasyonuAktif && !acilisKapandi && (
           <AcilisAnimasyonuOverlay
             tur={menu.acilisAnimasyonuTuru ?? 'coffee-love'}
-            brandPrimary={brandPrimary}
             onBitti={() => setAcilisKapandi(true)}
           />
         )}
 
         {/* ── Sticky Firma Başlığı (FRONTEND.md §5.5 ASCII wireframe) ── */}
         <header
+          ref={headerRef}
           className="sticky top-0 z-30 border-b bg-white px-4 py-3 shadow-sm"
           style={{ borderBottomColor: 'var(--brand-primary-soft, #F3EBF8)' }}
         >
@@ -374,6 +447,8 @@ export default function MisafirMenuPage() {
                 <img
                   src={menu.firmaLogoUrl}
                   alt={menu.firmaAd}
+                  width={40}
+                  height={40}
                   className="h-10 w-10 flex-shrink-0 rounded-full object-cover"
                 />
               ) : (
@@ -408,8 +483,12 @@ export default function MisafirMenuPage() {
         {/* ── Sticky Kategori Sekmeleri + Görünüm Seçimi ── */}
         {gorunurKategoriler.length > 0 && (
           <nav
-            className="sticky top-[57px] z-20 border-b bg-white"
-            style={{ borderBottomColor: 'var(--guest-border)' }}
+            ref={navRef}
+            className="sticky z-20 border-b bg-white"
+            style={{
+              top: 'var(--guest-header-h)',
+              borderBottomColor: 'var(--guest-border)',
+            }}
             aria-label="Menü kategorileri"
           >
             <div className="mx-auto flex max-w-lg items-center gap-2 px-4 py-2">
@@ -480,7 +559,9 @@ export default function MisafirMenuPage() {
         )}
 
         {/* ── Ana İçerik ── */}
-        <main className="mx-auto max-w-lg px-4 py-6">
+        {/* flex-1: az üründe/boş menüde büyüyerek footer'ı her zaman dibe iter.
+            w-full: flex kolon içinde mx-auto ile ortalama korunur. */}
+        <main className="mx-auto w-full max-w-lg flex-1 px-4 py-6">
           {/* Arama kutusu */}
           {!menuBos && (
             <div className="relative mb-6">
@@ -806,15 +887,19 @@ export default function MisafirMenuPage() {
         </main>
 
         {/* ── Alt Funnel — Kodbox ile hazırlandı (FRONTEND.md §6.G) ── */}
-        <footer className="border-t border-[color:var(--guest-border)] bg-[color:var(--guest-surface-2)] px-4 py-5 text-center">
+        {/* flex-none: flex kolonun son öğesi; main flex-1 olduğundan bu her
+            zaman sayfanın dibine oturur (az üründe boşlukta asılı kalmaz). */}
+        <footer className="flex-none border-t border-[color:var(--guest-border)] bg-[color:var(--guest-surface-2)] px-4 py-5 text-center">
           <a
             href="https://kodbox.com.tr"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-xs text-[color:var(--guest-muted)] transition-colors hover:text-[color:var(--guest-fg)]"
+            className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs text-[color:var(--guest-muted)] transition-colors hover:text-[color:var(--guest-fg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[color:var(--guest-icon-muted)]"
           >
-            Bu menü <span className="font-semibold">Kodbox</span> ile
-            hazırlandı →
+            <span>
+              Bu menü <span className="font-semibold">Kodbox</span> ile hazırlandı
+            </span>
+            <span aria-hidden="true">→</span>
           </a>
         </footer>
       </div>

@@ -223,4 +223,24 @@ export class ModulesRegistryService implements OnModuleInit {
       manifest: manifestMap.get(dbMod.id) ?? null,
     }));
   }
+
+  /**
+   * Platform görünümü: tek bir modülün `module` tablosu satırını manifest
+   * bilgisiyle birleştirir (modül detay ekranı). Bulunamazsa null.
+   */
+  async getModulById(id: string): Promise<ModuleListItem | null> {
+    const dbMod = await this.prisma.admin.module.findUnique({ where: { id } });
+    if (!dbMod) return null;
+
+    const manifest = registeredModules.find((m) => m.id === id) ?? null;
+
+    return {
+      id: dbMod.id,
+      ad: dbMod.ad,
+      aktif: dbMod.aktif,
+      createdAt: dbMod.createdAt,
+      updatedAt: dbMod.updatedAt,
+      manifest,
+    };
+  }
 }

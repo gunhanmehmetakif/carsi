@@ -5,18 +5,26 @@
  * meApi.changeSifre. (İleride 2FA enrollment da buraya eklenir.)
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useMutation } from "@tanstack/react-query";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Bell, BellOff } from "lucide-react";
 import { toast } from "sonner";
 
-import { meApi } from "@/lib/api/endpoints";
+import { meApi, pushApi } from "@/lib/api/endpoints";
+import {
+  pushDesteginVar,
+  mevcutPushAbonelik,
+  pushAboneOl,
+  pushAbonelikIptalEt,
+  subscriptionToDto,
+} from "@/lib/notifications/push-client";
 import { PageHeader } from "@/components/core/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import {
   Card,
   CardContent,
@@ -77,6 +85,135 @@ function SifreInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
   );
 }
 
+// ── Bildirimler (Web Push) ───────────────────────────────────────────────────
+// FRONTEND.md §6.F.2 / §4.11 — per-cihaz abonelik aç/kapat.
+
+type PushDurum = "yukleniyor" | "desteklenmiyor" | "abone" | "abone-degil";
+
+function BildirimlerKarti() {
+  const [durum, setDurum] = useState<PushDurum>("yukleniyor");
+  const [subscription, setSubscription] = useState<PushSubscription | null>(null);
+  const [isliyor, setIsliyor] = useState(false);
+
+  useEffect(() => {
+    let iptal = false;
+    if (!pushDesteginVar()) {
+      setDurum("desteklenmiyor");
+      return;
+    }
+    mevcutPushAbonelik()
+      .then((sub) => {
+        if (iptal) return;
+        setSubscription(sub);
+        setDurum(sub ? "abone" : "abone-degil");
+      })
+      .catch(() => {
+        if (!iptal) setDurum("abone-degil");
+      });
+    return () => {
+      iptal = true;
+    };
+  }, []);
+
+  const bildirimleriAc = async () => {
+    setIsliyor(true);
+    try {
+      const sub = await pushAboneOl();
+      if (!sub) {
+        toast.error("Bildirimler açılamadı", {
+          description: "Tarayıcı izni reddedildi veya bu cihazda desteklenmiyor.",
+        });
+        return;
+      }
+      await pushApi.abone(subscriptionToDto(sub));
+      setSubscription(sub);
+      setDurum("abone");
+      toast.success("Bildirimler açıldı.");
+    } catch (err) {
+      toast.error("Bildirimler açılamadı", { description: (err as Error).message });
+    } finally {
+      setIsliyor(false);
+    }
+  };
+
+  const bildirimleriKapat = async () => {
+    if (!subscription) return;
+    setIsliyor(true);
+    try {
+      const dto = subscriptionToDto(subscription);
+      await pushAbonelikIptalEt(subscription);
+      await pushApi.abonelikIptal({ endpoint: dto.endpoint });
+      setSubscription(null);
+      setDurum("abone-degil");
+      toast.success("Bildirimler kapatıldı.");
+    } catch (err) {
+      toast.error("Bildirimler kapatılamadı", { description: (err as Error).message });
+    } finally {
+      setIsliyor(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            {durum === "abone" ? (
+              <Bell className="h-5 w-5 text-core-success" aria-hidden />
+            ) : (
+              <BellOff className="h-5 w-5 text-core-muted" aria-hidden />
+            )}
+            <CardTitle className="text-base">Bildirimler</CardTitle>
+          </div>
+          {durum === "abone" || durum === "abone-degil" ? (
+            <Badge variant={durum === "abone" ? "aktif" : "pasif"} dot>
+              {durum === "abone" ? "Aktif" : "Pasif"}
+            </Badge>
+          ) : null}
+        </div>
+        <CardDescription>
+          Bu cihaz için tarayıcı bildirimlerini açın; garson çağrısı, duyuru gibi önemli
+          olaylardan anında haberdar olun.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {durum === "yukleniyor" ? (
+          <Spinner className="h-4 w-4" />
+        ) : durum === "desteklenmiyor" ? (
+          <p className="text-sm text-core-muted">
+            Bu tarayıcı/cihaz Web Push bildirimlerini desteklemiyor.
+          </p>
+        ) : durum === "abone" ? (
+          <div className="space-y-3">
+            <p className="text-sm text-core-muted">
+              Bu cihazda bildirimler açık. İstediğiniz zaman kapatabilirsiniz.
+            </p>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={bildirimleriKapat}
+              disabled={isliyor}
+            >
+              {isliyor ? <Spinner className="h-4 w-4" /> : null}
+              Bildirimleri Kapat
+            </Button>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <p className="text-sm text-core-muted">
+              Bu cihazda bildirimler kapalı. Açmak için tarayıcı izni gerekir.
+            </p>
+            <Button size="sm" onClick={bildirimleriAc} disabled={isliyor}>
+              {isliyor ? <Spinner className="h-4 w-4" /> : null}
+              Bildirimleri Aç
+            </Button>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 // ── Bileşen ──────────────────────────────────────────────────────────────────
 
 export default function HesapGuvenlikPage() {
@@ -112,6 +249,10 @@ export default function HesapGuvenlikPage() {
         baslik="Güvenlik"
         aciklama="Hesap güvenliği ve şifre ayarları."
       />
+
+      <div className="max-w-lg">
+        <BildirimlerKarti />
+      </div>
 
       <Card className="max-w-lg">
         <CardHeader>

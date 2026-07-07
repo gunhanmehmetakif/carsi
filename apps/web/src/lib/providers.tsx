@@ -4,8 +4,12 @@
  * Providers — kök layout'u sarar (FRONTEND.md §4, BUILD-CONTRACT §6).
  *
  * Sıra (iç → dış):
- *   QueryClientProvider → ThemeProvider → SocketProvider →
+ *   QueryClientProvider → ThemeProvider → SocketProvider → NotificationProvider →
  *   TooltipProvider → AuthBootstrap → children → Toaster
+ *
+ * NotificationProvider SocketProvider'ın İÇİNDE mount edilir (FRONTEND.md §4.11) —
+ * `useRealtime('notification.yeni'|'notification.okundu', …)` SocketContext'e
+ * ihtiyaç duyar; sayfaya bağımlı değildir, uygulama hangi sayfada olursa olsun çalışır.
  *
  * AuthBootstrap: her sayfa yüklenmesinde refresh cookie ile access token alır,
  * /me + /me/abilities çeker ve store'u doldurur. Sessiz başarısızlık (giriş yoksa
@@ -20,6 +24,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
 import { TooltipProvider } from '@radix-ui/react-tooltip';
 import { SocketProvider } from './realtime';
+import { NotificationProvider } from './notifications/NotificationProvider';
 import { useAuthStore, useUiStore } from './store';
 import { tryRefreshAndBoot } from './auth/session';
 import { registerSW } from './version/sw-register';
@@ -130,17 +135,19 @@ export function Providers({ children }: { children: ReactNode }) {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <SocketProvider>
-          <TooltipProvider delayDuration={300}>
-            <SwRegister />
-            <AuthBootstrap />
-            {children}
-            <Toaster
-              position="bottom-right"
-              richColors
-              closeButton
-              toastOptions={{ duration: 5000 }}
-            />
-          </TooltipProvider>
+          <NotificationProvider>
+            <TooltipProvider delayDuration={300}>
+              <SwRegister />
+              <AuthBootstrap />
+              {children}
+              <Toaster
+                position="bottom-right"
+                richColors
+                closeButton
+                toastOptions={{ duration: 5000 }}
+              />
+            </TooltipProvider>
+          </NotificationProvider>
         </SocketProvider>
       </ThemeProvider>
     </QueryClientProvider>

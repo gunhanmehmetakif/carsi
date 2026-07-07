@@ -1,6 +1,8 @@
 # Kodbox — Altyapı & Dağıtım (DEPLOY.md)
 
-> Sürüm: 1.1 · Tarih: 2026-06-30 · Durum: Onay için taslak
+> Sürüm: 1.2 · Tarih: 2026-07-04 · Durum: Onay için taslak
+>
+> Revizyon 1.2: **Bildirim Çekirdek Servisi** için Web Push (VAPID) ortam değişkenleri ve `push`/`notification-purge` BullMQ kuyrukları eklendi; çok-instance realtime (Socket.io Redis adapter) için `user:{userId}` odasına dair "gelecek sağlamlaştırma" notu işlendi.
 >
 > Revizyon 1.1 (doküman denetimi düzeltmeleri): Özel domain / `firma_domain` adımı **v1 dışı** olarak etiketlendi (tablo v1 şemasında yok).
 >
@@ -61,9 +63,13 @@ pnpm dev                        # turbo: api + web + worker watch
 | `R2_*` (account, bucket, key, secret, public_base) | api/worker | Cloudflare R2 |
 | `MAIL_WEBHOOK_URL` / `MAIL_WEBHOOK_SECRET` | worker | `{to,subject,html}` POST + imza |
 | `TELEGRAM_*` (opsiyonel) | worker | DB'deki `integration_setting` öncelikli |
+| `VAPID_PUBLIC_KEY` | api/worker | Web Push VAPID public anahtar |
+| `VAPID_PRIVATE_KEY` | api/worker | Web Push VAPID private anahtar (**secret**, koda gömülmez) |
+| `VAPID_SUBJECT` | api/worker | `mailto:` iletişim adresi (web-push spesifikasyonu gereği) |
 | `SENTRY_DSN` | api/web | |
 | `APP_DOMAIN` (`kodbox.com.tr`) / `PANEL_HOST` (`my.kodbox.com.tr`) | hepsi | Host çözümleme |
 | `NEXT_PUBLIC_API_BASE` / `NEXT_PUBLIC_SOCKET_URL` / `NEXT_PUBLIC_R2_PUBLIC_BASE` | web | |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | web | İstemci `PushManager.subscribe` için public anahtar (public — sır değil) |
 | `APP_BUILD_ID` | web | Sürüm/cache invalidation (FRONTEND.md §4.10) |
 
 > **Sırlar koda gömülmez** (prd.md NFR); Coolify secret yöneticisinde tutulur. `BOOTSTRAP` env'inde **şifre yok** (CLI + kurulum linki).
@@ -93,6 +99,9 @@ pnpm dev                        # turbo: api + web + worker watch
 - **Migration:** deploy adımında `prisma migrate deploy` (release komutu) — uygulama başlamadan şema güncel.
 - **Sağlık kontrolü:** `/health` (api), Next health (web). Coolify health check + otomatik restart.
 - **WebSocket:** Traefik sticky/upgrade ayarı; Socket.io Redis adapter çoklu-instance için.
+
+> **Bildirim realtime notu (gelecek sağlamlaştırma):** `emitToUser`/`emitToTenant` bugünkü haliyle Socket.io'nun mevcut Redis adapter'ı üzerinden çalışır (tek `server.to(oda).emit()` çağrısı, adapter sayesinde tüm instance'lara yayılır); ancak yeni `user:{userId}` odasının da bu adapter altında doğru yayıldığı **ölçekte (çok-instance) doğrulanmalıdır**. Bu, v1'de mevcut tek-instance/az-instance desenin bir uzantısıdır — ayrı bir mimari değişiklik gerektirmez, yalnız ölçek büyüdüğünde regresyon testine konu edilecek bir kalemdir.
+
 - **Ölçek:** dikey (prd.md — 50-100 firma); yatay erken optimizasyon değil. Worker tek instance yeter (BullMQ kilitli işler).
 
 ---
@@ -104,6 +113,8 @@ pnpm dev                        # turbo: api + web + worker watch
 | `mail` | Webhook'a `{to,subject,html}` POST | Üstel backoff retry; kalıcı hata → dead-letter + uyarı |
 | `trash-purge` | 30 gün dolan trash_item hard-delete | Zamanlı (cron) job; audit silmez |
 | `alerts` | system_alert → panel/e-posta/Telegram | Çok kanal; kanal hatası loglanır |
+| `push` | `push_subscription`'lara `web-push.sendNotification` ile gönderim | Üstel backoff retry; **404/410 → abonelik soft-delete** (kalıcı hata; yeniden denenmez) |
+| `notification-purge` | N gün (öneri: 90 gün) geçen `notification` kayıtlarını soft-delete | Zamanlı (cron) job — `trash-purge` ile aynı aile; audit silmez |
 
 ---
 

@@ -5,8 +5,10 @@
  * karşılama animasyonu. `ACILIS_ANIMASYON_KATALOGU`'ndan `tur` → asset src
  * çözer; katalogda yoksa hiç render etmeden hemen `onBitti()` çağırır.
  *
- * Tıklayınca / "Atla"ya basınca veya animasyon bitince (ya da 10sn güvenlik
- * ağı dolunca) kapanır — misafir hiçbir zaman ekranda takılı kalmaz.
+ * Ekranın herhangi bir yerine dokununca (ya da Enter/Space) veya animasyon
+ * bitince (ya da 10sn güvenlik ağı dolunca) kapanır — misafir hiçbir zaman
+ * ekranda takılı kalmaz. Görünür bir "Atla" butonu yoktur; tüm overlay
+ * geçilebilir yüzeydir.
  */
 
 import * as React from 'react';
@@ -15,13 +17,11 @@ import { acilisAnimasyonuBul } from '@/lib/qr-animasyonlari';
 
 interface AcilisAnimasyonuOverlayProps {
   tur: string;
-  brandPrimary?: string;
   onBitti: () => void;
 }
 
 export function AcilisAnimasyonuOverlay({
   tur,
-  brandPrimary,
   onBitti,
 }: AcilisAnimasyonuOverlayProps) {
   const tanim = acilisAnimasyonuBul(tur);
@@ -64,17 +64,6 @@ export function AcilisAnimasyonuOverlay({
           }}
         />
       </div>
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          onBitti();
-        }}
-        className="mt-6 text-sm font-medium underline underline-offset-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-        style={{ color: brandPrimary ?? '#532468' }}
-      >
-        Atla
-      </button>
     </div>
   );
 }

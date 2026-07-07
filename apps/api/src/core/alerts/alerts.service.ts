@@ -1,6 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { MailService } from "../mail/mail.service";
+import { RealtimeService } from "../realtime/realtime.service";
 
 /** BUILD CONTRACT §2 — AlertsService.raise() imzası sabittir; mail.processor.ts bu imzayı kullanır. */
 export interface RaiseParams {
@@ -26,16 +27,27 @@ export class AlertsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
+    private readonly realtime: RealtimeService,
   ) {}
 
   async raise(a: RaiseParams): Promise<void> {
     // system_alert GLOBAL tablo (RLS yok) → admin (bypass) client ile yaz.
-    await this.prisma.admin.systemAlert.create({
+    const alert = await this.prisma.admin.systemAlert.create({
       data: {
         severity: a.severity,
         kaynak: a.kaynak ?? null,
         mesaj: a.mesaj,
       },
+    });
+
+    // Bağlı tüm platform_admin oturumlarına anlık yayın ('platform' odası) —
+    // /admin panosundaki "Sistem Uyarıları" kartı bunu dinler.
+    this.realtime.emitToPlatform("sistem.uyarisi", {
+      id: alert.id,
+      severity: alert.severity,
+      mesaj: alert.mesaj,
+      kaynak: alert.kaynak ?? undefined,
+      createdAt: alert.createdAt.toISOString(),
     });
 
     // Bildirim kanalları paralel; herhangi birinin hatası diğerini ve uyarıyı bloklamaz.

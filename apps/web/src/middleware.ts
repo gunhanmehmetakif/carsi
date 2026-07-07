@@ -77,5 +77,10 @@ export function middleware(req: NextRequest): NextResponse {
 
 export const config = {
   // Statik dosyalar ve Next iç yolları hariç.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|svg|jpg|jpeg|gif|webp|ico|webmanifest)$).*)"],
+  // Not: `sw.js` (service worker script) ve `sounds/*.mp3` (bildirim sesleri) auth
+  // aranmadan servis edilmeli — aksi halde middleware bunları /giris'e yönlendirir ve
+  // SW kaydı + bildirim sesi kırılır (Bildirim Çekirdek Servisi).
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|sw.js|.*\\.(?:png|svg|jpg|jpeg|gif|webp|ico|webmanifest|mp3|wav|ogg)$).*)",
+  ],
 };

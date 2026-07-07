@@ -1,6 +1,8 @@
 # Kodbox — Veri Modeli (SCHEMA.md)
 
-> Sürüm: 1.1 · Tarih: 2026-06-30 · Durum: Onay için taslak
+> Sürüm: 1.2 · Tarih: 2026-07-04 · Durum: Onay için taslak
+>
+> Revizyon 1.2: **Bildirim Çekirdek Servisi** için 3 yeni tablo eklendi — `notification`, `notification_receipt`, `push_subscription` (§3.7–3.9), tümü standart fail-closed RLS ile. `notification_onem` enum'u eklendi (§0.3). `system_alert` (§3.6) ile karıştırılmaz — ayrı tablo/servis/hedef kitle (bkz. prd.md).
 >
 > Revizyon 1.1 (doküman denetimi düzeltmeleri): `user` ve `audit_log` RLS açıklamaları netleştirildi — **standart fail-closed politika** + platform erişimi **bypass rolüyle** (ayrı/özel politika yok); `audit_log` örnek RLS SQL'i eklendi. **Rezerve sözcük konvansiyonu** (`user`, `grant` → Prisma `@@map` + raw SQL çift tırnak) eklendi (§0.0). `audit_log.action` capability ile aynı **3-segment** biçime hizalandı.
 >
@@ -42,7 +44,7 @@ CREATE POLICY tenant_isolation ON <tablo>
 - `current_setting(..., true)` → değişken yoksa hata değil **NULL** döner; `tenant_id = NULL` hiçbir satırla eşleşmez → **0 satır** (fail-closed). USING (okuma) **ve** WITH CHECK (yazma) ikisinde de.
 - `app.tenant_id`, Prisma Client Extension'ın açtığı interactive transaction'ın ilk komutu `SET LOCAL app.tenant_id = '<id>'` ile set edilir (pool kirliliği yok).
 - **super_admin bypass:** Ayrı, denetimli DB rolü/bağlamı; her bypass `audit_log`'a `is_rls_bypass = true` ile yazılır.
-- **Public/misafir okuma:** Ayrı, **salt-okunur** politika; yalnız "misafire açık/yayınlanmış" işaretli satırlar (örn. `qr_urun.durum = 'gorunur'` + firma host'tan çözülen `tenant_id`). PII yazmaz, rate-limitli.
+- **Public/misafir okuma:** Ayrı, **salt-okunur** politika; yalnız "misafire açık/yayınlanmış" işaretli satırlar (örn. `qr_urun.durum in ('gorunur','tukendi')` — tükendi ürünler misafire silik gösterilir; yalnız `gizli` ve silinmiş saklanır — + firma host'tan çözülen `tenant_id`). PII yazmaz, rate-limitli.
 
 ### 0.3 Enum'lar
 ```
@@ -56,6 +58,7 @@ cagri_durum:     yeni | ilgilenildi
 email_durum:     kuyrukta | gonderildi | basarisiz | dead_letter
 alert_severity:  info | uyari | kritik
 trash_tur:       firma | modul_veri
+notification_onem: info | uyari | kritik
 ```
 
 ### 0.4 İndeks kuralı
@@ -173,9 +176,10 @@ Bir firmanın bir modüle dair durumu (prd.md Mod 1/2/3).
 | module_id | text NOT NULL → module | |
 | durum | tenant_module_durum NOT NULL default 'aktif' | aktif/donduruldu/gizli/silindi |
 | removed_at | timestamptz NULL | Kaldırma anı |
+| ayarlar | jsonb NULL | Firma-bazlı modül ayar/limit değerleri (MODULE-STANDARD §1.15 "Modül Ayar Şeması"); şema modülün manifestinde (`ayarSemasi`), enforcement modülün kendi servisinde |
 | created_at / updated_at | timestamptz | |
 
-Benzersiz: `(tenant_id, module_id)`. İndeks: `tenant_id`. RLS: tenant-bağlı.
+Benzersiz: `(tenant_id, module_id)`. İndeks: `tenant_id`. RLS: tenant-bağlı (ek politika gerekmez — mevcut fail-closed politika `ayarlar` kolonunu da kapsar).
 
 ### 2.3 `entitlement` (firma hakkı — super_admin verir)
 Modül seviyesi + iç-özellik seviyesi tek modelde; `capability_key` ya joker (`qr.*`) ya da spesifik (`qr.garson_cagri.*`).
@@ -238,6 +242,11 @@ can = (∃ e ∈ entitlement[tenant] : matches(e.capability_key, cap))
 
 ### 3.1 `audit_log` (append-only — prd.md NFR)
 Uygulama üzerinden **UPDATE/DELETE yasak** (yalnız INSERT). Çöp kutusu temizliği dahil hiçbir yıkıcı işlem silmez.
+
+> Firma-modül **İşlem Günlüğü** ve **zaman-bazlı rapor** (günlük/aylık/yıllık — MODULE-STANDARD
+> §1.16) bu tablodan `action LIKE '<modul>.%'` + `tenant_id` filtresiyle **jenerik** üretilir;
+> yeni kolon/tablo gerekmez. `action`'ın 3-segment biçimde doğru yazılması (aşağıdaki kural)
+> bu raporların doğruluğunun ön koşuludur.
 
 | Kolon | Tip | Not |
 |---|---|---|
@@ -340,6 +349,88 @@ Benzersiz: `kanal`. RLS: platform.
 
 İndeks: `(acknowledged_at, created_at)`.
 
+### 3.7 `notification` (tenant bildirim merkezi — Bildirim Çekirdek Servisi)
+Fan-out-on-write kaynağı: bir olay üretildiğinde bu tabloya bir satır yazılır, ardından hedef her kullanıcı için ayrı bir `notification_receipt` oluşturulur (§3.8). Point-in-time'dır — sonradan yetki alan kullanıcı geçmiş bildirimi almaz (prd.md).
+
+| Kolon | Tip | Not |
+|---|---|---|
+| id | uuid PK | |
+| tenant_id | uuid NOT NULL → tenant | |
+| tur | text NOT NULL | 3-segment, örn. `qr.garson_cagri.yeni` (capability/realtime event formatıyla aynı aile) |
+| baslik | text NOT NULL | |
+| govde | text | Kısa açıklama metni |
+| veri | jsonb | Deep-link / entity referansı (örn. `{ "cagriId": "…" }`) |
+| onem | notification_onem NOT NULL default 'info' | `AlertsService` ile aynı sözlük |
+| kaynak_modul | text NOT NULL | Üreten modül id'si (örn. `qr`, `core`) |
+| created_at | timestamptz NOT NULL default now() | |
+| created_by | uuid NULL → user | Misafir-tetiklemeli olaylarda NULL (bkz. §RLS notu) |
+| deleted_at | timestamptz NULL | Soft delete; retention purge job'ı doldurur |
+
+İndeks: `tenant_id`, `(tenant_id, created_at)`, `tur`.
+
+**RLS (standart fail-closed — §0.2):**
+```sql
+ALTER TABLE notification ENABLE ROW LEVEL SECURITY;
+ALTER TABLE notification FORCE  ROW LEVEL SECURITY;
+
+CREATE POLICY tenant_isolation ON notification
+  USING      (tenant_id = current_setting('app.tenant_id', true)::uuid)
+  WITH CHECK (tenant_id = current_setting('app.tenant_id', true)::uuid);
+```
+> Misafir-tetiklemeli (guest-triggered) yazımlar (örn. garson çağrısı) `app.tenant_id` set edilmeden, `DATABASE_URL_ADMIN` (bypass) client + explicit `tenantId` ile yapılır — `AlertsService`'in `system_alert` yazım deseniyle aynı mantık, farkla ki burada `tenant_id` NULL değil, bilinen bir değerdir (§0.2 standart politika satırı geçerlidir, ayrı bir politika yazılmaz).
+
+### 3.8 `notification_receipt` (kullanıcı bazlı okunma kaydı)
+Fan-out'ın hedef tarafı: bir `notification` için, hedef çözümlemesinde bulunan **her** kullanıcı için bir satır.
+
+| Kolon | Tip | Not |
+|---|---|---|
+| id | uuid PK | |
+| tenant_id | uuid NOT NULL → tenant | RLS için (denormalize) |
+| notification_id | uuid NOT NULL → notification | |
+| user_id | uuid NOT NULL → user | |
+| read_at | timestamptz NULL | `NULL` = okunmadı |
+| created_at | timestamptz NOT NULL default now() | |
+
+Benzersiz: `(notification_id, user_id)`. İndeks: `tenant_id`, `notification_id`, **kısmi indeks** `(user_id) WHERE read_at IS NULL` (okunmamış sayaç performansı için).
+
+**RLS (standart fail-closed — §0.2):**
+```sql
+ALTER TABLE notification_receipt ENABLE ROW LEVEL SECURITY;
+ALTER TABLE notification_receipt FORCE  ROW LEVEL SECURITY;
+
+CREATE POLICY tenant_isolation ON notification_receipt
+  USING      (tenant_id = current_setting('app.tenant_id', true)::uuid)
+  WITH CHECK (tenant_id = current_setting('app.tenant_id', true)::uuid);
+```
+> **Kişi izolasyonu** (bir kullanıcının yalnız kendi receipt'ini görmesi) RLS'in kapsamı **değildir** — RLS yalnız tenant sınırını çizer. Kullanıcı filtresi servis katmanında zorunludur (`WHERE user_id = current_user.id`), tıpkı diğer "kendi kaydım" endpoint'leri gibi (örn. `/me/oturumlar`).
+
+### 3.9 `push_subscription` (Web Push abonelikleri)
+
+| Kolon | Tip | Not |
+|---|---|---|
+| id | uuid PK | |
+| tenant_id | uuid NOT NULL → tenant | |
+| user_id | uuid NOT NULL → user | |
+| endpoint | text NOT NULL | Push servis URL'i. **Partial unique** `WHERE deleted_at IS NULL` (§0.1.1 konvansiyonu — soft-delete edilmiş/expired bir abonelik endpoint'i yeniden abone olununca serbest olmalı) |
+| p256dh | text NOT NULL | |
+| auth | text NOT NULL | |
+| user_agent | text | |
+| created_at | timestamptz NOT NULL default now() | |
+| last_seen_at | timestamptz NULL | |
+| deleted_at | timestamptz NULL | 404/410 → soft-delete (expired) |
+
+İndeks: `tenant_id`, `user_id`, `endpoint` (partial unique, yukarıda).
+
+**RLS (standart fail-closed — §0.2):**
+```sql
+ALTER TABLE push_subscription ENABLE ROW LEVEL SECURITY;
+ALTER TABLE push_subscription FORCE  ROW LEVEL SECURITY;
+
+CREATE POLICY tenant_isolation ON push_subscription
+  USING      (tenant_id = current_setting('app.tenant_id', true)::uuid)
+  WITH CHECK (tenant_id = current_setting('app.tenant_id', true)::uuid);
+```
+
 ---
 
 ## 4. Modül: QR Dijital Menü (`qr_*`)
@@ -372,7 +463,7 @@ Benzersiz: `kanal`. RLS: platform.
 | created/updated/deleted_at, by | | standart |
 
 İndeks: `tenant_id`, `kategori_id`, `(tenant_id, durum)`.
-**Public okuma politikası:** yalnız `durum='gorunur'` + `deleted_at is null` + kategori görünür.
+**Public okuma politikası:** `durum in ('gorunur','tukendi')` (tükendi silik gösterilir; `gizli` saklı) + `deleted_at is null` + kategori görünür.
 
 ### 4.3 `qr_masa`
 | Kolon | Tip | Not |
@@ -397,6 +488,41 @@ Benzersiz: `(tenant_id, masa_kodu)`. İndeks: `tenant_id`.
 
 İndeks: `tenant_id`, `(tenant_id, durum)`.
 **Public yazma:** yalnız `qr.garson_cagri.*` entitlement açıksa kabul; sadece INSERT (durum='yeni'); realtime `qr.garson_cagri.yeni` olayı firma odasına.
+
+### 4.5 `qr_menu_ayarlari` (tenant başına tek satır)
+| Kolon | Tip | Not |
+|---|---|---|
+| id | uuid PK | |
+| tenant_id | uuid UNIQUE NOT NULL | |
+| acilis_animasyonu_aktif | boolean default false | Misafir açılış animasyonu |
+| acilis_animasyonu_turu | text default 'coffee-love' | |
+| garson_sesli_anons_izin | boolean default false | **1. katman (firma ana anahtarı).** Kapalıysa hiçbir kullanıcı `qr_garson_ses_tercihi.sesli_anons`'u açamaz (bkz. 4.6). |
+| garson_bildirim_sesi_izin | boolean default true | 1. katman. Kapalıysa garson çağrısında hiçbir kullanıcıda bildirim sesi çalmaz. |
+| garson_bildirim_sesi_turu | text default 'bildirim' | Firma varsayılan bildirim sesi (`bildirim`\|`yumusak`\|`dikkat`) — kilit değil, yalnız miras. |
+| created/updated_at, updated_by | | standart |
+
+RLS: fail-closed (migration `0004_qr_menu_ayarlari`, kolonlar `0006_qr_garson_ses`).
+
+### 4.6 `qr_garson_ses_tercihi` (2. katman — hesap bazlı kullanıcı tercihi)
+| Kolon | Tip | Not |
+|---|---|---|
+| id | uuid PK | |
+| tenant_id | uuid NOT NULL → tenant | |
+| user_id | uuid NOT NULL → user | |
+| sesli_anons | boolean NULL | `NULL` = firma varsayılanını miras al (kapalı) |
+| bildirim_sesi | boolean NULL | `NULL` = firma varsayılanını miras al (açık) |
+| bildirim_sesi_turu | text NULL | `NULL` = firma varsayılan sesini miras al |
+| created_at / updated_at | timestamptz | |
+
+Benzersiz: `(tenant_id, user_id)`. İndeks: `tenant_id`. RLS: fail-closed (`0006_qr_garson_ses`).
+
+**Model B — etkin değer hesabı** (qr-menu.service.ts `getirGarsonSesAyarlari`, hesap bazlı — cihaz/localStorage DEĞİL):
+```
+etkin.anons  = firma.garson_sesli_anons_izin   ? (kullanici.sesli_anons ?? false) : false
+etkin.can    = firma.garson_bildirim_sesi_izin ? (kullanici.bildirim_sesi ?? true) : false
+etkin.sesTuru= kullanici.bildirim_sesi_turu ?? firma.garson_bildirim_sesi_turu
+```
+Firma izni kapalıyken 2. katman hiç devreye girmez — kullanıcı tercihi DB'de saklanır ama etkin değeri değiştirmez (kilit).
 
 ---
 
@@ -433,6 +559,9 @@ tenant 1───* duyuru
 tenant 0/1─* audit_log   (platform olayları tenant_id NULL)
 tenant 0/1─* trash_item
 (global) email_template · email_log · integration_setting · system_alert
+user   1───* notification_receipt
+user   1───* push_subscription
+tenant 1───* notification 1───* notification_receipt
 ```
 
 ---
@@ -444,3 +573,4 @@ tenant 0/1─* trash_item
 - **deprecate-then-delete:** bir capability/kolon aynı release'te hem manifest'ten kaldırılıp hem drop edilemez; önce "deprecated", sonraki release'de silinir.
 - Yeni tablo eklemek = **"tablo → fail-closed RLS politikası (USING+WITH CHECK)"** checklist kalemi (atlanırsa modül "bitti" sayılmaz).
 - Public/misafir erişimi gereken tablolarda **ayrı public okuma politikası** (yalnız yayınlanmış/görünür satır) + ayrı DB rolü.
+- **Prisma model karşılığı (Bildirim Çekirdek Servisi):** `notification`, `notification_receipt`, `push_subscription` rezerve sözcük değildir → düz `model notification { … }` şeklinde (PascalCase zorunluluğu yalnız `user`/`grant` gibi rezerve isimler için — §0.0); Prisma proje kuralı gereği PascalCase model adı tercih edilirse `model Notification { … @@map("notification") }` / `model NotificationReceipt { … @@map("notification_receipt") }` / `model PushSubscription { … @@map("push_subscription") }` biçiminde, `notification_onem` enum'u `enum NotificationOnem { info uyari kritik }` olarak eklenir.

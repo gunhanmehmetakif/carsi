@@ -94,11 +94,13 @@ export async function tryRefresh(): Promise<boolean> {
  * `makeRequest`'i çağırır; 401'de bir kez /auth/refresh deneyip retry eder;
  * refresh başarısızsa oturumu temizler ve /giris'e yönlendirir. Son olarak
  * { data, meta } / { error } zarfını çözer; hata → ApiRequestError fırlatır.
+ * `data` + `meta`'yı birlikte döner — `apiFetch` yalnız `data`'yı kullanır,
+ * `apiFetchWithMeta` (§5.3 sayfalama meta'sı gereken liste ekranları) ikisini de.
  */
 async function executeWithAuth<T>(
   makeRequest: () => Promise<Response>,
   fallbackMessage: string,
-): Promise<T> {
+): Promise<{ data: T; meta?: Record<string, unknown> }> {
   let res = await makeRequest();
 
   if (res.status === 401) {
@@ -113,7 +115,7 @@ async function executeWithAuth<T>(
   // 204 No Content (ör. DELETE) — gövde yok; başarı say, parse etme.
   // Aksi halde boş body JSON parse'ta null olur ve aşağıda yanlışlıkla hata sayılırdı.
   if (res.status === 204 || res.status === 205) {
-    return undefined as T;
+    return { data: undefined as T };
   }
 
   const json = await res.json().catch(() => null);
@@ -124,7 +126,8 @@ async function executeWithAuth<T>(
     };
     throw new ApiRequestError(res.status, errBody);
   }
-  return (json as ApiSuccess<T>).data;
+  const success = json as ApiSuccess<T> & { meta?: Record<string, unknown> };
+  return { data: success.data, meta: success.meta };
 }
 
 /** Tipli JSON API çağrısı. Başarıda T döner; hata → ApiRequestError fırlatır. */
@@ -132,10 +135,23 @@ export async function apiFetch<T>(
   path: string,
   opts: RequestOptions = {},
 ): Promise<T> {
-  return executeWithAuth<T>(
+  const { data } = await executeWithAuth<T>(
     () => jsonRequest(path, opts),
     "Beklenmeyen hata",
   );
+  return data;
+}
+
+/**
+ * `apiFetch` ile aynı; ayrıca yanıt zarfının `meta` alanını da döner
+ * (BACKEND.md §5.3 — sayfalama: `{ page, limit, total, totalPages }`).
+ * Yalnız gerçekten `meta`'ya ihtiyaç duyan liste ekranları kullanır.
+ */
+export async function apiFetchWithMeta<T>(
+  path: string,
+  opts: RequestOptions = {},
+): Promise<{ data: T; meta?: Record<string, unknown> }> {
+  return executeWithAuth<T>(() => jsonRequest(path, opts), "Beklenmeyen hata");
 }
 
 /**
@@ -161,5 +177,6 @@ export async function apiUpload<T>(
     });
   };
 
-  return executeWithAuth<T>(makeRequest, "Yükleme başarısız");
+  const { data } = await executeWithAuth<T>(makeRequest, "Yükleme başarısız");
+  return data;
 }

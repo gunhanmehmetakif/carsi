@@ -6,7 +6,13 @@
  * DTO tipleri @kodbox/shared-types'tan; eksik alan varsa modül kendi tanımlar.
  */
 
-import { apiFetch } from './client';
+import { apiFetch, apiFetchWithMeta } from './client';
+import type {
+  BildirimOzetDto,
+  BildirimListeMeta,
+  PushAboneRequestDto,
+  PushAbonelikIptalRequestDto,
+} from '../notifications/types';
 import type {
   // Auth
   LoginRequestDto,
@@ -30,6 +36,13 @@ import type {
   EntitlementsDto,
   UpdateEntitlementsRequestDto,
   ModulKaldirRequestDto,
+  ModulAyarlariDto,
+  ModulAyarGuncelleRequestDto,
+  ModulAyarGuncelleResponseDto,
+  ModulGunlukDto,
+  ModulGunlukKaydiDto,
+  ModulRaporDto,
+  ModulKpiDto,
   CreateFirmaKullaniciRequestDto,
   CreateFirmaKullaniciResponseDto,
   // Kullanıcılar (tenant)
@@ -45,6 +58,12 @@ import type {
   UpdateFirmaProfilRequestDto,
   // Modüller (platform registry)
   ModuleRegistryListeDto,
+  ModuleDetayDto,
+  ModulOzetDto,
+  ModulPlatformAyarlariDto,
+  ModulPlatformAyarGuncelleRequestDto,
+  ModulPlatformAyarGuncelleResponseDto,
+  ModulKotaDurumListeDto,
   // Audit Log
   AuditLogListeDto,
   AuditLogQuery,
@@ -142,6 +161,47 @@ export const firmalarApi = {
       body,
     }),
 
+  getModulAyarlari: (firmaId: string, moduleId: string) =>
+    apiFetch<ModulAyarlariDto>(`/firmalar/${firmaId}/moduller/${moduleId}/ayarlar`),
+
+  updateModulAyarlari: (
+    firmaId: string,
+    moduleId: string,
+    body: ModulAyarGuncelleRequestDto,
+  ) =>
+    apiFetch<ModulAyarGuncelleResponseDto>(
+      `/firmalar/${firmaId}/moduller/${moduleId}/ayarlar`,
+      { method: 'PUT', body },
+    ),
+
+  modulGunluk: (
+    firmaId: string,
+    moduleId: string,
+    params?: { page?: number; limit?: number },
+  ) => {
+    const qs = params
+      ? '?' +
+        Object.entries(params)
+          .filter(([, v]) => v !== undefined)
+          .map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`)
+          .join('&')
+      : '';
+    return apiFetchWithMeta<ModulGunlukKaydiDto[]>(
+      `/firmalar/${firmaId}/moduller/${moduleId}/gunluk${qs}`,
+    ).then(
+      ({ data, meta }) =>
+        ({ data, meta } as ModulGunlukDto),
+    );
+  },
+
+  modulRapor: (firmaId: string, moduleId: string, aralik: 'gunluk' | 'aylik' | 'yillik') =>
+    apiFetch<ModulRaporDto>(
+      `/firmalar/${firmaId}/moduller/${moduleId}/rapor?aralik=${aralik}`,
+    ),
+
+  modulKpi: (firmaId: string, moduleId: string) =>
+    apiFetch<ModulKpiDto>(`/firmalar/${firmaId}/moduller/${moduleId}/kpi`),
+
   firmaKullanicilar: (firmaId: string) =>
     apiFetch<KullaniciListeDto>(`/firmalar/${firmaId}/kullanicilar`),
 
@@ -196,6 +256,21 @@ export const firmaApi = {
 
 export const modullerApi = {
   liste: () => apiFetch<ModuleRegistryListeDto>('/moduller'),
+  detay: (id: string) => apiFetch<ModuleDetayDto>(`/moduller/${id}`),
+  ozet: (id: string) => apiFetch<ModulOzetDto>(`/moduller/${id}/ozet`),
+
+  // Platform (ana) ayar + kota — MODULE-STANDARD §1.17
+  getAyarlar: (id: string) =>
+    apiFetch<ModulPlatformAyarlariDto>(`/moduller/${id}/ayarlar`),
+
+  updateAyarlar: (id: string, body: ModulPlatformAyarGuncelleRequestDto) =>
+    apiFetch<ModulPlatformAyarGuncelleResponseDto>(`/moduller/${id}/ayarlar`, {
+      method: 'PUT',
+      body,
+    }),
+
+  kotaDurum: (id: string) =>
+    apiFetch<ModulKotaDurumListeDto>(`/moduller/${id}/kota-durum`),
 };
 
 // ── Audit Log ─────────────────────────────────────────────────────────────────
@@ -290,12 +365,68 @@ export const qrApi = {
       apiFetch<unknown>(`/qr/garson-cagri/${id}/ilgilenildi`, {
         method: 'PATCH',
       }),
+    sesAyarlari: () => apiFetch<unknown>('/qr/garson-cagri/ses-ayarlari'),
+    sesTercihiGuncelle: (body: unknown) =>
+      apiFetch<unknown>('/qr/garson-cagri/ses-ayarlari', {
+        method: 'PATCH',
+        body,
+      }),
   },
   ayarlar: {
     getir: () => apiFetch<unknown>('/qr/ayarlar'),
     guncelle: (body: unknown) =>
       apiFetch<unknown>('/qr/ayarlar', { method: 'PATCH', body }),
   },
+};
+
+// ── Bildirimler (core, girişli — ek capability gerekmez, BACKEND.md §5.5) ────
+
+// DTO'lar @kodbox/shared-types'ta yoktur (yalnız apps/api içinde tanımlı) —
+// qrApi deseninde olduğu gibi modül kendi tipini lib/notifications/types.ts'te tanımlar.
+export const bildirimlerApi = {
+  /** GET /bildirimler — sayfalama (BACKEND.md §5.3: page/limit); meta da döner. */
+  liste: (params?: { page?: number; limit?: number }) => {
+    const qs = params
+      ? '?' +
+        Object.entries(params)
+          .filter(([, v]) => v !== undefined)
+          .map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`)
+          .join('&')
+      : '';
+    return apiFetchWithMeta<BildirimOzetDto[]>(`/bildirimler${qs}`).then(
+      (r) => ({ data: r.data, meta: r.meta as unknown as BildirimListeMeta | undefined }),
+    );
+  },
+
+  /** GET /bildirimler/okunmamis-sayisi — Bell rozeti için okunmamış sayaç. */
+  okunmamisSayisi: () =>
+    apiFetch<{ sayi: number }>('/bildirimler/okunmamis-sayisi').then(
+      (r) => r.sayi,
+    ),
+
+  /** PATCH /bildirimler/:id/okundu — tek bildirimi okundu işaretle. */
+  okundu: (id: string) =>
+    apiFetch<{ basarili: boolean }>(`/bildirimler/${id}/okundu`, {
+      method: 'PATCH',
+    }),
+
+  /** POST /bildirimler/tumunu-okundu — tüm bildirimlerini okundu işaretle. */
+  tumunuOkundu: () =>
+    apiFetch<{ basarili: boolean }>('/bildirimler/tumunu-okundu', {
+      method: 'POST',
+    }),
+};
+
+// ── Push abonelik (core, girişli — BACKEND.md §5.5, SECURITY.md §10.1) ───────
+
+export const pushApi = {
+  /** POST /push/abone — body: { endpoint, keys: { p256dh, auth } } */
+  abone: (body: PushAboneRequestDto) =>
+    apiFetch<{ basarili: boolean }>('/push/abone', { method: 'POST', body }),
+
+  /** POST /push/abonelik-iptal — body: { endpoint } */
+  abonelikIptal: (body: PushAbonelikIptalRequestDto) =>
+    apiFetch<{ basarili: boolean }>('/push/abonelik-iptal', { method: 'POST', body }),
 };
 
 // ── Duyurular ─────────────────────────────────────────────────────────────────

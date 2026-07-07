@@ -12,7 +12,7 @@
 
 import * as React from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Bell, Menu } from 'lucide-react';
+import { Menu } from 'lucide-react';
 import {
   Avatar,
   AvatarFallback,
@@ -27,6 +27,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { ThemeToggle } from './ThemeToggle';
+import { NotificationBell } from './NotificationBell';
 import { useAuthStore, useUiStore } from '@/lib/store';
 import { logout } from '@/lib/auth/session';
 import { cn } from '@/lib/utils';
@@ -105,15 +106,12 @@ export interface TopbarProps {
    * @deprecated store üzerinden otomatik alınır
    */
   rolEtiketi?: string;
-  /** Okunmamış bildirim var mı — verilmezse/false ise zil noktası render edilmez. */
-  hasUnread?: boolean;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function Topbar({
   breadcrumb: breadcrumbProp,
   rolEtiketi: _rolEtiketi,
-  hasUnread = false,
 }: TopbarProps) {
   const pathname = usePathname() ?? '';
   const router = useRouter();
@@ -165,24 +163,8 @@ export function Topbar({
         {/* Tema toggle */}
         <ThemeToggle />
 
-        {/* Bildirim zili */}
-        <button
-          aria-label="Bildirimler"
-          className={cn(
-            'relative rounded-sm p-1.5 text-core-muted transition-colors',
-            'hover:bg-core-surface-2 hover:text-core-fg',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-core-accent/40',
-          )}
-        >
-          <Bell size={18} strokeWidth={1.75} />
-          {/* Bildirim noktası — yalnız gerçek okunmamış veri varsa */}
-          {hasUnread && (
-            <span
-              aria-hidden
-              className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-core-danger"
-            />
-          )}
-        </button>
+        {/* Bildirim zili — okunmamış sayaç + dropdown liste (FRONTEND.md §4.11) */}
+        <NotificationBell />
 
         {/* Kullanıcı avatar dropdown */}
         {currentUser && (

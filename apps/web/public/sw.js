@@ -116,3 +116,51 @@ self.addEventListener('fetch', (event) => {
       .catch(() => caches.match(event.request).then((cached) => cached ?? Response.error())),
   );
 });
+
+// ── Push (Web Push — SECURITY.md §10.1, FRONTEND.md §4.11) ────────────────────
+//
+// Payload minimal tutulur (backend NotificationService.tryQueuePush):
+//   { id, baslik, govde, url }. PII/hassas veri YOK.
+
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = {};
+  }
+
+  const baslik = data.baslik || 'Kodbox';
+  const options = {
+    body: data.govde || '',
+    icon: '/favicon-32x32.png',
+    badge: '/favicon-32x32.png',
+    data: { url: data.url || '/bildirimler' },
+    tag: data.id || undefined,
+  };
+
+  event.waitUntil(self.registration.showNotification(baslik, options));
+});
+
+// ── Notification click ─────────────────────────────────────────────────────────
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = event.notification.data?.url || '/bildirimler';
+
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: 'window', includeUncontrolled: true })
+      .then((clientList) => {
+        for (const client of clientList) {
+          if (client.url.includes(url) && 'focus' in client) {
+            return client.focus();
+          }
+        }
+        if (self.clients.openWindow) {
+          return self.clients.openWindow(url);
+        }
+        return undefined;
+      }),
+  );
+});

@@ -23,6 +23,8 @@ import { PrismaService } from "../../core/prisma/prisma.service";
 import { AuditService } from "../../common/audit.service";
 import { RealtimeService } from "../../core/realtime/realtime.service";
 import { FilesService } from "../../core/files/files.service";
+import { NotificationService } from "../../core/notifications/notification.service";
+import { KotaService } from "../../core/kota/kota.service";
 import { anyMatch } from "@kodbox/capability";
 import {
   notFound,
@@ -36,7 +38,7 @@ import type { CurrentUser } from "../../common/decorators/current-user.decorator
 import type { KategoriOlusturDto, KategoriGuncelleDto } from "./dto/kategori.dto";
 import type { UrunOlusturDto, UrunGuncelleDto } from "./dto/urun.dto";
 import type { MasaOlusturDto } from "./dto/masa.dto";
-import type { AyarlarGuncelleDto } from "./dto/ayarlar.dto";
+import type { AyarlarGuncelleDto, GarsonSesTercihiDto } from "./dto/ayarlar.dto";
 import { QrEvents } from "./events";
 
 /** DuyuruGate cross-module arayüzü (duyuru modülü tarafından sağlanır). */
@@ -80,6 +82,10 @@ export class QrMenuService implements OnModuleInit, OnModuleDestroy {
     private readonly audit: AuditService,
     private readonly realtime: RealtimeService,
     private readonly files: FilesService,
+    /** NotificationsModule @Global (BACKEND.md §5.5) — ekstra import gerekmez. */
+    private readonly notifications: NotificationService,
+    /** KotaModule @Global (MODULE-STANDARD §1.17) — ekstra import gerekmez. */
+    private readonly kota: KotaService,
     /** DuyuruGate — duyuru modülü tarafından sağlanır; opsiyonel (paralel build). */
     @Optional()
     @Inject(DUYURU_GATE_TOKEN)
@@ -246,6 +252,14 @@ export class QrMenuService implements OnModuleInit, OnModuleDestroy {
       where: { id: dto.kategoriId, deletedAt: null },
     });
     if (!kategori) throw notFound("Kategori bulunamadı");
+
+    // Ürün limiti — kota (MODULE-STANDARD §1.17): efektif = min(firma, platform tavanı).
+    // Aşımda forbidden fırlatır + Sistem Uyarıları'na bildirir (KotaService.kotaKontrolVeUyar).
+    await this.kota.kotaKontrolVeUyar(user.tenantId!, "qr", "urunLimiti", () =>
+      db.qrUrun.count({ where: { deletedAt: null } }),
+    );
+    // Aylık ürün ekleme kotası — audit_log sayacı (kaynak="sayac" referans örneği).
+    await this.kota.kotaKontrolVeUyar(user.tenantId!, "qr", "aylikUrunEkleme");
 
     const urun = await db.qrUrun.create({
       data: {
@@ -597,6 +611,9 @@ export class QrMenuService implements OnModuleInit, OnModuleDestroy {
     return {
       acilisAnimasyonuAktif: ayarlar?.acilisAnimasyonuAktif ?? false,
       acilisAnimasyonuTuru: ayarlar?.acilisAnimasyonuTuru ?? "coffee-love",
+      garsonSesliAnonsIzin: ayarlar?.garsonSesliAnonsIzin ?? false,
+      garsonBildirimSesiIzin: ayarlar?.garsonBildirimSesiIzin ?? true,
+      garsonBildirimSesiTuru: ayarlar?.garsonBildirimSesiTuru ?? "bildirim",
     };
   }
 
@@ -611,11 +628,17 @@ export class QrMenuService implements OnModuleInit, OnModuleDestroy {
         tenantId: user.tenantId!,
         acilisAnimasyonuAktif: dto.acilisAnimasyonuAktif,
         acilisAnimasyonuTuru: dto.acilisAnimasyonuTuru,
+        garsonSesliAnonsIzin: dto.garsonSesliAnonsIzin,
+        garsonBildirimSesiIzin: dto.garsonBildirimSesiIzin,
+        garsonBildirimSesiTuru: dto.garsonBildirimSesiTuru,
         updatedBy: user.userId,
       },
       update: {
         acilisAnimasyonuAktif: dto.acilisAnimasyonuAktif,
         acilisAnimasyonuTuru: dto.acilisAnimasyonuTuru,
+        garsonSesliAnonsIzin: dto.garsonSesliAnonsIzin,
+        garsonBildirimSesiIzin: dto.garsonBildirimSesiIzin,
+        garsonBildirimSesiTuru: dto.garsonBildirimSesiTuru,
         updatedBy: user.userId,
         updatedAt: new Date(),
       },
@@ -628,11 +651,17 @@ export class QrMenuService implements OnModuleInit, OnModuleDestroy {
         ? {
             acilisAnimasyonuAktif: onceki.acilisAnimasyonuAktif,
             acilisAnimasyonuTuru: onceki.acilisAnimasyonuTuru,
+            garsonSesliAnonsIzin: onceki.garsonSesliAnonsIzin,
+            garsonBildirimSesiIzin: onceki.garsonBildirimSesiIzin,
+            garsonBildirimSesiTuru: onceki.garsonBildirimSesiTuru,
           }
         : null,
       newValue: {
         acilisAnimasyonuAktif: guncellendi.acilisAnimasyonuAktif,
         acilisAnimasyonuTuru: guncellendi.acilisAnimasyonuTuru,
+        garsonSesliAnonsIzin: guncellendi.garsonSesliAnonsIzin,
+        garsonBildirimSesiIzin: guncellendi.garsonBildirimSesiIzin,
+        garsonBildirimSesiTuru: guncellendi.garsonBildirimSesiTuru,
       },
       actorUserId: user.userId,
       tenantId: user.tenantId,
@@ -641,7 +670,98 @@ export class QrMenuService implements OnModuleInit, OnModuleDestroy {
     return {
       acilisAnimasyonuAktif: guncellendi.acilisAnimasyonuAktif,
       acilisAnimasyonuTuru: guncellendi.acilisAnimasyonuTuru,
+      garsonSesliAnonsIzin: guncellendi.garsonSesliAnonsIzin,
+      garsonBildirimSesiIzin: guncellendi.garsonBildirimSesiIzin,
+      garsonBildirimSesiTuru: guncellendi.garsonBildirimSesiTuru,
     };
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // GARSON ÇAĞRI SESİ — iki katman (1: firma ana anahtarı, 2: hesap bazlı tercih)
+  // ─────────────────────────────────────────────────────────────────────────
+
+  /**
+   * Model B etkin değer hesabı: firma izni kapalıysa 2. katman hiç devreye
+   * girmez (kilitli); açıksa kullanıcı tercihi (null ise varsayılan) geçerlidir.
+   * Ses türünde kilit yok — yalnız miras (kullanıcı ?? firma varsayılanı).
+   */
+  async getirGarsonSesAyarlari(user: CurrentUser) {
+    const db = this.prisma.forCurrentTenant();
+    const [firmaAyar, kullaniciTercih] = await Promise.all([
+      db.qrMenuAyarlari.findUnique({ where: { tenantId: user.tenantId! } }),
+      db.qrGarsonSesTercihi.findUnique({
+        where: { tenantId_userId: { tenantId: user.tenantId!, userId: user.userId } },
+      }),
+    ]);
+
+    const firma = {
+      sesliAnonsIzin: firmaAyar?.garsonSesliAnonsIzin ?? false,
+      bildirimSesiIzin: firmaAyar?.garsonBildirimSesiIzin ?? true,
+      bildirimSesiTuru: firmaAyar?.garsonBildirimSesiTuru ?? "bildirim",
+    };
+    const kullanici = {
+      sesliAnons: kullaniciTercih?.sesliAnons ?? null,
+      bildirimSesi: kullaniciTercih?.bildirimSesi ?? null,
+      bildirimSesiTuru: kullaniciTercih?.bildirimSesiTuru ?? null,
+    };
+    const etkin = {
+      anons: firma.sesliAnonsIzin ? (kullanici.sesliAnons ?? false) : false,
+      can: firma.bildirimSesiIzin ? (kullanici.bildirimSesi ?? true) : false,
+      sesTuru: kullanici.bildirimSesiTuru ?? firma.bildirimSesiTuru,
+    };
+
+    return { firma, kullanici, etkin };
+  }
+
+  async guncelleGarsonSesTercihi(
+    dto: GarsonSesTercihiDto,
+    user: CurrentUser,
+    ip: string,
+  ) {
+    const db = this.prisma.forCurrentTenant();
+    const onceki = await db.qrGarsonSesTercihi.findUnique({
+      where: { tenantId_userId: { tenantId: user.tenantId!, userId: user.userId } },
+    });
+    const guncellendi = await db.qrGarsonSesTercihi.upsert({
+      where: { tenantId_userId: { tenantId: user.tenantId!, userId: user.userId } },
+      create: {
+        tenantId: user.tenantId!,
+        userId: user.userId,
+        sesliAnons: dto.sesliAnons ?? null,
+        bildirimSesi: dto.bildirimSesi ?? null,
+        bildirimSesiTuru: dto.bildirimSesiTuru ?? null,
+      },
+      update: {
+        ...(dto.sesliAnons !== undefined ? { sesliAnons: dto.sesliAnons } : {}),
+        ...(dto.bildirimSesi !== undefined ? { bildirimSesi: dto.bildirimSesi } : {}),
+        ...(dto.bildirimSesiTuru !== undefined
+          ? { bildirimSesiTuru: dto.bildirimSesiTuru }
+          : {}),
+        updatedAt: new Date(),
+      },
+    });
+    await this.audit.log({
+      action: "qr.garson_ses_tercihi.guncelle",
+      resourceType: "qr_garson_ses_tercihi",
+      resourceId: guncellendi.id,
+      oldValue: onceki
+        ? {
+            sesliAnons: onceki.sesliAnons,
+            bildirimSesi: onceki.bildirimSesi,
+            bildirimSesiTuru: onceki.bildirimSesiTuru,
+          }
+        : null,
+      newValue: {
+        sesliAnons: guncellendi.sesliAnons,
+        bildirimSesi: guncellendi.bildirimSesi,
+        bildirimSesiTuru: guncellendi.bildirimSesiTuru,
+      },
+      actorUserId: user.userId,
+      tenantId: user.tenantId,
+      ip,
+    });
+
+    return this.getirGarsonSesAyarlari(user);
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -696,13 +816,15 @@ export class QrMenuService implements OnModuleInit, OnModuleDestroy {
     });
     if (!masa) throw notFound("Masa bulunamadı");
 
-    // Yayınlanmış kategoriler + ürünler (fail-closed RLS + public filtre)
+    // Yayınlanmış kategoriler + ürünler (fail-closed RLS + public filtre).
+    // Misafire 'gorunur' VE 'tukendi' ürünler gelir (tükendi silik + üstü çizili
+    // fiyat + rozet ile gösterilir); yalnız 'gizli' ve silinmiş ürünler saklanır.
     const kategoriler = await db.qrKategori.findMany({
       where: { gorunur: true, deletedAt: null },
       orderBy: { sira: "asc" },
       include: {
         urunler: {
-          where: { durum: "gorunur", deletedAt: null },
+          where: { durum: { in: ["gorunur", "tukendi"] }, deletedAt: null },
           orderBy: { sira: "asc" },
           select: {
             id: true,
@@ -823,7 +945,8 @@ export class QrMenuService implements OnModuleInit, OnModuleDestroy {
     // Cooldown set (60 saniye)
     await this.redis.set(cooldownKey, "1", "EX", 60);
 
-    // Realtime — yalnız ilgili firma odasına
+    // Realtime — yalnız ilgili firma odasına (deprecate-then-delete; garson-cagri
+    // sayfasının optimistik liste güncellemesi bir süre daha buna bağlı — FRONTEND.md §6.D.5)
     this.realtime.emitToTenant(tenant.id, QrEvents.GARSON_CAGRI_YENI, {
       cagriId: cagri.id,
       masaId: masa.id,
@@ -831,6 +954,25 @@ export class QrMenuService implements OnModuleInit, OnModuleDestroy {
       masaKodu,
       olusturulduAt: cagri.createdAt,
     });
+
+    // Bildirim Çekirdek Servisi — garson çağrısı yönetme yetkisi olan kullanıcılara
+    // in-app bildirim (FRONTEND.md §4.11/§6.D.5, BACKEND.md §5.5). Realtime kanalı
+    // hatası notify() içinde zaten yutulur; burada yalnız notify()'in kendisi
+    // (ör. beklenmeyen DB hatası) çağrının misafire dönen başarılı yanıtını
+    // BLOKLAMASIN diye try/catch ile izole edilir.
+    try {
+      await this.notifications.notify({
+        tenantId: tenant.id,
+        tur: "qr.garson_cagri.yeni",
+        baslik: `Garson çağrısı — ${masa.ad}`,
+        onem: "uyari",
+        hedef: { capability: "qr.garson_cagri.yonet" },
+        kaynakModul: "qr",
+        veri: { cagriId: cagri.id, masaAd: masa.ad, masaKodu },
+      });
+    } catch (err) {
+      this.logger.error(`Garson çağrısı bildirimi gönderilemedi: ${String(err)}`);
+    }
 
     return { basarili: true, cagriId: cagri.id };
   }

@@ -126,6 +126,21 @@ export const ModulKaldirSchema = z.object({
 export type ModulKaldirDto = z.infer<typeof ModulKaldirSchema>;
 
 // ---------------------------------------------------------------------------
+// PUT /firmalar/:id/moduller/:mid/ayarlar (MODULE-STANDARD "Modül Ayar Şeması")
+// Kablo seviyesi: düz key→ilkel değer objesi. Semantik doğrulama (manifest
+// ayarSemasi'na göre tip/min/max + bilinmeyen key reddi) servis katmanında.
+// ---------------------------------------------------------------------------
+
+export const ModulAyarGuncelleSchema = z.object({
+  ayarlar: z.record(
+    z.string().min(1),
+    z.union([z.number(), z.boolean(), z.string(), z.null()]),
+  ),
+});
+
+export type ModulAyarGuncelleDto = z.infer<typeof ModulAyarGuncelleSchema>;
+
+// ---------------------------------------------------------------------------
 // POST /firmalar/:id/kullanicilar
 // ---------------------------------------------------------------------------
 
@@ -163,3 +178,24 @@ export const ListeKullaniciQuerySchema = z.object({
 });
 
 export type ListeKullaniciQueryDto = z.infer<typeof ListeKullaniciQuerySchema>;
+
+// ---------------------------------------------------------------------------
+// Query: GET /firmalar/:id/moduller/:mid/gunluk (MODULE-STANDARD §1.16)
+// ---------------------------------------------------------------------------
+
+export const ModulGunlukQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export type ModulGunlukQueryDto = z.infer<typeof ModulGunlukQuerySchema>;
+
+// ---------------------------------------------------------------------------
+// Query: GET /firmalar/:id/moduller/:mid/rapor (MODULE-STANDARD §1.16)
+// ---------------------------------------------------------------------------
+
+export const ModulRaporQuerySchema = z.object({
+  aralik: z.enum(["gunluk", "aylik", "yillik"], "aralik 'gunluk', 'aylik' veya 'yillik' olmalıdır").default("aylik"),
+});
+
+export type ModulRaporQueryDto = z.infer<typeof ModulRaporQuerySchema>;

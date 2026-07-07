@@ -73,6 +73,14 @@ enum TrashTur {
   @@map("trash_tur")
 }
 
+enum NotificationOnem {
+  info
+  uyari
+  kritik
+
+  @@map("notification_onem")
+}
+
 // ----------------------------------------------------------------------------
 // 1. Çekirdek — Kimlik & Firma
 // ----------------------------------------------------------------------------
@@ -186,6 +194,9 @@ model Module {
   id        String   @id // Manifest id (örn. "qr", "duyuru")
   ad        String
   aktif     Boolean  @default(true)
+  /** Platform (ana) modül ayarları + kota tavanları (jsonb) — manifest `platformAyarSemasi`/
+   * `kotaSemasi`'na göre; yoksa null (MODULE-STANDARD §1.17). */
+  ayarlar   Json?
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
@@ -200,6 +211,8 @@ model TenantModule {
   moduleId  String            @map("module_id")
   durum     TenantModuleDurum @default(aktif)
   removedAt DateTime?         @map("removed_at") @db.Timestamptz(6)
+  /** Firma-bazlı modül ayarları (jsonb) — manifest `ayarSemasi`'na göre; yoksa null. */
+  ayarlar   Json?             @map("ayarlar")
   createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime          @default(now()) @map("updated_at") @db.Timestamptz(6)
 
@@ -335,6 +348,86 @@ model SystemAlert {
   @@map("system_alert")
 }
 
+/**
+ * Notification — Bildirim Çekirdek Servisi (SCHEMA.md §3.7).
+ * Fan-out-on-write kaynağı; hedef her kullanıcı için ayrı bir NotificationReceipt
+ * oluşturulur. Point-in-time'dır — sonradan yetki alan kullanıcı geçmiş bildirimi
+ * almaz (prd.md). tenantId scalar (diğer çekirdek log tabloları ile aynı desen);
+ * FK raw migration'da (0005_notifications).
+ */
+model Notification {
+  id          String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String           @map("tenant_id") @db.Uuid
+  // 3-segment, örn. "qr.garson_cagri.yeni" (capability/realtime event formatıyla aynı aile)
+  tur         String
+  baslik      String
+  govde       String?
+  // Deep-link / entity referansı (örn. { "cagriId": "…" })
+  veri        Json?
+  onem        NotificationOnem @default(info)
+  // Üreten modül id'si (örn. "qr", "core")
+  kaynakModul String           @map("kaynak_modul")
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  // Misafir-tetiklemeli olaylarda NULL (SCHEMA.md §3.7)
+  createdBy   String?          @map("created_by") @db.Uuid
+  // Soft delete; retention purge job'ı doldurur
+  deletedAt   DateTime?        @map("deleted_at") @db.Timestamptz(6)
+
+  receipts NotificationReceipt[]
+
+  @@index([tenantId])
+  @@index([tenantId, createdAt])
+  @@index([tur])
+  @@map("notification")
+}
+
+/**
+ * NotificationReceipt — kullanıcı bazlı okunma kaydı (SCHEMA.md §3.8).
+ * Kişi izolasyonu RLS kapsamı DEĞİL — servis katmanında `WHERE user_id = current_user.id`
+ * zorunludur (RLS yalnız tenant sınırını çizer).
+ */
+model NotificationReceipt {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  // RLS için (denormalize)
+  tenantId       String    @map("tenant_id") @db.Uuid
+  notificationId String    @map("notification_id") @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  // NULL = okunmadı
+  readAt         DateTime? @map("read_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  notification Notification @relation(fields: [notificationId], references: [id])
+
+  @@unique([notificationId, userId])
+  @@index([tenantId])
+  @@index([notificationId])
+  @@map("notification_receipt")
+}
+
+/**
+ * PushSubscription — Web Push abonelikleri (SCHEMA.md §3.9).
+ * endpoint: partial unique WHERE deleted_at IS NULL raw migration'da (user.eposta
+ * ile aynı desen) — soft-delete edilmiş/expired abonelik endpoint'i yeniden abone
+ * olununca serbest olmalı.
+ */
+model PushSubscription {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  endpoint   String
+  p256dh     String
+  auth       String
+  userAgent  String?   @map("user_agent")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastSeenAt DateTime? @map("last_seen_at") @db.Timestamptz(6)
+  // 404/410 → soft-delete (expired)
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@index([tenantId])
+  @@index([userId])
+  @@map("push_subscription")
+}
+
 // ----------------------------------------------------------------------------
 // 4. Modül: QR Dijital Menü (SCHEMA.md §4) — tenant-bağlı + fail-closed RLS.
 // tenantId scalar (Prisma relation Tenant modelini şişirmemek için); FK migration'da.
@@ -445,11 +538,36 @@ model QrMenuAyarlari {
   tenantId               String   @unique @map("tenant_id") @db.Uuid
   acilisAnimasyonuAktif  Boolean  @default(false) @map("acilis_animasyonu_aktif")
   acilisAnimasyonuTuru   String   @default("coffee-love") @map("acilis_animasyonu_turu")
+  // Garson çağrı sesi — 1. katman (firma ana anahtarı). İzin alanları gerçek kilit
+  // (kapalıysa 2. katman devreye girmez); sesi türü yalnız firma varsayılanı.
+  garsonSesliAnonsIzin   Boolean  @default(false) @map("garson_sesli_anons_izin")
+  garsonBildirimSesiIzin Boolean  @default(true) @map("garson_bildirim_sesi_izin")
+  garsonBildirimSesiTuru String   @default("bildirim") @map("garson_bildirim_sesi_turu")
   createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt              DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
   updatedBy              String?  @map("updated_by") @db.Uuid
 
   @@map("qr_menu_ayarlari")
+}
+
+/**
+ * Garson çağrı sesi — 2. katman (hesap bazlı kullanıcı tercihi).
+ * Tenant+kullanıcı başına tek satır; null alan = firma varsayılanını miras al.
+ * Etkin değer Model B ile hesaplanır (bkz. qr-menu.service.ts getirGarsonSesAyarlari).
+ */
+model QrGarsonSesTercihi {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId         String   @map("tenant_id") @db.Uuid
+  userId           String   @map("user_id") @db.Uuid
+  sesliAnons       Boolean? @map("sesli_anons")
+  bildirimSesi     Boolean? @map("bildirim_sesi")
+  bildirimSesiTuru String?  @map("bildirim_sesi_turu")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([tenantId, userId])
+  @@index([tenantId])
+  @@map("qr_garson_ses_tercihi")
 }
 
 // ----------------------------------------------------------------------------
@@ -471,4 +589,65 @@ model Duyuru {
   @@index([tenantId])
   @@index([tenantId, durum])
   @@map("duyuru")
+}
+
+// ----------------------------------------------------------------------------
+// 6. Modül: Müşteri Bulma (SerpAPI ile Google Maps lead arama)
+// ----------------------------------------------------------------------------
+
+enum AramaDurum {
+  bekliyor
+  calisiyor
+  tamamlandi
+  hata
+
+  @@map("arama_durum")
+}
+
+model MusteriBulmaArama {
+  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId     String     @map("tenant_id") @db.Uuid
+  sektor       String
+  il           String
+  ilce         String
+  lat          Decimal    @db.Decimal(9, 6)
+  lng          Decimal    @db.Decimal(9, 6)
+  yaricap      String
+  zoom         Int
+  durum        AramaDurum @default(bekliyor)
+  sonucSayisi  Int        @default(0) @map("sonuc_sayisi")
+  hataMesaji   String?    @map("hata_mesaji")
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime   @default(now()) @map("updated_at") @db.Timestamptz(6)
+  createdBy    String?    @map("created_by") @db.Uuid
+  updatedBy    String?    @map("updated_by") @db.Uuid
+  deletedAt    DateTime?  @map("deleted_at") @db.Timestamptz(6)
+
+  sonuclar MusteriBulmaSonuc[]
+
+  @@index([tenantId])
+  @@index([tenantId, durum])
+  @@index([tenantId, createdAt])
+  @@map("musteri_bulma_arama")
+}
+
+model MusteriBulmaSonuc {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  aramaId     String   @map("arama_id") @db.Uuid
+  isim        String
+  telefon     String?
+  adres       String?
+  website     String?
+  rating      Decimal? @db.Decimal(2, 1)
+  yorumSayisi Int?     @map("yorum_sayisi")
+  gps         String?
+  veri        Json?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  arama MusteriBulmaArama @relation(fields: [aramaId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([aramaId])
+  @@map("musteri_bulma_sonuc")
 }

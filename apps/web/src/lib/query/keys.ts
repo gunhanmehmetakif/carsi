@@ -18,6 +18,16 @@ export const queryKeys = {
     ['firmalar', firmaId, 'kullanicilar'] as const,
   firmaModuller: (firmaId: string) =>
     ['firmalar', firmaId, 'moduller'] as const,
+  firmaModulAyar: (firmaId: string, modulId: string) =>
+    ['firmalar', firmaId, 'moduller', modulId, 'ayarlar'] as const,
+  firmaModulGunluk: (firmaId: string, modulId: string, params?: Record<string, unknown>) =>
+    params
+      ? (['firmalar', firmaId, 'moduller', modulId, 'gunluk', params] as const)
+      : (['firmalar', firmaId, 'moduller', modulId, 'gunluk'] as const),
+  firmaModulRapor: (firmaId: string, modulId: string, aralik: string) =>
+    ['firmalar', firmaId, 'moduller', modulId, 'rapor', aralik] as const,
+  firmaModulKpi: (firmaId: string, modulId: string) =>
+    ['firmalar', firmaId, 'moduller', modulId, 'kpi'] as const,
   firmaEntitlements: (firmaId: string) =>
     ['firmalar', firmaId, 'entitlements'] as const,
   slugKontrol: (slug: string) => ['firmalar', 'slug-kontrol', slug] as const,
@@ -35,6 +45,10 @@ export const queryKeys = {
 
   // Platform — Modüller (registry)
   moduller: () => ['moduller'] as const,
+  modulDetay: (id: string) => ['moduller', id] as const,
+  modulOzet: (id: string) => ['moduller', id, 'ozet'] as const,
+  modulPlatformAyar: (id: string) => ['moduller', id, 'ayarlar'] as const,
+  modulKotaDurum: (id: string) => ['moduller', id, 'kota-durum'] as const,
 
   // Platform — Audit Log
   auditLog: (params?: Record<string, unknown>) =>
@@ -66,6 +80,7 @@ export const queryKeys = {
       params
         ? (['qr', 'garson-cagri', params] as const)
         : (['qr', 'garson-cagri'] as const),
+    garsonSesAyarlari: () => ['qr', 'garson-cagri', 'ses-ayarlari'] as const,
     ayarlar: () => ['qr', 'ayarlar'] as const,
   },
 
@@ -73,6 +88,15 @@ export const queryKeys = {
   duyurular: (params?: Record<string, unknown>) =>
     params ? (['duyurular', params] as const) : (['duyurular'] as const),
   duyuru: (id: string) => ['duyurular', id] as const,
+
+  // Bildirim Çekirdek Servisi (core, FRONTEND.md §4.11/§6.C.7)
+  bildirimler: {
+    liste: (params?: Record<string, unknown>) =>
+      params
+        ? (['bildirimler', 'liste', params] as const)
+        : (['bildirimler', 'liste'] as const),
+    okunmamisSayisi: () => ['bildirimler', 'okunmamis-sayisi'] as const,
+  },
 
   // Public (misafir)
   publicMenu: (masaKodu: string) => ['public', 'menu', masaKodu] as const,

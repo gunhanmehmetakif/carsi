@@ -1,6 +1,8 @@
 # Kodbox — Güvenlik Detayları (SECURITY.md)
 
-> Sürüm: 1.1 · Tarih: 2026-06-30 · Durum: Onay için taslak
+> Sürüm: 1.2 · Tarih: 2026-07-04 · Durum: Onay için taslak
+>
+> Revizyon 1.2: **Bildirim Çekirdek Servisi** kapsamında Web Push (VAPID) gizli anahtar politikası + abonelik sahiplik doğrulaması eklendi (§10.1); `/bildirimler*` ve `/push/*` uçları rate-limit tablosuna eklendi (§4); realtime `user:{userId}` oda izolasyonunun `userId`'yi istemciden değil JWT'den alması notu eklendi (§8).
 >
 > Revizyon 1.1 (doküman denetimi düzeltmeleri): Misafir CORS v1 = yalnız `*.kodbox.com.tr`; özel domain + `firma_domain` allowlist **v1 dışı / ileri-dönük** olarak etiketlendi. "super_admin" = `platform_admin` terim notu eklendi (§8).
 >
@@ -34,6 +36,8 @@ Endpoint-bazlı (Redis sayaç). Aşımda `429 RATE_LIMITED`.
 | `POST /auth/reset` · `/setup` | token: tek kullanım + süreli | |
 | `GET /public/menu/:masa` | IP: 60/dk | Salt-okunur |
 | `POST /public/garson-cagri/:masa` | masa: cooldown ~60sn + IP limit | Spam engeli |
+| `POST /push/abone` · `/push/abonelik-iptal` | kullanıcı/IP: genel API tavanı | Ek özel limit gerekmez; abonelik sayısı doğal olarak düşük hacimli |
+| `GET /bildirimler*` | kullanıcı/IP: genel API tavanı | Salt-okunur, düşük risk |
 | Genel API | kullanıcı/IP: makul tavan | prd.md "tüm API'larda hız sınırı" |
 
 ## 5. CORS
@@ -58,10 +62,18 @@ Endpoint-bazlı (Redis sayaç). Aşımda `429 RATE_LIMITED`.
 - Platform bypass (`platform_admin`) yalnız `DATABASE_URL_ADMIN` rolü + loglu (`audit_log.is_rls_bypass`).
 - Platform admin firma müşterisi (misafir) verisine erişemez (ayrı public rol/politika).
 - Efektif yetki sunucuda; **API son söz**, frontend yalnız gizler.
+- **Realtime kullanıcı-oda izolasyonu (Bildirim Çekirdek Servisi):** Soket, handshake'te `tenant:{tenantId}` odasına ek olarak `user:{userId}` odasına katılır; `userId` **JWT'den** alınır, istemciden gelen değere güvenilmez (bkz. BACKEND.md §5.6). Böylece `notification.yeni` / `notification.okundu` event'leri yalnız ilgili kullanıcının kendi soketine düşer, başka bir kullanıcı/firma bu odadan bildirim alamaz.
 
 ## 9. Dosya Güvenliği (R2)
 - Yükleme: MIME + boyut + uzantı doğrulama; görsel yeniden işleme/resize (öneri); EXIF temizliği.
 - Public yalnız ilgili firma yayını kapsamında; private → imzalı/süreli URL veya proxy. Firma A, Firma B dosyasına erişemez.
+
+## 10.1 Web Push (VAPID)
+- **Anahtar çifti:** `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` sunucuda (worker/api); `NEXT_PUBLIC_VAPID_PUBLIC_KEY` istemciye gömülür (VAPID public anahtar sır **değildir** — `PushManager.subscribe` için gereklidir). `VAPID_PRIVATE_KEY` asla client'a çıkmaz; DEPLOY.md §3 secret politikasına tabidir.
+- **Abonelik sahiplik doğrulaması:** `POST /push/abone` isteğinde `user_id`/`tenant_id` **JWT'den** alınır, istemciden gelen değere güvenilmez (mevcut tenant/user izolasyon ilkesiyle birebir). Bir kullanıcı başka bir kullanıcı adına abonelik yazamaz.
+- **Payload:** Push mesaj gövdesi tarayıcı/OS push servisine gittiği için **minimal** tutulur (~4KB sınırı): yalnız `id` + kısa `baslik` + kısa özet + `url`; hassas/PII veri push payload'ına konmaz — tıklanınca uygulama içi `GET /bildirimler/:id` (veya mevcut liste) ile tam veri çekilir.
+- **Şifreleme:** Push mesaj gövdesi `web-push` kütüphanesinin uyguladığı standart uç-uca şifreleme (aes128gcm, abonenin `p256dh`/`auth` anahtarlarıyla) ile korunur; ek bir uygulama-seviyesi şifreleme gerekmez.
+- **Expired abonelik temizliği:** Gönderim 404/410 dönerse `push_subscription.deleted_at` set edilir (soft-delete); tekrar gönderim denenmez.
 
 ## 10. Webhook (giden — mail)
 - `MAIL_WEBHOOK_SECRET` ile **imzalı** istek (HMAC başlığı). Alıcı imzayı doğrular.

@@ -3,7 +3,11 @@
 /**
  * QR Menü — Garson Çağrı (/qr-menu/garson-cagri) · FRONTEND.md §6.D.5
  * Erişim: İç-özellik entitlement qr.garson_cagri.* (yoksa sayfa erişim engeli).
- * Canlı çağrı listesi; realtime 'qr.garson_cagri.yeni' → üste ekle + ses + badge;
+ * Canlı çağrı listesi. Ses/toast artık sayfa-bağımsız (FRONTEND.md §4.11) —
+ * `NotificationProvider` bunu `notification.yeni` üzerinden uygulama-geneli
+ * yapar. Bu sayfanın kendi `useRealtime('qr.garson_cagri.yeni', …)` aboneliği
+ * YALNIZ listeyi optimistik güncellemek + badge saymak için bir süre daha
+ * korunur (deprecate-then-delete — bkz. PRD Faz B).
  * "İlgilenildi" → qrApi.garsonCagri.ilgilenildi → tüm çalışanlarda realtime güncellenir.
  */
 
@@ -11,7 +15,16 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { formatDistanceToNow } from 'date-fns';
 import { tr } from 'date-fns/locale';
-import { Bell, CheckCircle2, BellOff, ShieldAlert } from 'lucide-react';
+import {
+  Bell,
+  CheckCircle2,
+  BellOff,
+  ShieldAlert,
+  Settings,
+  Lock,
+  Play,
+  Volume2,
+} from 'lucide-react';
 import { toast } from 'sonner';
 
 import { PageHeader } from '@/components/core/PageHeader';
@@ -20,12 +33,63 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Spinner } from '@/components/ui/spinner';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 import { qrApi } from '@/lib/api/endpoints';
 import { queryKeys } from '@/lib/query/keys';
 import { useAbility } from '@/lib/ability';
 import { useRealtime } from '@/lib/realtime';
 import { cn } from '@/lib/utils';
+import {
+  getNotificationSoundPlayer,
+  SOUND_LABELS,
+  type SoundKey,
+} from '@/lib/notifications/sounds';
+import { masaAnonsuSoyle, sesVarMi } from '@/lib/notifications/konusma';
+
+// ── Garson ses ayarları tipleri (GET/PATCH /qr/garson-cagri/ses-ayarlari) ────
+
+interface GarsonSesAyarlari {
+  firma: {
+    sesliAnonsIzin: boolean;
+    bildirimSesiIzin: boolean;
+    bildirimSesiTuru: SoundKey;
+  };
+  kullanici: {
+    sesliAnons: boolean | null;
+    bildirimSesi: boolean | null;
+    bildirimSesiTuru: SoundKey | null;
+  };
+  etkin: {
+    anons: boolean;
+    can: boolean;
+    sesTuru: SoundKey;
+  };
+}
+
+interface GarsonSesTercihiPatch {
+  sesliAnons?: boolean | null;
+  bildirimSesi?: boolean | null;
+  bildirimSesiTuru?: SoundKey | null;
+}
+
+/** Select'te "firma varsayılanını kullan" seçeneği için sentinel (Radix Select null değeri desteklemez). */
+const FIRMA_VARSAYILANI = '__firma_varsayilani__';
 
 // ── Tipler ───────────────────────────────────────────────────────────────────
 
@@ -35,28 +99,6 @@ interface GarsonCagri {
   masaKodu?: string;
   durum: 'yeni' | 'ilgilenildi';
   created_at: string;
-}
-
-// ── Ses bildirimi (Web Audio API) ─────────────────────────────────────────────
-
-function bildirimSesi(): void {
-  try {
-    const ctx = new AudioContext();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(880, ctx.currentTime);
-    osc.frequency.setValueAtTime(660, ctx.currentTime + 0.15);
-    gain.gain.setValueAtTime(0.12, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
-    osc.start(ctx.currentTime);
-    osc.stop(ctx.currentTime + 0.5);
-    void ctx.close();
-  } catch {
-    // AudioContext desteklenmiyorsa sessizce geç
-  }
 }
 
 // ── Süre yardımcısı ──────────────────────────────────────────────────────────
@@ -126,8 +168,9 @@ export default function GarsonCagriPage() {
   // ── Realtime ──────────────────────────────────────────────────────────────
 
   useRealtime('qr.garson_cagri.yeni', (payload: unknown) => {
-    // Ses + toast bildirimi
-    bildirimSesi();
+    // Ses + toast artık burada değil — NotificationProvider `notification.yeni`
+    // üzerinden uygulama-geneli çalar/gösterir (FRONTEND.md §4.11). Bu abonelik
+    // yalnız listeyi optimistik güncellemek + badge saymak için korunur.
 
     // Backend payload'ı `{ cagriId, masaAd, masaKodu, olusturulduAt }` şeklinde
     // gönderir (bkz. qr-menu.service.ts publicGarsonCagir) — `id`/`created_at`
@@ -138,11 +181,6 @@ export default function GarsonCagriPage() {
     const yeniOlusturulduAt =
       (yeni.olusturulduAt as string | undefined) ??
       (yeni.created_at as string | undefined);
-
-    toast.info(`Garson çağrısı — ${yeniMasaAd}`, {
-      description: 'Yeni bir garson çağrısı geldi.',
-      icon: <Bell className="h-4 w-4" aria-hidden />,
-    });
 
     // Cache'i optimistik güncelle — yeni çağrıyı listeye ekle
     queryClient.setQueryData<GarsonCagri[]>(
@@ -274,6 +312,8 @@ export default function GarsonCagriPage() {
                 {yeniBadge} yeni
               </Badge>
             )}
+            {/* Ses ayarları — hesap bazlı (bkz. GarsonSesAyarlariPaneli) */}
+            <GarsonSesAyarlariPaneli />
           </div>
         }
       />
@@ -415,5 +455,185 @@ function CagriKarti({ cagri, isPending, onIlgilenildi }: CagriKartiProps) {
         )}
       </div>
     </div>
+  );
+}
+
+// ── Ses ayarları paneli — hesap bazlı (2. katman), firma izinlerine tabi ─────
+
+function GarsonSesAyarlariPaneli() {
+  const queryClient = useQueryClient();
+  const [acik, setAcik] = useState(false);
+  const cihazdaTurkceSesVar = sesVarMi();
+
+  const { data: ayarlar, isLoading } = useQuery({
+    queryKey: queryKeys.qr.garsonSesAyarlari(),
+    queryFn: () =>
+      qrApi.garsonCagri.sesAyarlari() as Promise<GarsonSesAyarlari>,
+    staleTime: 60 * 1000,
+  });
+
+  const guncelleMutation = useMutation({
+    mutationFn: (patch: GarsonSesTercihiPatch) =>
+      qrApi.garsonCagri.sesTercihiGuncelle(patch) as Promise<GarsonSesAyarlari>,
+    onSuccess: (guncel) => {
+      queryClient.setQueryData(queryKeys.qr.garsonSesAyarlari(), guncel);
+    },
+    onError: () => {
+      toast.error('Ayar kaydedilemedi', { description: 'Lütfen tekrar deneyin.' });
+    },
+  });
+
+  if (isLoading || !ayarlar) {
+    return (
+      <Button variant="ghost" size="sm" disabled aria-label="Ses ayarları">
+        <Settings className="h-4 w-4" />
+      </Button>
+    );
+  }
+
+  const { firma, kullanici } = ayarlar;
+  const anonsKilitli = !firma.sesliAnonsIzin;
+  const canKilitli = !firma.bildirimSesiIzin;
+  const seciliSesTuru = kullanici.bildirimSesiTuru ?? FIRMA_VARSAYILANI;
+
+  return (
+    <Dialog open={acik} onOpenChange={setAcik}>
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-label="Ses ayarları"
+        onClick={() => setAcik(true)}
+      >
+        <Settings className="h-4 w-4" />
+      </Button>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Ses Ayarları</DialogTitle>
+          <DialogDescription>
+            Bu ayarlar hesabınıza kayıtlıdır — hangi cihazdan giriş yaparsanız
+            yapın sizinle gelir.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-5">
+          {/* Sesli masa anonsu */}
+          <div className="flex items-start justify-between gap-4 rounded-md border border-core-border bg-core-surface-2/50 p-4">
+            <div className="space-y-1">
+              <Label className="flex items-center gap-1.5">
+                Sesli masa anonsu
+                {anonsKilitli && <Lock className="h-3.5 w-3.5 text-core-muted" />}
+              </Label>
+              {anonsKilitli ? (
+                <p className="text-xs text-core-muted">
+                  Firma tarafından kapatıldı.
+                </p>
+              ) : (
+                <p className="text-xs text-core-muted">
+                  Bildirim sesinden sonra &quot;Masa X garson çağırıyor&quot; diye
+                  seslendirir.
+                </p>
+              )}
+              {!cihazdaTurkceSesVar && !anonsKilitli && (
+                <Badge variant="beklemede" className="mt-1">
+                  Bu cihazda Türkçe ses bulunamadı
+                </Badge>
+              )}
+            </div>
+            <Switch
+              checked={!anonsKilitli && (kullanici.sesliAnons ?? false)}
+              disabled={anonsKilitli || guncelleMutation.isPending}
+              onCheckedChange={(checked) =>
+                guncelleMutation.mutate({ sesliAnons: checked })
+              }
+              aria-label="Sesli masa anonsunu aç/kapat"
+            />
+          </div>
+
+          {/* Anonsu dene */}
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={anonsKilitli || !cihazdaTurkceSesVar}
+            onClick={() => masaAnonsuSoyle('Masa 5 garson çağırıyor')}
+          >
+            <Play className="mr-1.5 h-4 w-4" />
+            Anonsu dene
+          </Button>
+
+          {/* Bildirim sesi aç/kapa */}
+          <div className="flex items-start justify-between gap-4 rounded-md border border-core-border bg-core-surface-2/50 p-4">
+            <div className="space-y-1">
+              <Label className="flex items-center gap-1.5">
+                Bildirim sesi
+                {canKilitli && <Lock className="h-3.5 w-3.5 text-core-muted" />}
+              </Label>
+              {canKilitli ? (
+                <p className="text-xs text-core-muted">
+                  Firma tarafından kapatıldı.
+                </p>
+              ) : (
+                <p className="text-xs text-core-muted">
+                  Yeni garson çağrısında çan sesi çalar.
+                </p>
+              )}
+            </div>
+            <Switch
+              checked={!canKilitli && (kullanici.bildirimSesi ?? true)}
+              disabled={canKilitli || guncelleMutation.isPending}
+              onCheckedChange={(checked) =>
+                guncelleMutation.mutate({ bildirimSesi: checked })
+              }
+              aria-label="Bildirim sesini aç/kapat"
+            />
+          </div>
+
+          {/* Bildirim sesi türü */}
+          <div className="space-y-2">
+            <Label>Bildirim sesi türü</Label>
+            <div className="flex items-center gap-2">
+              <Select
+                value={seciliSesTuru}
+                onValueChange={(deger) =>
+                  guncelleMutation.mutate({
+                    bildirimSesiTuru:
+                      deger === FIRMA_VARSAYILANI ? null : (deger as SoundKey),
+                  })
+                }
+              >
+                <SelectTrigger className="flex-1">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={FIRMA_VARSAYILANI}>
+                    Firma varsayılanı ({SOUND_LABELS[firma.bildirimSesiTuru]})
+                  </SelectItem>
+                  {(Object.keys(SOUND_LABELS) as SoundKey[]).map((key) => (
+                    <SelectItem key={key} value={key}>
+                      {SOUND_LABELS[key]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label="Sesi dinle"
+                onClick={() =>
+                  getNotificationSoundPlayer().play(
+                    seciliSesTuru === FIRMA_VARSAYILANI
+                      ? firma.bildirimSesiTuru
+                      : (seciliSesTuru as SoundKey),
+                  )
+                }
+              >
+                <Volume2 className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

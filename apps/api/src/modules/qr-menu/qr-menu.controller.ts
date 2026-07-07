@@ -55,6 +55,8 @@ import {
 import {
   AyarlarGuncelleSchema,
   type AyarlarGuncelleDto,
+  GarsonSesTercihiSchema,
+  type GarsonSesTercihiDto,
 } from "./dto/ayarlar.dto";
 
 @Controller("qr")
@@ -271,6 +273,27 @@ export class QrMenuController {
     @ClientIp() ip: string,
   ) {
     return this.qrMenuService.ilgilenildi(id, user, ip);
+  }
+
+  /**
+   * Garson çağrı sesi — 2. katman (hesap bazlı tercih). qr.ayarlar.yonet DEĞİL,
+   * qr.garson_cagri.yonet gerektirir: garson panelini kullanan kişi firma
+   * ayarlarını yönetme yetkisine sahip olmayabilir.
+   */
+  @Get("garson-cagri/ses-ayarlari")
+  @RequireCap("qr.garson_cagri.yonet")
+  getirGarsonSesAyarlari(@CurrentUser() user: ICurrentUser) {
+    return this.qrMenuService.getirGarsonSesAyarlari(user);
+  }
+
+  @Patch("garson-cagri/ses-ayarlari")
+  @RequireCap("qr.garson_cagri.yonet")
+  guncelleGarsonSesTercihi(
+    @Body(new ZodValidationPipe(GarsonSesTercihiSchema)) dto: GarsonSesTercihiDto,
+    @CurrentUser() user: ICurrentUser,
+    @ClientIp() ip: string,
+  ) {
+    return this.qrMenuService.guncelleGarsonSesTercihi(dto, user, ip);
   }
 
   // ─────────────────────────────────────────────────────────────────────────

@@ -1,6 +1,8 @@
 # Kodbox — Frontend Spesifikasyonu (FRONTEND.md)
 
-> Sürüm: 1.1 · Tarih: 2026-06-30 · Durum: Onay için taslak
+> Sürüm: 1.2 · Tarih: 2026-07-04 · Durum: Onay için taslak
+>
+> Revizyon 1.2: **Bildirim Çekirdek Servisi** (CORE) frontend'i eklendi — `NotificationProvider` + `NotificationBell` (Topbar) + `/bildirimler` sayfası (standart iskelet) + ses unlock (AudioContext) + Web Push abonelik UI (bkz. §3, §4.11, §6.C.7, §8). Garson çağrı sesi artık uygulama-geneli (bkz. §6.D.5).
 >
 > Revizyon 1.1 (doküman denetimi düzeltmeleri): slug-kontrol çağrısı tam API path'i ile gösterildi (`/api/v1/firmalar/slug-kontrol`); §3.1'e modül yüzey eşleme referansı (MODULE-STANDARD §1.13) eklendi.
 >
@@ -50,7 +52,7 @@ Bu belgedeki **her sayfa** şu kalıpla anlatılır:
 - **Misafir (`{slug}.`):** **SSR/ISR** — ilk yük hızlı (DESIGN/PRD hedefi: <2 sn 3G), paylaşılabilir, menü içeriği cache'lenebilir (firma yayını değişince revalidate).
 
 ### 2.2 Config yüzeyi (env)
-`NEXT_PUBLIC_API_BASE`, `NEXT_PUBLIC_SOCKET_URL`, `NEXT_PUBLIC_R2_PUBLIC_BASE`, `NEXT_PUBLIC_APP_DOMAIN` (`kodbox.com.tr`), build sürüm/ID (cache invalidation için). Sırlar asla client'a gömülmez (prd.md NFR).
+`NEXT_PUBLIC_API_BASE`, `NEXT_PUBLIC_SOCKET_URL`, `NEXT_PUBLIC_R2_PUBLIC_BASE`, `NEXT_PUBLIC_APP_DOMAIN` (`kodbox.com.tr`), `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (Web Push — bkz. §4.11), build sürüm/ID (cache invalidation için). Sırlar asla client'a gömülmez (prd.md NFR).
 
 ---
 
@@ -66,11 +68,13 @@ src/
 │   ├── (public)/               # misafir ({slug}. host'tan çözülür)
 │   └── layout.tsx              # kök: providers (Query, Theme, Socket, Toaster)
 │
+│   (panel) route ağacına ek: ├── bildirimler/   # /bildirimler — tam liste sayfası
+│
 ├── components/
 │   ├── ui/                     # shadcn primitives (button, input, dialog, table…)
 │   └── core/                   # panel kabukları: Sidebar, Topbar, PageHeader,
 │                               #   DataTable, StatCard, EmptyState, ConfirmDialog,
-│                               #   TwoFADialog, BrandThemeProvider
+│                               #   TwoFADialog, BrandThemeProvider, NotificationBell
 │
 ├── lib/
 │   ├── api/                    # fetch client (refresh akışı), endpoint sarmalayıcılar
@@ -79,6 +83,7 @@ src/
 │   ├── socket/                 # SocketProvider, useRealtime(event)
 │   ├── auth/                   # oturum store, token yönetimi
 │   ├── host/                   # host→tenant çözümleme yardımcıları
+│   ├── notifications/          # NotificationProvider, useNotifications, ses (AudioContext unlock)
 │   └── version/                # build sürüm kontrolü + SW güncelleme
 │
 ├── modules/
@@ -169,6 +174,14 @@ Her modül manifesti frontend için şunları ilan eder (çatıya dokunmadan kay
 - Build ID gömülü; runtime/SW karşılaştırır, uyuşmazlıkta günceller. Static asset'ler içerik-hash'li (otomatik invalidation).
 - Misafir yüzeyde SW agresif değil (her zaman güncel menü); panelde uygulama kabuğu cache + veri ağdan.
 
+### 4.11 Bildirim (in-app + push)
+- **NotificationProvider** kök layout'ta, `SocketProvider`'ın içinde/yanında mount edilir; oturum açılışında `GET /bildirimler/okunmamis-sayisi` ile başlangıç sayacını çeker, ardından `useRealtime('notification.yeni', …)` ile canlı günceller; `useRealtime('notification.okundu', …)` ile çok-cihaz senkronizasyonu yapar (başka sekmede/cihazda okunan bildirim burada da düşer).
+- **Ses (kritik düzeltme):** `AudioContext` tarayıcıda **askıya alınmış (suspended)** başlar ve yalnız bir kullanıcı jestinden (tıklama/tuş) sonra `resume()` ile açılır — mevcut garson-çağrı sayfasındaki "ses bazen çalmıyor" bug'inin kökü budur (her bildirimde yeni bir `AudioContext` açıp kapatmak, unlock durumunu hiç kalıcı kılmaz). Düzeltme: `NotificationProvider` **tek** bir `AudioContext`'i uygulama ömrü boyunca tutar; ilk kullanıcı etkileşiminde (`click`/`keydown`, bir kerelik listener) `ctx.resume()` çağrılır; sonraki tüm bildirim sesleri aynı (artık unlock edilmiş) context üzerinden çalınır. Ses, garson çağrısına özel değildir — gelen **her** `notification.yeni` olayında (onem'e göre farklılaştırılabilir) çalar.
+- **NotificationBell** (Topbar, §5.2/5.3 wireframe'deki 🔔 rozeti budur): okunmamış sayaç badge'i + tıklanınca son-N bildirim listesi (dropdown, `GET /bildirimler?limit=N`); bir öğeye tıklamak `PATCH /bildirimler/:id/okundu` çağırır + ilgili deep-link'e (`veri.url` veya `veri` alanından türetilen route) yönlendirir; dropdown altında "Tümünü gör" → `/bildirimler`.
+- **`/bildirimler` sayfası** (standart modül iskeleti — §4.9/§4.10 desenleriyle aynı): PageHeader "Bildirimler" + [Tümünü okundu işaretle] aksiyonu + filtre (tür/önem/okunma durumu) + liste (sayfalama) + loading/empty/error durumları + realtime senk (`notification.yeni` yeni öğeyi listeye ekler). Bkz. §6.C.7.
+- **Garson çağrı sesi artık sayfa-bağımsız:** `/qr-menu/garson-cagri` sayfası kendi `bildirimSesi()` fonksiyonunu ve ona bağlı ses çalma sorumluluğunu kaldırır; ses artık `NotificationProvider` üzerinden, uygulama hangi sayfada olursa olsun çalar. Sayfanın kendi `useRealtime('qr.garson_cagri.yeni', …)` aboneliği **listeyi optimistik güncellemek için** bir süre daha korunur (deprecate-then-delete — bkz. PRD Faz B); toast/ses artık merkezi akıştan gelir, sayfadan değil. Bkz. §6.D.5.
+- **Web Push abonelik UI:** `/hesap/guvenlik` (§6.F.2) içinde ayrı bir "Bildirimler" bölümü olarak "Bildirimleri aç" akışı (per-kullanıcı/per-cihaz; hesap kapsamında) → `Notification.requestPermission` → `PushManager.subscribe` → `POST /push/abone` (`{ endpoint, keys: { p256dh, auth } }`); kapatmak isteyen kullanıcı `POST /push/abonelik-iptal` (`{ endpoint }`). `NEXT_PUBLIC_VAPID_PUBLIC_KEY` env'i `PushManager.subscribe` için kullanılır (bkz. §2.2 config yüzeyi eki).
+
 ---
 
 ## 5. Layout Kabukları
@@ -213,7 +226,7 @@ Aynı görsel dil (DESIGN.md §8.1/§8.2); yalnız sidebar içeriği role göre 
 ```
 
 - Aktif öğe: `--core-accent-soft` zemin, solda 3px accent indikatör (DESIGN.md §8.1).
-- Topbar sağ: arama, tema toggle, bildirim zili (badge nokta), avatar + rol etiketi.
+- Topbar sağ: arama, tema toggle, **NotificationBell** (badge nokta + okunmamış sayaç, dropdown liste — bkz. §4.11), avatar + rol etiketi.
 - **Mobil:** sidebar drawer'a dönüşür (hamburger), topbar sabit kalır.
 
 ### 5.4 Hesap kabuğu (`(hesap)/hesap`)
@@ -373,6 +386,15 @@ Köşe Kafe › Modüller
 └────────────────────────────────────────────────┘
 ```
 
+#### 6.B.5.1 Firma — Modül Detayı — `/admin/firmalar/[firmaId]/moduller/[modulId]`
+- **Amaç:** O firmanın o modülüyle ilgili ayar/limit + kullanım + işlem günlüğü tek yerde (MODULE-STANDARD §1.15 "Modül Ayar Şeması" + §1.16 "Modül İşlem Günlüğü & Raporları"). Entitlement/kaldırma akışından **bağımsız**; §6.B.5'teki toggle/dropdown burada değişmez.
+- **Giriş:** §6.B.5 listesindeki modül başlığına tıklanınca açılır.
+- **Bölgeler:** PageHeader (geri linki) + üç sekme (`Tabs`):
+  - **Ayarlar:** Form alanları backend'in döndürdüğü `semaAlanlari`'ndan (manifest `ayarSemasi`) **otomatik** üretilir: `tip="sayi"` → sayı input, `switch` → toggle, `metin` → metin input. Modülün ayarı yoksa EmptyState. Kaydet → `PUT .../ayarlar` (toast); sunucu semantik doğrulama yapar (tip/min-max/bilinmeyen key).
+  - **Kullanım & Rapor:** Üstte domain KPI StatCard'ları (`GET .../kpi` — opsiyonel, sağlayıcı yoksa boş) → altında günlük/aylık/yıllık seçici (`Select`) + mini bar grafik (`MiniBarChart`, `GET .../rapor?aralik=`) + işlem türü kırılım tablosu + toplam. Rapor **jeneriktir** — her modülde kod yazmadan çalışır.
+  - **İşlem Günlüğü:** `GET .../gunluk`'tan sayfalı DataTable (Zaman · Aktör · İşlem · Kaynak) + satır → detay Dialog (eski/yeni JSON, `/admin/audit-log` render deseniyle aynı). Jeneriktir.
+- **Durumlar:** her sekme kendi loading skeleton / hata kartı + tekrar dene'sini bağımsız yönetir (standart iskelet).
+
 #### 6.B.6 Firma — Kullanıcılar — `/admin/firmalar/[firmaId]/kullanicilar`
 - **Amaç:** Firma kullanıcılarını gör + **ilk firma_admin oluştur**.
 - **Bölgeler:** PageHeader + [+ Kullanıcı] (limit doluysa disabled + "Limit doldu"); DataTable (Ad · E-posta · Rol · Durum · Son giriş · ⋯).
@@ -392,8 +414,18 @@ Davet linki: https://my.kodbox.com.tr/kurulum/abc123  [Kopyala]
 - **Aksiyonlar:** Kaydet (optimistic + toast); **Firmayı sil** (destructive akış, en altta "Tehlikeli bölge" kartı).
 
 #### 6.B.8 Modüller (Registry) — `/admin/moduller`
-- **Amaç:** Sisteme kayıtlı (self-registered) modülleri ve manifest bilgisini gör.
-- **Bölgeler:** Kart/tablo: modül adı · sağladığı capability'ler · iç-özellikler · misafir yüzeyi var mı · realtime eventler · tablo/RLS durumu. (Salt görüntüleme; modül kodla eklenir.)
+- **Amaç:** Sisteme kayıtlı (self-registered) modülleri listele; satıra tıklayınca detay ekranına git.
+- **Bölgeler:** Tablo: modül adı+id · durum (Aktif/Pasif) · misafir yüzeyi var mı · capability sayısı · realtime event sayısı. (Salt görüntüleme; modül kodla eklenir.)
+
+#### 6.B.8.1 Modül Detayı — `/admin/moduller/[modulId]`
+- **Amaç:** Tek bir modülün kimliğini + platform (sistem geneli) operasyonel özetini göster (MODULE-STANDARD.md "Modül Özeti" bölümü — `ModulOzetProvider` sözleşmesi).
+- **Bölgeler:**
+  - **Kimlik başlığı:** geri linki · ikon · ad · sürüm · `id` (mono) · durum badge (Aktif/Pasif) · Misafir Yüzeyi badge (varsa) · açıklama.
+  - **İstatistikler:** `GET /moduller/:id/ozet` → `istatistikler[]` — StatCard grid ("şu ne kadar oldu"); `sinyal` alanı `iyi`/`uyari` trend rengine eşlenir (DESIGN §8.4).
+  - **Son Hareketler:** aynı özetten `sonHareketler[]` — zaman · başlık · firma ("nerede ne oldu"); boşsa EmptyState.
+  - **Teknik Bilgi (katlanır, `<details>`):** capability'ler · iç-özellikler · realtime eventler · tablolar/RLS notu · misafir yüzeyi · kapı (public interface) — eski açılır kartın taşınmış hali.
+- **Durumlar:** detay yüklenemezse hata kartı + tekrar dene; özet sağlayıcısı yoksa "Bu modül henüz platform özeti sağlamıyor" EmptyState'i (sayfanın geri kalanı çalışmaya devam eder).
+- **Yetki:** yalnız `platform_admin` (mevcut `/moduller` registry ile aynı).
 
 #### 6.B.9 Audit Log — `/admin/audit-log`
 - **Amaç:** Tüm sistemdeki değişmez (append-only) olay kaydı.
@@ -478,6 +510,24 @@ Duyurular   (firmada entitlement yok — gri, verilemez)
 - **Bölgeler:** Tablo/kart (Cihaz/tarayıcı · Konum/IP · Son aktivite · "Bu cihaz" rozeti · [Kapat]).
 - **Aksiyon:** Kapat → refresh token iptal; ilgili soket pub-sub ile düşer; "diğerlerini kapat" toplu aksiyon.
 
+#### 6.C.7 Bildirimler — `/bildirimler`
+- **Amaç:** Kullanıcının tüm in-app bildirimlerinin standart iskeletli tam listesi (Bildirim Çekirdek Servisi — CORE, bkz. §4.11).
+- **Erişim:** Girişli her kullanıcı (tenant_admin, tenant_user); ek capability gerekmez — yalnız kendi `notification_receipt` kayıtları (`GET /bildirimler`).
+- **Bölgeler:** PageHeader "Bildirimler" + [Tümünü okundu işaretle] aksiyonu; filtre çubuğu (tür/önem/okunma durumu); liste (sayfalama, §5.3 standart).
+- **Bileşenler:** DataTable/liste satırı (ikon+önem rengi · başlık · kısa gövde · zaman · okunma durumu), EmptyState, Skeleton.
+- **Aksiyonlar:** Satıra tıkla → `PATCH /bildirimler/:id/okundu` + ilgili deep-link'e git; [Tümünü okundu işaretle] → `POST /bildirimler/tumunu-okundu` (optimistic + toast).
+- **Durumlar:** loading → skeleton satır; empty → "Henüz bildiriminiz yok"; error → hata kartı + "Tekrar dene".
+- **Realtime:** `notification.yeni` → yeni öğe listenin başına eklenir (mount'taysa); `notification.okundu` → ilgili satırın okunma durumu senkronize edilir (çok-cihaz).
+
+```
+Bildirimler                          [Tümünü okundu işaretle]
+Tür ▿   Önem ▿   Durum ▿
+┌────────────────────────────────────────────────────┐
+│ 🔔 Garson çağrısı — Masa 5      az önce      ● yeni │
+│ ℹ Yeni cihaz girişi             2 sa önce    ✓ okundu│
+└────────────────────────────────────────────────────┘
+```
+
 ---
 
 ### 6.D — Modül: QR Dijital Menü (`/qr-menu/*`)
@@ -528,9 +578,14 @@ QR Menü › Masalar                         [+ Masa]
 #### 6.D.5 Garson Çağrı (canlı) — `/qr-menu/garson-cagri`
 - **Erişim:** İç-özellik entitlement `qr.garson_cagri.*` (firmada açık olmalı) + grant. Kapalıysa **sidebar'da bile yok**.
 - **Amaç:** Misafirden gelen çağrıları canlı gör + "ilgilenildi" işaretle.
-- **Bölgeler:** Canlı çağrı listesi (Masa · zaman · durum: yeni/ilgilenildi). Yeni çağrı **realtime** üste düşer + ses/bildirim + badge.
+- **Bölgeler:** Canlı çağrı listesi (Masa · zaman · durum: yeni/ilgilenildi). Yeni çağrı **realtime** üste düşer + badge.
+- **Ses artık uygulama-geneli (bkz. §4.11):** Çağrı sesi bu sayfaya özel değildir; `NotificationProvider` üzerinden, kullanıcı uygulamanın hangi sayfasında olursa olsun çalar (garson çağrısı Bildirim Çekirdek Servisi'ne bağlandı — `notification.yeni`, `tur: "qr.garson_cagri.yeni"`). Bu sayfanın kendi `useRealtime('qr.garson_cagri.yeni', …)` aboneliği yalnız **listeyi optimistik güncellemek için** bir süre daha korunur (deprecate-then-delete).
 - **Aksiyonlar:** "İlgilenildi" → çağrıyı kapat (realtime tüm çalışanlarda güncellenir).
 - **Boş:** "Aktif çağrı yok".
+- **Ses ayarları (⚙, hesap bazlı — SCHEMA.md §4.6 Model B):** PageHeader'da dişli ikonu bir Dialog açar; `GET/PATCH /qr/garson-cagri/ses-ayarlari` ile okunur/yazılır. **Hesap bazlıdır — cihaz/localStorage DEĞİL**, kullanıcı hangi cihaza girerse girsin tercihi onunla gelir.
+  - **Sesli masa anonsu** (Switch): tarayıcının `speechSynthesis` (Web Speech API) ile çan sesinden sonra "Masa X garson çağırıyor" der — cihazda üretilir, sunucuya istek gitmez. Firma (`qr.ayarlar.yonet`, §6.D.6) bu özelliği kapattıysa Switch **kilitli** ("Firma tarafından kapatıldı") — kullanıcı açamaz. Cihazda Türkçe ses yoksa uyarı rozeti. "Anonsu dene" butonu ile test edilebilir.
+  - **Bildirim sesi** (Switch): açık/kapalı; firma kapattıysa kilitli.
+  - **Bildirim sesi türü** (Select): `bildirim`/`yumusak`/`dikkat` + "Firma varsayılanı (X)" seçeneği (kilit değil, yalnız miras) + ▶ dinle.
 
 ```
 QR Menü › Garson Çağrı   ● canlı
@@ -539,6 +594,15 @@ QR Menü › Garson Çağrı   ● canlı
 │    Masa 2   3 dk önce     ✓ ilgilenildi│
 └──────────────────────────────────────┘
 ```
+
+#### 6.D.6 Ayarlar — `/qr-menu/ayarlar`
+- **Erişim:** `qr.ayarlar.yonet`.
+- **Kart 1 — Açılış Animasyonu:** misafir menüyü açtığında oynayan karşılama animasyonu aç/kapat + tür seçimi (`ACILIS_ANIMASYON_KATALOGU`, canlı Lottie önizleme).
+- **Kart 2 — Garson Çağrı Sesi (firma) — SCHEMA.md §4.6 Model B, 1. katman:**
+  - **Sesli anonsa izin ver** (Switch): kapalıysa **hiçbir kullanıcı** kendi hesabından (§6.D.5) sesli masa anonsunu açamaz — ana anahtar/kilit.
+  - **Bildirim sesine izin ver** (Switch): kapalıysa garson çağrısında hiçbir kullanıcıda çan sesi çalmaz.
+  - **Varsayılan bildirim sesi** (Select): `bildirim`/`yumusak`/`dikkat` + ▶ dinle. Kilit değil — kullanıcı kendi hesabından farklısını seçebilir.
+  - Tek "Kaydet" butonu her iki kartı da `PATCH /qr/ayarlar` ile birlikte gönderir.
 
 ---
 
@@ -558,7 +622,7 @@ QR Menü › Garson Çağrı   ● canlı
 ### 6.F — Hesap (`/hesap/*`, tüm girişli kullanıcılar)
 
 - **6.F.1 Profil** `/hesap/profil`: ad, profil resmi (R2), e-posta (salt-okunur) → Kaydet.
-- **6.F.2 Güvenlik** `/hesap/guvenlik`: şifre değiştir (+ ileride 2FA).
+- **6.F.2 Güvenlik** `/hesap/guvenlik`: şifre değiştir (+ ileride 2FA); **"Bildirimler" bölümü** — Web Push "Bildirimleri aç/kapat" aboneliği (per-cihaz; bkz. §4.11).
 - **6.F.3 Oturumlar** `/hesap/oturumlar`: 6.C.6 ile aynı; her kullanıcı kendi oturumlarını yönetir.
 
 ---
@@ -633,6 +697,7 @@ Onaylamak için firma adını yazın: [____________]
 | Empty state | özel (core) | §8.10 | ikon+başlık+CTA |
 | Sidebar | özel (core) | §8.1 | dinamik, manifest |
 | Topbar | özel (core) | §8.2 | tema toggle, avatar |
+| NotificationBell | özel (core) | §8.2 | Topbar; badge + dropdown liste (§4.11) |
 | Dropdown/menü (⋯) | `dropdown-menu` | — | satır aksiyonları |
 | Sekme | `tabs` | — | hesap, firma detay |
 | Toggle/switch | `switch` | — | entitlement/grant |

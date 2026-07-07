@@ -41,6 +41,9 @@ import {
   FirmaSilSchema,
   UpdateEntitlementsSchema,
   ModulKaldirSchema,
+  ModulAyarGuncelleSchema,
+  ModulGunlukQuerySchema,
+  ModulRaporQuerySchema,
   CreateFirmaKullaniciSchema,
   ListeFirmaQuerySchema,
   ListeKullaniciQuerySchema,
@@ -51,17 +54,24 @@ import type {
   FirmaSilDto,
   UpdateEntitlementsDto,
   ModulKaldirDto,
+  ModulAyarGuncelleDto,
+  ModulGunlukQueryDto,
+  ModulRaporQueryDto,
   CreateFirmaKullaniciDto,
   ListeFirmaQueryDto,
   ListeKullaniciQueryDto,
 } from "./dto/firmalar.zod";
 import { FirmalarService } from "./firmalar.service";
+import { FirmaModulRaporService } from "./firma-modul-rapor.service";
 
 @Controller("firmalar")
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles("platform_admin")
 export class FirmalarController {
-  constructor(private readonly firmalarService: FirmalarService) {}
+  constructor(
+    private readonly firmalarService: FirmalarService,
+    private readonly raporService: FirmaModulRaporService,
+  ) {}
 
   // ========================================================================
   // GET /firmalar — sayfalı liste
@@ -183,6 +193,74 @@ export class FirmalarController {
   ) {
     const sonuc = await this.firmalarService.modulKaldir(id, mid, dto, user.userId, ip);
     return { data: sonuc };
+  }
+
+  // ========================================================================
+  // GET /firmalar/:id/moduller/:mid/ayarlar (MODULE-STANDARD "Modül Ayar Şeması")
+  // ========================================================================
+
+  @Get(":id/moduller/:mid/ayarlar")
+  async getModulAyarlari(@Param("id") id: string, @Param("mid") mid: string) {
+    const sonuc = await this.firmalarService.getModulAyarlari(id, mid);
+    return { data: sonuc };
+  }
+
+  // ========================================================================
+  // PUT /firmalar/:id/moduller/:mid/ayarlar
+  // ========================================================================
+
+  @Put(":id/moduller/:mid/ayarlar")
+  async setModulAyarlari(
+    @Param("id") id: string,
+    @Param("mid") mid: string,
+    @Body(new ZodValidationPipe(ModulAyarGuncelleSchema)) dto: ModulAyarGuncelleDto,
+    @CurrentUserDecorator() user: CurrentUser,
+    @ClientIp() ip: string,
+  ) {
+    const sonuc = await this.firmalarService.setModulAyarlari(id, mid, dto, user.userId, ip);
+    return { data: sonuc };
+  }
+
+  // ========================================================================
+  // GET /firmalar/:id/moduller/:mid/gunluk (MODULE-STANDARD §1.16 — jenerik)
+  // ========================================================================
+
+  @Get(":id/moduller/:mid/gunluk")
+  async modulGunluk(
+    @Param("id") id: string,
+    @Param("mid") mid: string,
+    @Query(new ZodValidationPipe(ModulGunlukQuerySchema)) query: ModulGunlukQueryDto,
+  ) {
+    const sonuc = await this.raporService.firmaModulGunluk(id, mid, query.page, query.limit);
+    return { data: sonuc.data, meta: sonuc.meta };
+  }
+
+  // ========================================================================
+  // GET /firmalar/:id/moduller/:mid/rapor?aralik= (MODULE-STANDARD §1.16 — jenerik)
+  // ========================================================================
+
+  @Get(":id/moduller/:mid/rapor")
+  async modulRapor(
+    @Param("id") id: string,
+    @Param("mid") mid: string,
+    @Query(new ZodValidationPipe(ModulRaporQuerySchema)) query: ModulRaporQueryDto,
+  ) {
+    const sonuc = await this.raporService.firmaModulRapor(id, mid, query.aralik);
+    return { data: sonuc };
+  }
+
+  // ========================================================================
+  // GET /firmalar/:id/moduller/:mid/kpi (MODULE-STANDARD §1.16 — opsiyonel domain KPI)
+  // ========================================================================
+
+  @Get(":id/moduller/:mid/kpi")
+  async modulKpi(
+    @Param("id") id: string,
+    @Param("mid") mid: string,
+    @CurrentUserDecorator() user: CurrentUser,
+  ) {
+    const kpiler = await this.raporService.firmaModulKpi(id, mid, user.userId);
+    return { data: { kpiler } };
   }
 
   // ========================================================================

@@ -1,3 +1,5 @@
+const r2PublicHost = new URL(process.env.R2_PUBLIC_BASE ?? "https://dosya.kodbox.com.tr").hostname;
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -9,6 +11,14 @@ const nextConfig = {
   // Düşük RAM'li VPS'te (Coolify) build sırasında webpack bellek zirvesini düşürür.
   experimental: {
     webpackMemoryOptimizations: true,
+  },
+  images: {
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: r2PublicHost,
+      },
+    ],
   },
 };
 

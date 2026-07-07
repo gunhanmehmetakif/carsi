@@ -40,7 +40,8 @@ CREATE POLICY tenant_isolation ON qr_kategori
 -- qr_urun — fail-closed RLS + public okuma politikası
 --
 -- Authenticated erişim: standart tenant_isolation politikası.
--- Public/misafir erişim: yalnız durum='gorunur' + deleted_at IS NULL + kategori görünür.
+-- Public/misafir erişim: durum IN ('gorunur','tukendi') (tükendi silik gösterilir;
+--   gizli saklı) + deleted_at IS NULL + kategori görünür.
 -- Ayrı DB rolüne gerek yok; forTenant(id) ile filtre yeterlidir.
 -- (prd.md: public erişim ayrı endpoint + rate-limit ile; uygulama katmanı filtreler)
 -- ─────────────────────────────────────────────────────────────────────────────

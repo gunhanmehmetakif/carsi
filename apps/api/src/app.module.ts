@@ -10,7 +10,9 @@ import { RealtimeModule } from "./core/realtime/realtime.module";
 import { TrashModule } from "./core/trash/trash.module";
 import { FilesModule } from "./core/files/files.module";
 import { AlertsModule } from "./core/alerts/alerts.module";
+import { NotificationsModule } from "./core/notifications/notifications.module";
 import { ModulesModule } from "./core/modules/modules.module";
+import { KotaModule } from "./core/kota/kota.module";
 // Platform (super admin) modülleri
 import { FirmalarModule } from "./core/platform/firmalar/firmalar.module";
 import { AyarlarModule } from "./core/platform/ayarlar/ayarlar.module";
@@ -46,7 +48,9 @@ import { DuyuruModule } from "./modules/duyuru/duyuru.module";
     TrashModule,
     FilesModule,
     AlertsModule,
+    NotificationsModule,
     ModulesModule,
+    KotaModule,
     // Platform (super admin) endpointleri
     FirmalarModule,
     AyarlarModule,

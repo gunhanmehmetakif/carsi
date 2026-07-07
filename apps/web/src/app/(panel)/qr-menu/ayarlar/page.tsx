@@ -13,7 +13,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { DotLottieReact } from '@lottiefiles/dotlottie-react';
-import { Check, Sparkles } from 'lucide-react';
+import { Check, Sparkles, Volume2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { PageHeader } from '@/components/core/PageHeader';
@@ -35,18 +35,39 @@ import {
   FormLabel,
   FormControl,
 } from '@/components/ui/form';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 import { qrApi } from '@/lib/api/endpoints';
 import { queryKeys } from '@/lib/query/keys';
 import { useAbility } from '@/lib/ability';
 import { cn } from '@/lib/utils';
 import { ACILIS_ANIMASYON_KATALOGU } from '@/lib/qr-animasyonlari';
+import {
+  getNotificationSoundPlayer,
+  SOUND_LABELS,
+  type SoundKey,
+} from '@/lib/notifications/sounds';
+
+// ── Bildirim sesi seçenekleri — SOUND_LABELS (sounds.ts) ile birebir ────────
+
+const BILDIRIM_SESLERI = Object.keys(SOUND_LABELS) as SoundKey[];
 
 // ── Form şeması ──────────────────────────────────────────────────────────────
 
 const ayarlarSchema = z.object({
   acilisAnimasyonuAktif: z.boolean(),
   acilisAnimasyonuTuru: z.string().min(1, 'Bir animasyon seçin'),
+  garsonSesliAnonsIzin: z.boolean(),
+  garsonBildirimSesiIzin: z.boolean(),
+  garsonBildirimSesiTuru: z.enum(
+    BILDIRIM_SESLERI as [SoundKey, ...SoundKey[]],
+  ),
 });
 
 type AyarlarForm = z.infer<typeof ayarlarSchema>;
@@ -54,11 +75,17 @@ type AyarlarForm = z.infer<typeof ayarlarSchema>;
 const defaultValues: AyarlarForm = {
   acilisAnimasyonuAktif: false,
   acilisAnimasyonuTuru: ACILIS_ANIMASYON_KATALOGU[0]?.anahtar ?? 'coffee-love',
+  garsonSesliAnonsIzin: false,
+  garsonBildirimSesiIzin: true,
+  garsonBildirimSesiTuru: 'bildirim',
 };
 
 interface QrAyarlar {
   acilisAnimasyonuAktif: boolean;
   acilisAnimasyonuTuru: string;
+  garsonSesliAnonsIzin: boolean;
+  garsonBildirimSesiIzin: boolean;
+  garsonBildirimSesiTuru: SoundKey;
 }
 
 // ── Sayfa ────────────────────────────────────────────────────────────────────
@@ -156,18 +183,21 @@ export default function QrMenuAyarlarPage() {
         aciklama="Misafir menüsünün genel davranışını yönetin."
       />
 
-      <Card className="max-w-2xl">
-        <CardHeader>
-          <CardTitle className="text-base">Açılış Animasyonu</CardTitle>
-          <CardDescription className="text-sm">
-            Misafir QR menüyü açtığında kısa bir karşılama animasyonu
-            gösterilir. Her ziyarette oynar; misafir dokunarak veya
-            &quot;Atla&quot;ya basarak geçebilir.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+      <Form {...form}>
+        <form
+          onSubmit={form.handleSubmit(onSubmit)}
+          className="max-w-2xl space-y-6"
+        >
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Açılış Animasyonu</CardTitle>
+              <CardDescription className="text-sm">
+                Misafir QR menüyü açtığında kısa bir karşılama animasyonu
+                gösterilir. Her ziyarette oynar; misafir dokunarak veya
+                &quot;Atla&quot;ya basarak geçebilir.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-5">
               <FormField
                 control={form.control}
                 name="acilisAnimasyonuAktif"
@@ -243,17 +273,124 @@ export default function QrMenuAyarlarPage() {
                   })}
                 </div>
               </div>
+            </CardContent>
+          </Card>
 
-              <div className="flex justify-end pt-2">
-                <Button type="submit" size="md" disabled={guncelleMutation.isPending}>
-                  {guncelleMutation.isPending && <Spinner className="mr-1" />}
-                  Kaydet
-                </Button>
-              </div>
-            </form>
-          </Form>
-        </CardContent>
-      </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">
+                Garson Çağrı Sesi (firma)
+              </CardTitle>
+              <CardDescription className="text-sm">
+                Bu firma genelinde geçerli varsayılan. Kapatılan bir seçeneği
+                hiçbir kullanıcı kendi hesabından açamaz — açık bırakılan
+                seçenekleri her kullanıcı kendi hesabında özelleştirebilir.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              <FormField
+                control={form.control}
+                name="garsonSesliAnonsIzin"
+                render={({ field }) => (
+                  <FormItem className="flex items-center justify-between gap-4 rounded-md border border-core-border bg-core-surface-2/50 p-4">
+                    <div>
+                      <FormLabel className="text-sm font-medium text-core-fg">
+                        Sesli anonsa izin ver
+                      </FormLabel>
+                      <p className="mt-0.5 text-xs text-core-muted">
+                        Açıksa personel kendi hesabından &quot;Masa X garson
+                        çağırıyor&quot; anonsunu açabilir.
+                      </p>
+                    </div>
+                    <FormControl>
+                      <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                        aria-label="Sesli anonsa izin ver"
+                      />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="garsonBildirimSesiIzin"
+                render={({ field }) => (
+                  <FormItem className="flex items-center justify-between gap-4 rounded-md border border-core-border bg-core-surface-2/50 p-4">
+                    <div>
+                      <FormLabel className="text-sm font-medium text-core-fg">
+                        Bildirim sesine izin ver
+                      </FormLabel>
+                      <p className="mt-0.5 text-xs text-core-muted">
+                        Kapalıysa garson çağrısında hiçbir kullanıcıda çan
+                        sesi çalmaz.
+                      </p>
+                    </div>
+                    <FormControl>
+                      <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                        aria-label="Bildirim sesine izin ver"
+                      />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="garsonBildirimSesiTuru"
+                render={({ field }) => (
+                  <FormItem className="rounded-md border border-core-border bg-core-surface-2/50 p-4">
+                    <FormLabel className="text-sm font-medium text-core-fg">
+                      Varsayılan bildirim sesi
+                    </FormLabel>
+                    <p className="mb-2 mt-0.5 text-xs text-core-muted">
+                      Kullanıcı kendi hesabından farklı bir ses seçmediği
+                      sürece bu ses çalar.
+                    </p>
+                    <FormControl>
+                      <div className="flex items-center gap-2">
+                        <Select value={field.value} onValueChange={field.onChange}>
+                          <SelectTrigger className="flex-1">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {BILDIRIM_SESLERI.map((key) => (
+                              <SelectItem key={key} value={key}>
+                                {SOUND_LABELS[key]}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          aria-label="Sesi dinle"
+                          onClick={() =>
+                            getNotificationSoundPlayer().play(field.value)
+                          }
+                        >
+                          <Volume2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+            </CardContent>
+          </Card>
+
+          <div className="flex justify-end">
+            <Button type="submit" size="md" disabled={guncelleMutation.isPending}>
+              {guncelleMutation.isPending && <Spinner className="mr-1" />}
+              Kaydet
+            </Button>
+          </div>
+        </form>
+      </Form>
     </div>
   );
 }

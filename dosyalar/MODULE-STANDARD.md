@@ -1,6 +1,32 @@
 # Kodbox — Modül Standardı, Checklist & Şablon (MODULE-STANDARD.md)
 
-> Sürüm: 1.1 · Tarih: 2026-06-30 · Durum: Onay için taslak
+> Sürüm: 1.5 · Tarih: 2026-07-07 · Durum: Onay için taslak
+>
+> Revizyon 1.5: **Modül Platform Ayarları & Kota** bölümü eklendi (§1.17) — §1.15'in
+> (firma-bazlı ayar) **platform (ana) ikizi**. Super_admin artık `/admin/moduller/[modulId]`
+> ekranından bir modülün genel ayarını (`platformAyarSemasi`) ve **kota** tavanını
+> (`kotaSemasi`) belirleyebilir; kota aylık/yıllık/toplam (takvim-bazlı) olabilir ve firma
+> değerini **aşamayan bir tavandır** (efektif = min(firma, platform)). Kota kullanımı ya
+> `audit_log` sayacından (§1.16 deseninin tekrar kullanımı) ya modülün canlı satır sayımından
+> gelir. Kota dolunca/eşik aşılınca `AlertsService.raise` ile **Sistem Uyarıları**'na düşer.
+> Somut örnek: QR modülü `urunLimiti` (canlı sayım) + `aylikUrunEkleme` (audit sayacı).
+>
+> Revizyon 1.4: **Modül İşlem Günlüğü & Raporları** bölümü eklendi (§1.16) —
+> `/admin/firmalar/[firmaId]/moduller/[modulId]` sekmeli hale geldi (Ayarlar · Kullanım &
+> Rapor · İşlem Günlüğü). İşlem günlüğü + günlük/aylık/yıllık zaman-bazlı rapor `audit_log`'tan
+> **JENERİKTİR** — modül başına kod gerekmez (checklist §2.6 zaten zorunlu kıldığı için).
+> Domain KPI (aktif ürün/masa gibi "güncel durum" göstergeleri) **opsiyoneldir**:
+> `ModulRaporProvider` sözleşmesi — `ModulOzetProvider`'ın firma-ölçekli ikizi. Somut örnek:
+> QR modülü `firmaKpi()`.
+>
+> Revizyon 1.3: **Modül Ayar Şeması** bölümü eklendi (§1.15) — her modülün firma-bazlı
+> ayar/limit alanlarını (`ayarSemasi`) manifestinde ilan etmesi için standart sözleşme;
+> değerler jenerik `tenant_module.ayarlar` (jsonb) kolonunda saklanır; admin formu
+> `/admin/firmalar/[firmaId]/moduller/[modulId]` ekranında şemadan **otomatik** üretilir.
+> Enforcement (limitin uygulanması) modülün kendi servisinin sorumluluğudur — core yalnız
+> depolar/formu üretir. Somut örnek: QR modülü `urunLimiti`.
+>
+> Revizyon 1.2: **Modül Özeti** bölümü eklendi (§1.14) — her modülün platform (sistem geneli) operasyonel özetini (`ModulOzetProvider`) self-register etmesi için standart sözleşme; `/admin/moduller/[modulId]` detay ekranını besler. Manifest şablonuna (§3.2) `aciklama`/`surum`/`kategori` kimlik alanları eklendi. Checklist'e (§2.1) karşılık gelen kalem eklendi.
 >
 > Revizyon 1.1 (doküman denetimi düzeltmeleri): **Modül yüzey adlandırma** kuralı (§1.13) kanonik kaynak olarak eklendi; migration şablonuna rezerve sözcük (`"user"`/`"grant"`) tırnak notu eklendi.
 >
@@ -86,6 +112,203 @@ Bir modülün katmanlara göre **farklı** string'i olur; bunlar karıştırılm
 
 > Diğer belgeler (BACKEND §5.5, FRONTEND §3.1, prd.md URL tablosu) bu eşlemeye işaret eder. Panel route'u API path'i sanma: API her zaman `/api/v1/<api-öneki>/...`.
 
+### 1.14 Modül Özeti (platform sağlayıcı)
+
+`/admin/moduller/[modulId]` detay ekranı, bir modülün manifest'ini (kimlik, capability, tablo) değil, **operasyonel verisini** gösterir: "şu ne kadar oldu" (istatistik) ve "nerede ne oldu" (son hareket). Bu veri modülden modüle tamamen farklıdır — bu yüzden **tek bir standart sözleşme** ile self-register edilir; core hiçbir modülü isimle bilmez (cross-module gate deseninin — §1.6 — birebir aynısı: injection token + self-register).
+
+**Sözleşme** (`@kodbox/module-contract`):
+```ts
+interface ModulOzetIstatistik {
+  etiket: string;                          // "Bugünkü garson çağrısı"
+  deger: number | string;
+  ikon?: string;                            // lucide adı
+  sinyal?: "notr" | "iyi" | "uyari";       // semantic renk sinyali
+}
+interface ModulOzetHareket {
+  zaman: string;                            // ISO
+  baslik: string;                           // "Masa 5 garson çağırdı"
+  aciklama?: string;
+  firma?: string;                           // "nerede" — platform görünümü
+}
+interface ModulOzetDto {
+  istatistikler: ModulOzetIstatistik[];
+  sonHareketler: ModulOzetHareket[];
+}
+interface ModulOzetProvider {
+  readonly modulId: string;                 // manifest id ile birebir
+  ozet(): Promise<ModulOzetDto>;
+}
+```
+
+**Kurallar:**
+- Her modül isterse kendi `<modul>.ozet.ts` dosyasında bir `ModulOzetProvider` sağlar (`@Injectable`), kendi `*.module.ts`'inde `providers`+`exports`'a ekler.
+- Platform katmanı (`core/platform/moduller`) modülün Nest modülünü import eder, sağlayıcıyı `MODUL_OZET_PROVIDERS` token'ı altında toplar (bkz. `moduller.module.ts`, `modul-ozet.service.ts`). **Yeni modül eklerken bu üç satır dışında hiçbir core dosyası değişmez.**
+- Sorgular **agrege ve salt-okunur**; sistem geneli (platform) görünümü olduğundan `prisma.admin` (RLS bypass) ile okunur — tenant'a özel mutasyon yapılmaz.
+- Platform bypass okuması olduğundan her çağrı **audit_log**'a yazılır (`core.modul.ozet_goruntule`, `tenantId: null`, `isRlsBypass: true` — §1.3 ile aynı disiplin).
+- Sağlayıcı yoksa (henüz `ozet()` yazılmamış modül) detay ekranı boş özet + "bu modül henüz platform özeti sağlamıyor" EmptyState'i gösterir; hata değildir.
+
+> Bu sözleşme yalnız **platform (super_admin)** görünümü içindir. Tenant'a özel "modül nabzı" (FRONTEND §6.D) ayrı bir konudur ve bu sözleşmeyi kullanmaz.
+
+### 1.15 Modül Ayarları (firma bazlı — "Modül Ayar Şeması")
+
+`/admin/firmalar/[firmaId]/moduller/[modulId]` ekranı, super_admin'in **o firmaya özel**
+modül ayar/limitlerini düzenlediği yerdir (örn. "QR modülünde en fazla 10 ürün"). Bu,
+§1.14'teki platform özetinden **farklıdır** — burada firma-bazlı, yazılabilir konfigürasyon
+söz konusudur.
+
+**Jenerik depolama, jenerik form:** Yeni bir modül yeni bir ayar eklerken migration/şema
+gerekmez. Modül, ayarlarını manifestinde **veri olarak** ilan eder; admin formu bu ilandan
+otomatik üretilir; değerler tek bir jenerik kolonda saklanır.
+
+Sözleşme (`@kodbox/module-contract`):
+```ts
+interface ModulAyarAlani {
+  key: string;                         // "urunLimiti" — ayarlar objesindeki anahtar
+  ad: string;                          // "Ürün Limiti" — görünen ad
+  tip: "sayi" | "switch" | "metin";
+  varsayilan: number | boolean | string | null;   // örn. sayı için null = sınırsız
+  aciklama?: string;
+  min?: number; max?: number;          // tip="sayi" için
+}
+// ModuleManifest'e opsiyonel alan:
+ayarSemasi?: ModulAyarAlani[];
+```
+
+**Kurallar:**
+- Değerler `tenant_module.ayarlar` (jsonb, nullable) kolonunda, firma+modül başına
+  saklanır. Yeni tablo/RLS gerekmez — `tenant_module`'ün mevcut fail-closed RLS'i
+  (§1.3) aynen geçerlidir.
+- Admin uçları (`GET`/`PUT /firmalar/:id/moduller/:mid/ayarlar`) platform katmanındadır;
+  **semantik doğrulama** (tip, min/max, bilinmeyen key reddi) manifest `ayarSemasi`'na göre
+  sunucuda yapılır — jsonb'nin gevşekliği yalnız kablo seviyesindedir.
+- `PUT` yalnız `ayarlar` + `updatedAt`'ı günceller; `durum`'a (aktif/donduruldu/gizli/silindi)
+  **dokunmaz** — entitlement/kaldırma akışından (§1.15 farklı, bağımsız) izole kalır.
+- **Enforcement modülün kendi sorumluluğudur:** core yalnız depolar ve formu üretir; "limit
+  doldu mu" kararını yalnız o modülün kendi servisi verebilir (yalnız o, kendi sayımını
+  bilir). Modül, kendi yazma işleminden önce `tenant_module.ayarlar`'dan ilgili değeri okur
+  ve iş kuralını uygular (örn. `qr-menu.service.ts` → `olusturUrun`, ürün sayımı + limit
+  karşılaştırması, `forbidden(...)` ile reddeder — kullanıcı-limiti reddiyle aynı desen).
+- Ayar şeması boş/tanımsız modülde (`ayarSemasi` yok) admin ekranı "Bu modülün ayarı yok"
+  gösterir; hata değildir.
+- Değişiklikler **audit_log**'a yazılır (`core.firma.modul_ayar_guncelle`,
+  `tenantId: null`, `isRlsBypass: true`).
+
+### 1.16 Modül İşlem Günlüğü & Raporları
+
+`/admin/firmalar/[firmaId]/moduller/[modulId]` ekranı **üç sekme**dir: **Ayarlar** (§1.15),
+**Kullanım & Rapor**, **İşlem Günlüğü**. Son ikisi, modülün "o firmada ne kadar kullanıldığı"
+ve "kim ne zaman ne yaptı" sorularına cevap verir.
+
+**Kilit ilke — jenerik taban, opsiyonel domain KPI:**
+- **İşlem günlüğü** ve **zaman-bazlı rapor** (günlük/aylık/yıllık) `audit_log`'tan
+  `action LIKE '<modul>.%'` + `tenant_id` filtresiyle **JENERİKTİR**. Modül başına **hiçbir
+  ek kod gerekmez** — modül, checklist §2.6'nın zaten zorunlu kıldığı gibi her
+  ekleme/değiştirme/silmeyi `<modül>.<kaynak>.<aksiyon>` formatında audit'e yazdığı sürece
+  bu sekmeler otomatik dolar. Yeni modül eklendiğinde bu iş bedavadır.
+- **Domain KPI** ("aktif ürün sayısı", "toplam masa" gibi o modülün kendine özgü
+  güncel-durum göstergeleri) **opsiyoneldir** ve `ModulRaporProvider` sözleşmesiyle sağlanır
+  — `ModulOzetProvider`in (§1.14, platform geneli) **firma-ölçekli ikizi**:
+
+```ts
+interface ModulRaporKpi {
+  etiket: string; deger: number | string; ikon?: string;
+  sinyal?: "notr" | "iyi" | "uyari";
+}
+interface ModulRaporProvider {
+  readonly modulId: string;
+  /** O firmanın güncel-durum domain KPI'ları (tenant'a filtreli, salt-okunur). */
+  firmaKpi(tenantId: string): Promise<ModulRaporKpi[]>;
+}
+```
+
+**Kurallar:**
+- Sağlayıcı, cross-module gate deseniyle aynı yaklaşımla (`MODUL_RAPOR_PROVIDERS` token'ı,
+  platform katmanı ilgili modülü import eder) toplanır; core hiçbir modülü isimle bilmez.
+  Bkz. `firma-modul-rapor.service.ts`, `firmalar.tokens.ts`.
+- Sağlayıcısı olmayan modülde "Kullanım & Rapor" sekmesinin KPI kısmı boş kalır (hata değil);
+  zaman-bazlı rapor + işlem günlüğü yine de çalışır (jenerik oldukları için).
+- Zaman-bazlı rapor **sıfır-dolgulu sürekli seri** döner (Postgres `generate_series` ile
+  boş dönemler de gösterilir) — mini grafik kesintisiz olsun diye.
+- Platform bypass okuması olduğundan KPI görüntüleme **audit_log**'a yazılır
+  (`core.firma.modul_rapor_goruntule`, `tenantId: null`, `isRlsBypass: true` — §1.3 disiplini).
+  İşlem günlüğü/zaman-bazlı rapor salt-okunur sorgu olduğundan ayrıca loglanmaz.
+- İşlem günlüğünde aktör adları (`actorUserId` → `user.ad`) tek ek sorguda çözülür (N+1 önlenir).
+
+> Bu bölüm de yalnız **platform (super_admin)** görünümü içindir; tenant'a özel kullanım
+> raporu (varsa) ayrı bir konudur ve bu sözleşmeyi kullanmaz.
+
+### 1.17 Modül Platform Ayarları & Kota (platform ikizi)
+
+`/admin/moduller/[modulId]` ekranına — Modül Özeti'nin (§1.14) yanına — bir **Ayarlar**
+sekmesi eklenir. Bu, §1.15'teki **firma-bazlı** ayar/limit şemasının **platform (ana)
+ikizidir**: super_admin burada bir modülün genelini/tavanını belirler (örn. "QR modülü en
+fazla 3 firmaya verilebilir" gibi bir switch/sayı ayarı, ya da "sistemde toplam en fazla N
+ürün" gibi bir kota). Aynı jenerik-depolama/jenerik-form ilkesi geçerlidir: yeni bir platform
+ayarı/kotası eklemek **migration/şema gerektirmez** — modül bunu manifestinde veri olarak
+ilan eder, form otomatik üretilir.
+
+**İki alt-kavram, tek sözleşme ailesi:**
+
+- **Platform ayarı** (`platformAyarSemasi`) — §1.15'teki `ModulAyarAlani` tipiyle **birebir
+  aynı şekil**; kota-olmayan genel ayarlar içindir (switch/sayı/metin). Değerler `module.ayarlar`
+  (jsonb, global — RLS yok) kolonunda saklanır.
+- **Kota** (`kotaSemasi`) — sayısal bir üst sınır tanımı; hem platform hem firma seviyesinde
+  **aynı anahtar** üzerinden set edilebilir. **Efektif limit = min(firma, platform)**, `null`
+  = sınırsız — firma değeri platform tavanını **hiçbir zaman aşamaz**.
+
+```ts
+interface ModulKotaTanimi {
+  key: string;                              // "aylikUrunEkleme" — ayarlar objesindeki anahtar
+  ad: string;                               // "Aylık Ürün Ekleme" — görünen ad
+  pencere: "aylik" | "yillik" | "toplam";   // takvim-bazlı: bu ay / bu yıl / penceresiz
+  kaynak: "sayac" | "mevcut";
+  // "sayac"  → audit_log'ta bu `action`'ın pencere içi sayımı (§1.16 deseninin tekrar kullanımı)
+  // "mevcut" → modülün canlı satır sayısı (stok kotası; core tabloyu bilmez, modül
+  //            KotaService'e callback ile sayımı verir — §1.6 cross-module gizleme)
+  action?: string;                          // kaynak="sayac" için sayılacak audit action
+  aciklama?: string;
+  uyariEsigi?: number;                      // 0..1 — kullanım/limit bunu geçince bilgi uyarısı
+}
+// ModuleManifest'e opsiyonel alanlar:
+platformAyarSemasi?: ModulAyarAlani[];      // §1.15 ModulAyarAlani ile aynı tip
+kotaSemasi?: ModulKotaTanimi[];
+```
+
+**Kilit ilke — kota limit değeri, ayar değeriyle AYNI düz isim alanında saklanır:** Her kota,
+hem platform (`module.ayarlar`) hem firma (`tenant_module.ayarlar`) tarafında kendi `key`'i ile
+**tip="sayi" bir ayar alanıymış gibi** ele alınır (min=0 sentezlenir) — ayrı bir "kotalar"
+alt-nesnesi **yoktur**. Bu sayede §1.15'in mevcut depolama/doğrulama/UI altyapısı **hiç
+değiştirilmeden** kota alanlarını da taşır; firma tarafındaki Ayarlar sekmesi (§1.15) kota
+alanlarını da otomatik gösterir (pencere/kaynak etiketiyle).
+
+**Kurallar:**
+
+- Takvim penceresi: `aylik` = içinde bulunulan takvim ayı (`date_trunc('month', now())`),
+  `yillik` = içinde bulunulan takvim yılı, `toplam` = penceresiz (tüm zaman). Ay/yıl başında
+  sayaç otomatik sıfırlanır — ayrı bir reset job'ı gerekmez.
+- Admin uçları (`GET`/`PUT /moduller/:id/ayarlar`, `GET /moduller/:id/kota-durum`) platform
+  katmanındadır; semantik doğrulama (tip, min/max, bilinmeyen key reddi) manifest'e göre
+  sunucuda yapılır — §1.15 ile birebir aynı desen (`ModulAyarService`, `FirmalarService`'in
+  platform ikizi).
+- **Enforcement modülün kendi sorumluluğudur** — core yalnız depolar, formu üretir ve
+  hesaplamayı sağlar. Modül, yazma işleminden **önce** paylaşılan `KotaService`'i çağırır:
+  `kotaKontrolVeUyar(tenantId, modulId, kotaKey, mevcutSayim?)`. `kaynak="mevcut"` kotalarda
+  `mevcutSayim` callback'i **zorunludur** (core modülün tablosunu bilmez).
+- **Sistem Uyarıları entegrasyonu:** Kota dolduğunda (`kullanim >= limit`) `KotaService`
+  `AlertsService.raise({severity:"uyari", kaynak: modulId, ...})` çağırır — `/admin` panosundaki
+  **Sistem Uyarıları** kartına anlık düşer (realtime `sistem.uyarisi`, `platform` odası) ve
+  (aktifse) e-posta/Telegram'a gider. `uyariEsigi` aşılan ama dolmayan durumda `severity:"info"`
+  uyarısı üretilir (fırlatmaz, yalnız bildirir).
+- Platform ayar yazmaları **audit_log**'a `core.modul.platform_ayar_guncelle`
+  (`tenantId: null`, `isRlsBypass: true`) ile düşer — §1.15 disiplini.
+- Şeması boş modülde (`platformAyarSemasi`/`kotaSemasi` yok) Ayarlar sekmesi "Bu modülün
+  platform ayarı yok" EmptyState gösterir; hata değildir.
+
+> `KotaService` (`core/kota/`) `@Global`'dir — `AlertsService` gibi modül servislerine
+> import'suz enjekte edilir. `kotaDurumPlatform(modulId)` sistem geneli (tüm firmalar
+> toplamı) görünümü döner — `kaynak="mevcut"` kotalarda toplam sayım YOKTUR (core modülün
+> tablosunu bilmediğinden), yalnız platform tavanı gösterilir.
+
 ---
 
 ## BÖLÜM 2 — MODÜL CHECKLIST (zorunlu; geçilmeden "bitti" denmez)
@@ -96,6 +319,9 @@ Bir modülün katmanlara göre **farklı** string'i olur; bunlar karıştırılm
 - [ ] Modül kendi klasöründe; core'a dokunulmadı.
 - [ ] Manifest tüm zorunlu alanları ilan ediyor (capability, iç-özellik, menü/route, tablo+RLS, realtime event, hassas alan, dosya görünürlük, misafir yüzey, kapı).
 - [ ] Sidebar kaydı doğru (1 sayfa = link / >1 = grup); ikon DESIGN.md uyumlu.
+- [ ] Modül bir `ModulOzetProvider` sağlıyor (§1.14) — `/admin/moduller/[modulId]` detay ekranı otomatik doluyor (sağlamıyorsa gerekçe: örn. henüz operasyonel veri yok).
+- [ ] Firma-bazlı ayar/limit varsa `ayarSemasi` manifestte ilan edildi (§1.15) + enforcement modülün kendi servisinde uygulanıyor (yoksa gerekçe: bu modülün firma-bazlı ayarı yok).
+- [ ] Platform ayarı/kotası varsa `platformAyarSemasi`/`kotaSemasi` manifestte ilan edildi (§1.17) + enforcement `KotaService.kotaKontrolVeUyar` ile modülün kendi servisinde uygulanıyor (yoksa gerekçe: bu modülün platform ayarı/kotası yok).
 
 ### 2.2 Tenant İzolasyonu & RLS
 - [ ] Her tablo `tenant_id NOT NULL` + FK.
@@ -123,6 +349,10 @@ Bir modülün katmanlara göre **farklı** string'i olur; bunlar karıştırılm
 - [ ] Ekleme/değiştirme/silme audit_log'a yazılıyor (eski/yeni değer).
 - [ ] `created_by/updated_by/created_at/updated_at` doğru doluyor.
 - [ ] Soft delete (`deleted_at`); hard delete yok (çöp kutusu hariç).
+- [ ] `action` alanı `<modul>.<kaynak>.<aksiyon>` formatında doğru yazılıyor — bu sayede
+      firma-modül İşlem Günlüğü + zaman-bazlı rapor (§1.16) otomatik doğru çalışır.
+- [ ] Domain KPI isteniyorsa `ModulRaporProvider`/`firmaKpi()` sağlandı (§1.16, opsiyonel —
+      yoksa gerekçe: bu modülün firma-ölçekli güncel-durum göstergesi yok).
 
 ### 2.7 Dosya & Şifreleme
 - [ ] Dosya görünürlük kararı (public/private) manifestte ve uygulamada uyumlu.
@@ -155,6 +385,7 @@ modules/<modul>/                 # backend (NestJS)
 ├── <modul>.controller.ts        # route'lar (capability guard'lı)
 ├── <modul>.service.ts           # iş mantığı (tenant guard)
 ├── <modul>.gate.ts              # dışa açılan KAPI (public interface)
+├── <modul>.ozet.ts              # (ops.) platform Modül Özeti sağlayıcı (§1.14)
 ├── dto/                         # zod/class-validator şemalar
 ├── events.ts                    # realtime event tipleri
 └── migrations/
@@ -174,6 +405,9 @@ export const manifest = {
   id: "<modul>",
   ad: "<Modül Adı>",
   ikon: "<lucide-icon>",
+  aciklama: "<kısa açıklama — modül ne işe yarar>",
+  surum: "1.0.0",
+  kategori: "<gruplama, örn. Restoran>",
   capabilities: [
     "<modul>.<kaynak>.olustur",
     "<modul>.<kaynak>.duzenle",
@@ -187,6 +421,9 @@ export const manifest = {
   dosyaGorunurluk: "public" | "private" | "yok",
   misafirYuzey: null /* veya { yolOneki, publicVeri, yazmaEylemleri } */,
   kapi: [/* "<fonksiyonAdi>(tenantId, …)" — dışa açılan */],
+  ayarSemasi: [/* {key, ad, tip, varsayilan, min?, max?} — firma-bazlı ayar/limit (§1.15, yoksa boş) */],
+  platformAyarSemasi: [/* ModulAyarAlani[] — platform (ana) ayarı (§1.17, yoksa boş) */],
+  kotaSemasi: [/* {key, ad, pencere, kaynak, action?, uyariEsigi?} — kota (§1.17, yoksa boş) */],
 };
 ```
 
@@ -221,6 +458,93 @@ CREATE POLICY tenant_isolation ON <modul>_<tablo>
 export const <Modul>Gate = {
   async aktifKayitlariGetir(tenantId: string) { /* yalnız yayınlanmış/aktif */ },
 };
+```
+
+### 3.4.1 Modül Özeti şablonu (§1.14 — platform sağlayıcı)
+```ts
+// <modul>.ozet.ts — platform (sistem geneli) özet sağlayıcı; agrege + salt-okunur
+@Injectable()
+export class <Modul>OzetProvider implements ModulOzetProvider {
+  readonly modulId = "<modul>";
+  constructor(private readonly prisma: PrismaService) {}
+
+  async ozet(): Promise<ModulOzetDto> {
+    // prisma.admin ile agrege sayımlar (RLS bypass — platform görünümü)
+    return {
+      istatistikler: [{ etiket: "…", deger: 0 }],
+      sonHareketler: [{ zaman: new Date().toISOString(), baslik: "…" }],
+    };
+  }
+}
+// <modul>.module.ts: providers/exports'a ekle; platform moduller.module.ts
+// import edip MODUL_OZET_PROVIDERS factory'sinin inject listesine ekler.
+```
+
+### 3.4.2 Modül Ayarı enforcement şablonu (§1.15 — firma bazlı)
+```ts
+// <modul>.manifest.ts
+ayarSemasi: [
+  { key: "ornekLimiti", ad: "Örnek Limiti", tip: "sayi", varsayilan: null,
+    aciklama: "Boş bırakılırsa sınırsız.", min: 1 },
+],
+
+// <modul>.service.ts — yazma işleminden ÖNCE, modülün kendi sorumluluğu
+async olustur(dto, user) {
+  const limit = await this.modulAyari<number>(user.tenantId!, "<modul>", "ornekLimiti");
+  if (limit != null) {
+    const mevcutSayi = await db.<kayit>.count({ where: { deletedAt: null } });
+    if (mevcutSayi >= limit) throw forbidden(`Limite ulaşıldı (${limit}).`);
+  }
+  // ...create...
+}
+// Admin GET/PUT /firmalar/:id/moduller/:mid/ayarlar uçları JENERİKTİR (core sağlar);
+// yalnız enforcement (limit kontrolü) modülün kendi servisinde yazılır.
+```
+
+### 3.4.3 Modül Raporu şablonu (§1.16 — opsiyonel domain KPI)
+```ts
+// <modul>.rapor.ts — firma-ölçekli domain KPI; ModulOzetProvider'ın (platform geneli)
+// firma-ölçekli ikizi. İşlem günlüğü + zaman-bazlı rapor bu dosya OLMADAN da çalışır
+// (audit_log'tan jenerik) — bu yalnız "güncel durum" göstergeleri içindir.
+@Injectable()
+export class <Modul>RaporProvider implements ModulRaporProvider {
+  readonly modulId = "<modul>";
+  constructor(private readonly prisma: PrismaService) {}
+
+  async firmaKpi(tenantId: string): Promise<ModulRaporKpi[]> {
+    // prisma.admin ile tenantId'ye filtreli sayımlar (RLS bypass — platform görünümü)
+    return [{ etiket: "…", deger: 0 }];
+  }
+}
+// <modul>.module.ts: providers/exports'a ekle; firmalar.module.ts import edip
+// MODUL_RAPOR_PROVIDERS factory'sinin inject listesine ekler.
+```
+
+### 3.4.4 Platform ayarı/kota enforcement şablonu (§1.17)
+```ts
+// <modul>.manifest.ts
+kotaSemasi: [
+  { key: "ornekLimiti", ad: "Örnek Limiti", pencere: "toplam", kaynak: "mevcut",
+    aciklama: "Boş bırakılırsa sınırsız." },
+  { key: "aylikOrnekEkleme", ad: "Aylık Örnek Ekleme", pencere: "aylik", kaynak: "sayac",
+    action: "<modul>.<kaynak>.olustur", uyariEsigi: 0.9 },
+],
+
+// <modul>.service.ts — yazma işleminden ÖNCE, KotaService @Global (import gerekmez)
+constructor(/* … */ private readonly kota: KotaService) {}
+
+async olustur(dto, user) {
+  // kaynak="mevcut" → canlı sayım callback ile verilir (core modülün tablosunu bilmez)
+  await this.kota.kotaKontrolVeUyar(user.tenantId!, "<modul>", "ornekLimiti", () =>
+    db.<kayit>.count({ where: { deletedAt: null } }),
+  );
+  // kaynak="sayac" → audit_log'tan otomatik sayılır, callback gerekmez
+  await this.kota.kotaKontrolVeUyar(user.tenantId!, "<modul>", "aylikOrnekEkleme");
+  // ...create... (audit action manifest'teki `action` ile birebir aynı olmalı)
+}
+// Aşımda kotaKontrolVeUyar forbidden(...) fırlatır + AlertsService.raise ile Sistem
+// Uyarıları'na düşer. Admin GET/PUT /moduller/:id/ayarlar uçları JENERİKTİR (core sağlar);
+// yalnız enforcement modülün kendi servisinde yazılır — §3.4.2 (firma ayarı) ile aynı desen.
 ```
 
 ### 3.5 Sayfa iskeleti (frontend — FRONTEND.md ile birebir)

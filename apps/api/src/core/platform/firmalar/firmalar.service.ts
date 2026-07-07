@@ -16,6 +16,8 @@ import { TrashService } from "../../trash/trash.service";
 import type { FirmaRef, ModulVeriRef } from "../../trash/trash.service";
 import { AuthService } from "../../auth/auth.service";
 import { ModulesRegistryService } from "../../modules/modules-registry.service";
+import type { ModulAyarAlani } from "../../modules/registered-modules";
+import { birlesikAyarSemasi } from "../../modules/registered-modules";
 import { FilesService } from "../../files/files.service";
 import {
   conflict,
@@ -31,6 +33,7 @@ import type {
   FirmaSilDto,
   UpdateEntitlementsDto,
   ModulKaldirDto,
+  ModulAyarGuncelleDto,
   CreateFirmaKullaniciDto,
   ListeFirmaQueryDto,
   ListeKullaniciQueryDto,
@@ -515,6 +518,125 @@ export class FirmalarService {
       durum: tenantModule.durum,
       removedAt: tenantModule.removedAt?.toISOString() ?? null,
     };
+  }
+
+  // ========================================================================
+  // GET /firmalar/:id/moduller/:mid/ayarlar (MODULE-STANDARD "Modül Ayar Şeması")
+  // ========================================================================
+
+  async getModulAyarlari(
+    id: string,
+    mid: string,
+  ): Promise<{ semaAlanlari: ModulAyarAlani[]; degerler: Record<string, unknown> }> {
+    await this.assertFirmaVar(id);
+
+    const manifest = this.modulesRegistry.getManifests().find((m) => m.id === mid);
+    if (!manifest) throw notFound(`Modül bulunamadı: ${mid}`);
+
+    // ayarSemasi + kotaSemasi birleşik (MODULE-STANDARD §1.17) — kota limitleri de
+    // AYNI ayar formunda düzenlenir; efektif = min(firma, platform module.ayarlar).
+    const semaAlanlari = birlesikAyarSemasi(manifest.ayarSemasi, manifest.kotaSemasi);
+
+    const tenantModule = await this.prisma.admin.tenantModule.findUnique({
+      where: { tenantId_moduleId: { tenantId: id, moduleId: mid } },
+    });
+    const kayitliDegerler =
+      (tenantModule?.ayarlar as Record<string, unknown> | null) ?? {};
+
+    const degerler: Record<string, unknown> = {};
+    for (const alan of semaAlanlari) {
+      degerler[alan.key] = kayitliDegerler[alan.key] ?? alan.varsayilan;
+    }
+
+    return { semaAlanlari, degerler };
+  }
+
+  // ========================================================================
+  // PUT /firmalar/:id/moduller/:mid/ayarlar — semantik doğrulama manifest'ten
+  // ========================================================================
+
+  async setModulAyarlari(
+    id: string,
+    mid: string,
+    dto: ModulAyarGuncelleDto,
+    actorId: string,
+    ip?: string | null,
+  ): Promise<{ ayarlar: Record<string, unknown> }> {
+    await this.assertFirmaVar(id);
+
+    const manifest = this.modulesRegistry.getManifests().find((m) => m.id === mid);
+    if (!manifest) throw notFound(`Modül bulunamadı: ${mid}`);
+
+    const semaAlanlari = birlesikAyarSemasi(manifest.ayarSemasi, manifest.kotaSemasi);
+    if (semaAlanlari.length === 0) {
+      throw validation({ ayarlar: "Bu modülün firma-bazlı ayarı yok." });
+    }
+    const semaMap = new Map(semaAlanlari.map((a) => [a.key, a]));
+
+    // Bilinmeyen key reddi + tip/min/max doğrulama (semantik — manifest kaynaklı)
+    const hatalar: Record<string, string> = {};
+    for (const [key, deger] of Object.entries(dto.ayarlar)) {
+      const alan = semaMap.get(key);
+      if (!alan) {
+        hatalar[key] = "Bilinmeyen ayar anahtarı.";
+        continue;
+      }
+      if (deger === null) continue; // null her zaman izinli (örn. "sınırsız")
+      if (alan.tip === "sayi") {
+        if (typeof deger !== "number" || !Number.isFinite(deger)) {
+          hatalar[key] = "Sayı olmalı.";
+        } else {
+          if (alan.min !== undefined && deger < alan.min) {
+            hatalar[key] = `En az ${alan.min} olmalı.`;
+          }
+          if (alan.max !== undefined && deger > alan.max) {
+            hatalar[key] = `En fazla ${alan.max} olmalı.`;
+          }
+        }
+      } else if (alan.tip === "switch") {
+        if (typeof deger !== "boolean") hatalar[key] = "Açık/kapalı olmalı.";
+      } else if (alan.tip === "metin") {
+        if (typeof deger !== "string") hatalar[key] = "Metin olmalı.";
+      }
+    }
+    if (Object.keys(hatalar).length > 0) throw validation(hatalar);
+
+    const onceki = await this.prisma.admin.tenantModule.findUnique({
+      where: { tenantId_moduleId: { tenantId: id, moduleId: mid } },
+    });
+    const eskiAyarlar = (onceki?.ayarlar as Record<string, unknown> | null) ?? null;
+
+    const now = new Date();
+    const tenantModule = await this.prisma.admin.tenantModule.upsert({
+      where: { tenantId_moduleId: { tenantId: id, moduleId: mid } },
+      create: {
+        tenantId: id,
+        moduleId: mid,
+        ayarlar: dto.ayarlar,
+        createdAt: now,
+        updatedAt: now,
+      },
+      update: {
+        ayarlar: dto.ayarlar,
+        updatedAt: now,
+      },
+    });
+
+    await this.auditService.log({
+      action: "core.firma.modul_ayar_guncelle",
+      resourceType: "tenant_module",
+      resourceId: tenantModule.id,
+      oldValue: { ayarlar: eskiAyarlar },
+      newValue: { ayarlar: dto.ayarlar },
+      actorUserId: actorId,
+      tenantId: null,
+      ip,
+      isRlsBypass: true,
+    });
+
+    this.logger.log(`Modül ayarları güncellendi: tenant=${id} module=${mid}`);
+
+    return { ayarlar: (tenantModule.ayarlar as Record<string, unknown> | null) ?? {} };
   }
 
   // ========================================================================

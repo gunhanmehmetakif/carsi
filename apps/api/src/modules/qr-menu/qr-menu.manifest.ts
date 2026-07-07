@@ -12,6 +12,9 @@ export const manifest: ModuleManifest = {
   id: "qr",
   ad: "QR Menü",
   ikon: "qr-code",
+  aciklama: "Masa bazlı dijital menü, QR ile misafir erişimi ve garson çağırma.",
+  surum: "1.0.0",
+  kategori: "Restoran",
 
   capabilities: [
     "qr.kategori.yonet",
@@ -84,4 +87,31 @@ export const manifest: ModuleManifest = {
 
   /** Dışa açılan kapı (MODULE-STANDARD §3.4) — şu an cross-module dep yok. */
   kapi: [],
+
+  /** Firma-bazlı düz ayar yok — modülün tek limit alanı (`urunLimiti`) artık kota (aşağıda). */
+  ayarSemasi: [],
+
+  /**
+   * Kota şeması (MODULE-STANDARD §1.17 "Modül Platform Ayarları & Kota").
+   * Efektif limit = min(firma, platform tavanı); hem `/admin/moduller/qr` (platform)
+   * hem `/admin/firmalar/:id/moduller/qr` (firma) ekranından aynı alan üzerinden düzenlenir.
+   */
+  kotaSemasi: [
+    {
+      key: "urunLimiti",
+      ad: "Ürün Limiti",
+      pencere: "toplam",
+      kaynak: "mevcut", // canlı satır sayısı (aktif ürün adedi)
+      aciklama: "Aktif ürün sayısı üst sınırı. Boş bırakılırsa sınırsız.",
+    },
+    {
+      key: "aylikUrunEkleme",
+      ad: "Aylık Ürün Ekleme",
+      pencere: "aylik",
+      kaynak: "sayac", // audit_log'ta qr.urun.olustur sayımı, bu takvim ayı
+      action: "qr.urun.olustur",
+      aciklama: "Bu ay eklenebilecek yeni ürün sayısı üst sınırı. Boş bırakılırsa sınırsız.",
+      uyariEsigi: 0.9,
+    },
+  ],
 };

@@ -5,28 +5,18 @@
  * Salt görüntüleme: modüller kodla eklenir, panelden değiştirilemez.
  */
 
-import * as React from 'react';
+import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Puzzle,
-  Wifi,
-  Globe,
-  Table2,
-  ChevronDown,
-  ChevronRight,
-} from 'lucide-react';
+import { Puzzle, Wifi, Globe } from 'lucide-react';
 import { PageHeader } from '@/components/core/PageHeader';
 import { DataTable, type ColumnDef } from '@/components/core/DataTable';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { modullerApi } from '@/lib/api/endpoints';
 import { queryKeys } from '@/lib/query/keys';
 import type { ModuleRegistryDto } from '@kodbox/shared-types';
 
 export default function AdminModullerPage() {
-  const [acikModul, setAcikModul] = React.useState<string | null>(null);
-
   const {
     data: moduller,
     isLoading,
@@ -61,13 +51,16 @@ export default function AdminModullerPage() {
       key: 'ad',
       header: 'Modül Adı',
       cell: (row) => (
-        <div className="flex items-center gap-2">
+        <Link
+          href={`/admin/moduller/${row.id}`}
+          className="flex items-center gap-2 hover:underline"
+        >
           <Puzzle className="h-4 w-4 shrink-0 text-core-muted" />
           <div>
             <p className="font-medium text-core-fg">{row.ad}</p>
             <p className="font-mono text-xs text-core-muted">{row.id}</p>
           </div>
-        </div>
+        </Link>
       ),
     },
     {
@@ -135,126 +128,6 @@ export default function AdminModullerPage() {
           getRowKey={(row) => row.id}
         />
       </div>
-
-      {/* Detay kartları */}
-      {!isLoading && modulListesi.length > 0 && (
-        <div className="flex flex-col gap-4">
-          <h2 className="font-display text-lg font-semibold text-core-fg">
-            Modül Detayları
-          </h2>
-          {modulListesi.map((modul) => {
-            const acik = acikModul === modul.id;
-            return (
-              <Card key={modul.id} className="overflow-hidden">
-                <CardHeader
-                  className="cursor-pointer select-none"
-                  onClick={() => setAcikModul(acik ? null : modul.id)}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <Puzzle className="h-5 w-5 text-core-accent" />
-                      <div>
-                        <CardTitle className="text-base">{modul.ad}</CardTitle>
-                        <p className="font-mono text-xs text-core-muted">{modul.id}</p>
-                      </div>
-                      <Badge variant={modul.aktif ? 'aktif' : 'pasif'} dot>
-                        {modul.aktif ? 'Aktif' : 'Pasif'}
-                      </Badge>
-                      {modul.misafirYuzeyVar && (
-                        <Badge variant="beklemede">
-                          <Globe className="mr-1 h-3 w-3" />
-                          Misafir Yüzeyi
-                        </Badge>
-                      )}
-                    </div>
-                    {acik ? (
-                      <ChevronDown className="h-4 w-4 text-core-muted" />
-                    ) : (
-                      <ChevronRight className="h-4 w-4 text-core-muted" />
-                    )}
-                  </div>
-                </CardHeader>
-
-                {acik && (
-                  <CardContent className="border-t border-core-border pt-4">
-                    <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
-                      {/* Capability'ler */}
-                      <div>
-                        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-core-muted">
-                          Capability'ler ({modul.capabilities.length})
-                        </p>
-                        {modul.capabilities.length === 0 ? (
-                          <p className="text-sm text-core-muted">—</p>
-                        ) : (
-                          <ul className="flex flex-col gap-1">
-                            {modul.capabilities.map((cap) => (
-                              <li key={cap}>
-                                <code className="rounded-sm bg-core-surface-2 px-1.5 py-0.5 font-mono text-xs text-core-fg">
-                                  {cap}
-                                </code>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </div>
-
-                      {/* İç Özellikler */}
-                      <div>
-                        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-core-muted">
-                          İç Özellikler ({modul.icOzellikler.length})
-                        </p>
-                        {modul.icOzellikler.length === 0 ? (
-                          <p className="text-sm text-core-muted">—</p>
-                        ) : (
-                          <ul className="flex flex-col gap-1">
-                            {modul.icOzellikler.map((ic) => (
-                              <li key={ic}>
-                                <code className="rounded-sm bg-core-surface-2 px-1.5 py-0.5 font-mono text-xs text-core-fg">
-                                  {ic}
-                                </code>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </div>
-
-                      {/* Realtime Events */}
-                      <div>
-                        <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-core-muted">
-                          <Wifi className="h-3 w-3" />
-                          Realtime Eventler ({modul.realtimeEventler.length})
-                        </p>
-                        {modul.realtimeEventler.length === 0 ? (
-                          <p className="text-sm text-core-muted">—</p>
-                        ) : (
-                          <ul className="flex flex-col gap-1">
-                            {modul.realtimeEventler.map((ev) => (
-                              <li key={ev}>
-                                <code className="rounded-sm bg-core-surface-2 px-1.5 py-0.5 font-mono text-xs text-core-fg">
-                                  {ev}
-                                </code>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Tablolar / RLS */}
-                    <div className="mt-4 flex items-center gap-2 rounded-sm border border-core-border bg-core-surface-2 px-3 py-2">
-                      <Table2 className="h-4 w-4 shrink-0 text-core-muted" />
-                      <p className="text-sm text-core-muted">
-                        Tablo/RLS bilgisi modül bootstrap'ta manifest'ten okunur.
-                        Mevcut tablolar Prisma schema'sında yer alır.
-                      </p>
-                    </div>
-                  </CardContent>
-                )}
-              </Card>
-            );
-          })}
-        </div>
-      )}
     </div>
   );
 }

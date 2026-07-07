@@ -1,8 +1,10 @@
 # Kodbox — Backend Mimari & API Sözleşmesi (BACKEND.md)
 
-> Sürüm: 1.1 · Tarih: 2026-06-30 · Durum: Onay için taslak
+> Sürüm: 1.2 · Tarih: 2026-07-04 · Durum: Onay için taslak
 >
 > Revizyon 1.1 (doküman denetimi düzeltmeleri): `packages/capability`'nin **CASL kullanmadığı** netleştirildi; bypass dili SCHEMA.md ile birebir hizalandı (`DATABASE_URL_ADMIN`, `is_rls_bypass`); §5.5'e **modül yüzey eşleme** notu eklendi.
+>
+> Revizyon 1.2: **Bildirim Çekirdek Servisi** eklendi — `core/notifications`, `NotificationService.notify()` kapısı (sabit imza), bildirim endpoint'leri (§5.5), `RealtimeService.emitToUser` + iki yeni event (§5.6), BullMQ `push`/`notification-purge` kuyrukları (bkz. DEPLOY.md §6).
 >
 > Bu belge backend'in **çekirdek mimarisini**, monorepo yapısını ve **API sözleşmesini** tanımlar. `FRONTEND.md`'nin backend karşılığıdır. İlgili: `prd.md`, `SCHEMA.md`, `MODULE-STANDARD.md`.
 
@@ -18,7 +20,7 @@ kodbox/
 │   ├── api/                     # NestJS (backend)
 │   │   ├── src/
 │   │   │   ├── core/            # çatı: auth, tenant/rls, ability, audit, mail,
-│   │   │   │                    #   realtime, trash, files, alerts, bootstrap
+│   │   │   │                    #   realtime, trash, files, alerts, notifications, bootstrap
 │   │   │   ├── modules/         # iş modülleri (qr-menu, duyuru) — self-register
 │   │   │   ├── prisma/          # PrismaService + Client Extension (RLS)
 │   │   │   └── main.ts
@@ -58,6 +60,7 @@ kodbox/
 | `trash` | yıkıcı silme → trash_item; BullMQ purge job (30 gün); geri yükleme |
 | `files` | R2 yükleme; public/private; imzalı URL |
 | `alerts` | system_alert üret + çok kanallı (panel/e-posta/Telegram) gönder |
+| `notifications` | `notify()` kapısı; capability-tabanlı hedef çözümü + fan-out-on-write (`notification`/`notification_receipt`); `emitToUser` tetikleme; Web Push (VAPID + BullMQ); retention purge job |
 | `bootstrap` | ilk platform_admin oluşturma CLI |
 | `modules` | manifest toplama + self-register (upsert `module`) |
 
@@ -133,6 +136,31 @@ pnpm --filter api create-admin --email=ben@kodbox.com.tr --ad="Mehmet Akif"
 
 > **Modül yüzey eşlemesi (kanonik tanım: `MODULE-STANDARD.md` §1.13):** Bir modülün farklı katmanlarda farklı string'i olur. QR örneği: `id=qr` · panel route `/qr-menu` · **API öneki `/qr`** · misafir yol öneki `/menu` · capability öneki `qr.*`. API path'leri ile panel route'larını karıştırma — API her zaman `/api/v1/<api-öneki>/...`.
 
+> **NotificationService kapısı (sabit imza — `AlertsService.raise` deseni):**
+> ```ts
+> type BildirimHedef =
+>   | { capability: string }
+>   | { userIds: string[] }
+>   | { rol: "tenant_admin" | "tenant_user" };
+>
+> interface NotifyParams {
+>   tenantId: string;
+>   tur: string;                 // 3-segment, örn. "qr.garson_cagri.yeni"
+>   baslik: string;
+>   govde?: string;
+>   veri?: Record<string, unknown>;
+>   onem: "info" | "uyari" | "kritik";
+>   hedef: BildirimHedef;
+>   kaynakModul: string;          // örn. "qr", "core"
+>   kanallar?: Array<"inapp" | "push">;  // default ["inapp","push"]
+> }
+>
+> NotificationService.notify(params: NotifyParams): Promise<void>
+> ```
+> - İç akış: `notification` INSERT → `hedef` çözümü (capability → `AbilityService` ile o an efektif yetkili tenant kullanıcıları; `tenant_admin` grant'tan muaf olduğu için firmanın entitlement'ı yeterlidir) → her hedef kullanıcı için `notification_receipt` INSERT → `RealtimeService.emitToUser(userId, "notification.yeni", …)` → (kanallarda `push` varsa) BullMQ `push` kuyruğuna iş.
+> - **Realtime/push hatası bildirim üretimini bloklamaz** — `AlertsService.tryEmail`/`tryTelegram` desenindeki gibi yutulur + loglanır; `notification`/`notification_receipt` zaten yazılmış olur.
+> - **Misafir-tetiklemeli çağrı (guest-triggered):** RLS bağlamı (CLS) olmayan public endpoint'lerden (örn. `qr-menu.service.ts` → `publicGarsonCagir`) çağrıldığında, `NotificationService` **`prisma.forTenant(tenantId)`** ile yazar — `tenantId` kapıya explicit parametre olarak gelir, `SET LOCAL app.tenant_id` yapıldığı için RLS WITH CHECK geçer ve **bypass gerekmez** (mevcut `publicGarsonCagir` deseniyle birebir). `prisma.admin` (RLS-bypass, `is_rls_bypass=true` audit'li) **yalnız gerçekten global/RLS'siz tablolar** için kullanılır (örn. `system_alert` — `AlertsService.raise`); `notification`/`notification_receipt` `tenant_id`+RLS taşıdığından bypass'a uygun değildir.
+
 **Auth & hesap**
 | Method | Path | Cap/Erişim | Açıklama |
 |---|---|---|---|
@@ -150,6 +178,16 @@ pnpm --filter api create-admin --email=ben@kodbox.com.tr --ad="Mehmet Akif"
 | DELETE | `/me/oturumlar/:id` | girişli | Uzak kapat |
 | POST | `/me/2fa/enroll` · `/verify` · `/recovery` | girişli | 2FA kurulum (TOTP) |
 
+**Bildirim (core, girişli — ek capability gerekmez)**
+| Method | Path | Cap/Erişim | Açıklama |
+|---|---|---|---|
+| GET | `/bildirimler` | girişli | Kendi bildirimleri (sayfalama — §5.3 standart; yalnız kimlik doğrulama + RLS + `user_id` filtresi, ek capability yok) |
+| GET | `/bildirimler/okunmamis-sayisi` | girişli | Okunmamış sayaç (Bell rozeti için) |
+| PATCH | `/bildirimler/:id/okundu` | girişli | Tek bildirimi okundu işaretle (yalnız kendi `notification_receipt`'i) |
+| POST | `/bildirimler/tumunu-okundu` | girişli | Tüm bildirimlerini okundu işaretle |
+| POST | `/push/abone` | girişli | Push abonelik kaydet — body: `{ endpoint, keys: { p256dh, auth } }` |
+| POST | `/push/abonelik-iptal` | girişli | Push abonelikten çık — body: `{ endpoint }` |
+
 **Platform (platform_admin)**
 | Method | Path | Açıklama |
 |---|---|---|
@@ -158,8 +196,14 @@ pnpm --filter api create-admin --email=ben@kodbox.com.tr --ad="Mehmet Akif"
 | GET/PATCH/DELETE | `/firmalar/:id` | Detay / güncelle / **sil (2FA+ad)** |
 | GET/PUT | `/firmalar/:id/entitlements` | Entitlement (modül + iç-özellik) |
 | POST | `/firmalar/:id/moduller/:mid/kaldir` | 3 mod (purge/dondur/gizle); purge → 2FA |
+| GET/PUT | `/firmalar/:id/moduller/:mid/ayarlar` | Firma-bazlı modül ayar/limit (MODULE-STANDARD §1.15 "Modül Ayar Şeması"); şema manifest `ayarSemasi`'ndan, değer `tenant_module.ayarlar`'dan |
+| GET | `/firmalar/:id/moduller/:mid/gunluk` | Firma-modül işlem günlüğü — `audit_log`'tan JENERİK, sayfalı (MODULE-STANDARD §1.16) |
+| GET | `/firmalar/:id/moduller/:mid/rapor?aralik=` | Zaman-bazlı işlem raporu (gunluk/aylik/yillik) — `audit_log`'tan JENERİK, sıfır-dolgulu seri + kırılım (MODULE-STANDARD §1.16) |
+| GET | `/firmalar/:id/moduller/:mid/kpi` | Firma-ölçekli domain KPI — opsiyonel `ModulRaporProvider` (MODULE-STANDARD §1.16) |
 | GET/POST | `/firmalar/:id/kullanicilar` | Firma kullanıcıları / firma_admin oluştur (davet linki döner) |
 | GET | `/moduller` | Kayıtlı modüller (manifest) |
+| GET | `/moduller/:id` | Tek modül detayı (tam manifest + DB kaydı); yoksa 404 |
+| GET | `/moduller/:id/ozet` | Modülün platform (sistem geneli) özeti — istatistik + son hareket (MODULE-STANDARD "Modül Özeti") |
 | GET | `/audit-log` | Tüm sistem (filtre); append-only |
 | GET | `/cop-kutusu` · POST `/cop-kutusu/:id/geri-yukle` | 30 gün + geri yükle |
 | GET/PUT | `/ayarlar/baglantilar` | Telegram/uyarı e-postası + test |
@@ -180,6 +224,8 @@ pnpm --filter api create-admin --email=ben@kodbox.com.tr --ad="Mehmet Akif"
 | GET/POST/PATCH/DELETE | `/qr/urunler[/:id]` | `qr.urun.*` |
 | GET/POST/DELETE | `/qr/masalar[/:id]` | `qr.masa.yonet` |
 | GET | `/qr/garson-cagri` · PATCH `/:id/ilgilenildi` | `qr.garson_cagri.yonet` |
+| GET/PATCH | `/qr/ayarlar` | `qr.ayarlar.yonet`; misafir açılış animasyonu + garson çağrı sesi **1. katman (firma ana anahtarı)**: `garsonSesliAnonsIzin`, `garsonBildirimSesiIzin`, `garsonBildirimSesiTuru` |
+| GET/PATCH | `/qr/garson-cagri/ses-ayarlari` | `qr.garson_cagri.yonet` (bilerek `qr.ayarlar.yonet` DEĞİL — garson panelini kullanan kişi firma ayarlarını yönetme yetkisine sahip olmayabilir). **2. katman (hesap bazlı tercih)** — bkz. SCHEMA.md §4.6 Model B. PATCH gövdesi kısmi (`{ sesliAnons?, bildirimSesi?, bildirimSesiTuru? }`, hepsi nullable — `null` = firma varsayılanına dön); yanıt her iki uçta da `{ firma, kullanici, etkin }` şekli (etkin = Model B gate sonucu, backend'de hesaplanır) |
 
 **Modül: Duyuru**
 | Method | Path | Cap |
@@ -196,6 +242,8 @@ pnpm --filter api create-admin --email=ben@kodbox.com.tr --ad="Mehmet Akif"
 - Handshake: `auth: { token }` (access JWT). Doğrulanınca `tenant_id` odasına katılır.
 - **Olaylar (örnek):** `qr.garson_cagri.yeni`, `qr.garson_cagri.guncellendi`, `qr.urun.degisti`, `duyuru.yeni`. (Modül manifestinde ilan.)
 - Oturum iptali → Redis pub-sub `session.revoked` → ilgili soket(ler) zorla `disconnect`.
+- **Olaylar (ek — Bildirim Çekirdek Servisi):** `notification.yeni` (yeni bildirim — hedef kullanıcının `user:{userId}` odasına), `notification.okundu` (çok-cihaz senkronizasyonu — okundu işaretlenince aynı kullanıcının diğer açık oturumlarına).
+- **Oda genişlemesi:** Handshake doğrulanan her soket, `tenant:{tenantId}` odasına ek olarak **`user:{userId}`** odasına da katılır (`userId` token'dan; istemciye güvenilmez).
 
 ### 5.7 Yıkıcı işlem akışı (API)
 - Mod 1 tam silme / firma silme: istek gövdesinde `{ onayAdi, totpKodu }`. Sunucu: ad eşleşmesi + TOTP doğrulaması; eksikse `TWO_FA_REQUIRED`/`VALIDATION`. Başarıda → trash_item + audit.

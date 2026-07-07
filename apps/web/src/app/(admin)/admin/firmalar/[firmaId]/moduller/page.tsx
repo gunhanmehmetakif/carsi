@@ -18,6 +18,7 @@
  */
 
 import * as React from 'react';
+import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Package, ChevronDown, Lock, EyeOff } from 'lucide-react';
@@ -296,9 +297,14 @@ export default function FirmaModullerPage() {
                   />
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <CardTitle className="text-base font-semibold text-core-fg">
-                        {modul.ad}
-                      </CardTitle>
+                      <Link
+                        href={`/admin/firmalar/${firmaId}/moduller/${modul.id}`}
+                        className="hover:underline"
+                      >
+                        <CardTitle className="text-base font-semibold text-core-fg">
+                          {modul.ad}
+                        </CardTitle>
+                      </Link>
                       {!modul.aktif && (
                         <Badge variant="pasif" className="text-xs">
                           Kayıt dışı

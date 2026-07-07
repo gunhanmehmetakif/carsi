@@ -10,10 +10,11 @@ import { Module } from "@nestjs/common";
 import { DuyuruController } from "./duyuru.controller";
 import { DuyuruService } from "./duyuru.service";
 import { DuyuruGate } from "./duyuru.gate";
+import { DuyuruOzetProvider } from "./duyuru.ozet";
 
 @Module({
   controllers: [DuyuruController],
-  providers: [DuyuruService, DuyuruGate],
-  exports: [DuyuruGate],
+  providers: [DuyuruService, DuyuruGate, DuyuruOzetProvider],
+  exports: [DuyuruGate, DuyuruOzetProvider],
 })
 export class DuyuruModule {}

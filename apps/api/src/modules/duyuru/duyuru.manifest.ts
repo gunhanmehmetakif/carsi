@@ -18,6 +18,9 @@ export const manifest: ModuleManifest = {
   id: "duyuru",
   ad: "Duyurular",
   ikon: "megaphone",
+  aciklama: "Firma içi ve misafire açık duyuru yayınlama.",
+  surum: "1.0.0",
+  kategori: "Restoran",
 
   capabilities: [
     "duyuru.duyuru.olustur",

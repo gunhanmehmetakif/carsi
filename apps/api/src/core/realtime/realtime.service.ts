@@ -7,6 +7,7 @@ const REVOKE_CHANNEL = "session.revoked";
 /**
  * RealtimeService — modüllerin realtime kapısı (BUILD CONTRACT §2, prd.md Realtime).
  * emitToTenant: yalnız ilgili firma odasına yayınlar (tenant izolasyonu realtime'da da).
+ * emitToUser: yalnız ilgili kullanıcının odasına yayınlar (Bildirim Çekirdek Servisi, BACKEND.md §5.6).
  * revokeSession: Redis pub-sub ile ilgili canlı soket(ler)i zorla düşürür (Socket revocation).
  */
 @Injectable()
@@ -45,6 +46,22 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy {
   /** Bir firmanın odasına olay yayınla (yalnız o firma alır). */
   emitToTenant(tenantId: string, event: string, payload: unknown): void {
     this.server?.to(`tenant:${tenantId}`).emit(event, payload);
+  }
+
+  /**
+   * Bir kullanıcının odasına olay yayınla (Bildirim Çekirdek Servisi, BACKEND.md §5.6).
+   * Kullanıcının açık tüm sekme/cihazlarına ulaşır (`user:{userId}` odası).
+   */
+  emitToUser(userId: string, event: string, payload: unknown): void {
+    this.server?.to(`user:${userId}`).emit(event, payload);
+  }
+
+  /**
+   * Tüm bağlı platform_admin oturumlarına olay yayınla ('platform' odası).
+   * Sistem Uyarıları için kullanılır (AlertsService.raise → /admin panosu).
+   */
+  emitToPlatform(event: string, payload: unknown): void {
+    this.server?.to("platform").emit(event, payload);
   }
 
   /** Oturum/cihaz iptal edildi → soketleri düşür (çok-instance için pub-sub). */

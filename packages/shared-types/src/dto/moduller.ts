@@ -1,7 +1,20 @@
 /**
  * Platform — Modüller (registry) DTO sözleşmesi — BACKEND.md §5.5 / GET /moduller.
  * Self-registered modüllerin manifest yansıması (salt görüntüleme).
+ *
+ * Not: `ModuleDetayDto`/`ModulOzetDto` şekli @kodbox/module-contract'taki
+ * `ModuleManifest`/`ModulOzetDto` ile birebir eşdeğerdir; paketler arası
+ * bağımlılık eklememek için burada yerel kopya tanımlanır (registered-modules.ts
+ * ile aynı gerekçe — circular/gereksiz bağımlılık önleme).
  */
+
+/**
+ * `ModulAyarAlaniDto` (§1.15, firma-bazlı ayar) ile AYNI şekil — platform ayar formu
+ * (§1.17) da bu tipi kullanır; burada yeniden tanımlanmaz, dto/firmalar.ts'ten import
+ * edilir (index.ts zaten oradan re-export ediyor — burada ayrıca export EDİLMEZ, aksi
+ * halde `export *` ambiguity'sine yol açar).
+ */
+import type { ModulAyarAlaniDto } from "./firmalar.js";
 
 /** GET /moduller → kayıtlı modül kaydı. */
 export interface ModuleRegistryDto {
@@ -21,3 +34,110 @@ export interface ModuleRegistryDto {
 }
 
 export type ModuleRegistryListeDto = ModuleRegistryDto[];
+
+export interface ModuleSidebarSayfaDto {
+  ad: string;
+  yol: string;
+  capability?: string;
+  icOzellik?: string;
+}
+
+export interface ModuleMisafirYuzeyDto {
+  yolOneki: string;
+  publicVeri: string[];
+  yazmaEylemleri: string[];
+}
+
+/** GET /moduller/:id → tek modülün tam detayı (manifest + DB kaydı). */
+export interface ModuleDetayDto {
+  id: string;
+  ad: string;
+  ikon: string;
+  aciklama?: string;
+  surum?: string;
+  kategori?: string;
+  aktif: boolean;
+  capabilities: string[];
+  icOzellikler: string[];
+  sidebar: { tip: "link" | "grup"; sayfalar: ModuleSidebarSayfaDto[] };
+  tablolar: string[];
+  realtimeEventler: string[];
+  hassasAlanlar: string[];
+  dosyaGorunurluk: "public" | "private" | "yok";
+  misafirYuzey: ModuleMisafirYuzeyDto | null;
+  kapi: string[];
+  /** ISO tarih. */
+  createdAt: string;
+  /** ISO tarih. */
+  updatedAt: string;
+}
+
+export interface ModulOzetIstatistikDto {
+  etiket: string;
+  deger: number | string;
+  ikon?: string;
+  sinyal?: "notr" | "iyi" | "uyari";
+}
+
+export interface ModulOzetHareketDto {
+  /** ISO tarih. */
+  zaman: string;
+  baslik: string;
+  aciklama?: string;
+  firma?: string;
+}
+
+/** GET /moduller/:id/ozet → modülün platform (sistem geneli) özeti. */
+export interface ModulOzetDto {
+  istatistikler: ModulOzetIstatistikDto[];
+  sonHareketler: ModulOzetHareketDto[];
+}
+
+/** Bir kota tanımı — module-contract ModulKotaTanimi ile birebir eşdeğer. */
+export interface ModulKotaTanimiDto {
+  key: string;
+  ad: string;
+  pencere: "aylik" | "yillik" | "toplam";
+  kaynak: "sayac" | "mevcut";
+  action?: string;
+  aciklama?: string;
+  uyariEsigi?: number;
+}
+
+/**
+ * GET /moduller/:id/ayarlar → platform ayar şeması + kota şeması + o modülün mevcut
+ * değerleri. Kota limit değerleri, ayar değerleriyle AYNI düz `degerler` isim alanında
+ * saklanır (kota `key`'i ile) — firma tarafındaki `tenant_module.ayarlar` ile birebir
+ * aynı desen (§1.15 `urunLimiti` deseni); ayrı bir alt-nesne yok.
+ */
+export interface ModulPlatformAyarlariDto {
+  platformAyarSemasi: ModulAyarAlaniDto[];
+  /** Yalnız görüntüleme/etiketleme amaçlı (pencere, kaynak) — değer `degerler`'de. */
+  kotaSemasi: ModulKotaTanimiDto[];
+  /** platformAyarSemasi VE kotaSemasi key'lerinin güncel değerleri (aynı düz nesne). */
+  degerler: Record<string, unknown>;
+}
+
+/** PUT /moduller/:id/ayarlar gövdesi — platformAyarSemasi + kotaSemasi key'lerini içerir. */
+export interface ModulPlatformAyarGuncelleRequestDto {
+  ayarlar: Record<string, unknown>;
+}
+
+/** PUT /moduller/:id/ayarlar yanıtı — yazılan güncel değerler. */
+export interface ModulPlatformAyarGuncelleResponseDto {
+  ayarlar: Record<string, unknown>;
+}
+
+/** Tek bir kotanın sistem geneli (tüm firmalar toplamı) durumu. */
+export interface ModulKotaDurumDto {
+  key: string;
+  ad: string;
+  pencere: "aylik" | "yillik" | "toplam";
+  /** Platform tavanı (null = sınırsız). */
+  platformLimit: number | null;
+  /** Sistem geneli güncel kullanım (tüm firmalar toplamı). */
+  kullanim: number;
+}
+
+/** GET /moduller/:id/kota-durum → modülün tüm kotalarının platform seviyesi görünümü. */
+export type ModulKotaDurumListeDto = ModulKotaDurumDto[];
