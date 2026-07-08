@@ -7,11 +7,12 @@
  *
  * Kural hiyerarşisi: prd.md > SCHEMA.md > BACKEND.md > BUILD CONTRACT.
  */
-import { Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger, Optional } from "@nestjs/common";
 import { createHash, randomBytes } from "node:crypto";
 
 import { PrismaService } from "../../prisma/prisma.service";
 import { AuditService } from "../../../common/audit.service";
+import { RealtimeService } from "../../realtime/realtime.service";
 import { TrashService } from "../../trash/trash.service";
 import type { FirmaRef, ModulVeriRef } from "../../trash/trash.service";
 import { AuthService } from "../../auth/auth.service";
@@ -83,6 +84,7 @@ export class FirmalarService {
     private readonly authService: AuthService,
     private readonly modulesRegistry: ModulesRegistryService,
     private readonly filesService: FilesService,
+    @Optional() private readonly realtime?: RealtimeService,
   ) {}
 
   // ========================================================================
@@ -655,14 +657,16 @@ export class FirmalarService {
     const { page, limit } = query;
     const skip = (page - 1) * limit;
 
+    // Soft-delete edilmiş kullanıcılar listede görünmemeli (deletedAt: null).
+    // Tenant tarafı KullanicilarService.listele ile aynı davranış.
     const [kullanicilar, total] = await Promise.all([
       this.prisma.admin.user.findMany({
-        where: { tenantId: id },
+        where: { tenantId: id, deletedAt: null },
         orderBy: { createdAt: "asc" },
         skip,
         take: limit,
       }),
-      this.prisma.admin.user.count({ where: { tenantId: id } }),
+      this.prisma.admin.user.count({ where: { tenantId: id, deletedAt: null } }),
     ]);
 
     const items = kullanicilar.map((u) => ({
@@ -672,6 +676,8 @@ export class FirmalarService {
       rol: u.rol,
       tenantId: u.tenantId,
       ikiFaAktif: u.ikiFaAktif,
+      // sifreHash null → kurulum tamamlanmamış (davet linki bekliyor).
+      durum: u.sifreHash ? "aktif" : "beklemede",
       sonGirisAt: u.sonGirisAt?.toISOString() ?? null,
       deletedAt: u.deletedAt?.toISOString() ?? null,
       createdAt: u.createdAt.toISOString(),
@@ -789,6 +795,136 @@ export class FirmalarService {
         ikiFaAktif: kullanici.ikiFaAktif,
         createdAt: kullanici.createdAt.toISOString(),
       },
+    };
+  }
+
+  // ========================================================================
+  // DELETE /firmalar/:id/kullanicilar/:userId — firma kullanıcısı soft-delete
+  // Platform_admin bağlamı (admin client / BYPASSRLS). Tenant tarafındaki
+  // KullanicilarService.sil ile aynı davranış: soft-delete + oturum iptali +
+  // canlı soket düşürme + audit (isRlsBypass: true).
+  // ========================================================================
+
+  async silKullanici(
+    id: string,
+    userId: string,
+    actorId: string,
+    ip?: string | null,
+  ): Promise<void> {
+    await this.assertFirmaVar(id);
+
+    // Kullanıcı bu firmaya mı ait? (RLS yok — tenantId'yi elle kısıtla)
+    const kullanici = await this.prisma.admin.user.findFirst({
+      where: { id: userId, tenantId: id, deletedAt: null },
+    });
+    if (!kullanici) throw notFound("Kullanıcı bulunamadı");
+
+    // Güvenlik: aktör kendi hesabını bu yolla silemez (platform_admin'in
+    // tenantId'si null olduğundan normalde eşleşmez; yine de açıkça engelle).
+    if (userId === actorId) {
+      throw forbidden("Kendi hesabınızı bu işlemle silemezsiniz");
+    }
+
+    await this.prisma.admin.user.update({
+      where: { id: userId },
+      data: {
+        deletedAt: new Date(),
+        updatedBy: actorId,
+        updatedAt: new Date(),
+      },
+    });
+
+    // GÜVENLİK: silinen kullanıcının tüm oturumlarını hemen iptal et; aksi halde
+    // access token TTL boyunca (≤15dk) geçerli kalır ve refresh ile süresiz
+    // uzayabilir. Refresh tokenları DB'de revoke et, sonra canlı soket(ler)ini
+    // düşür (KullanicilarService.sil ile aynı desen).
+    await this.prisma.admin.session.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    this.realtime?.revokeSession(userId);
+
+    await this.auditService.log({
+      action: "core.kullanici.sil",
+      resourceType: "user",
+      resourceId: userId,
+      oldValue: { ad: kullanici.ad, eposta: kullanici.eposta },
+      actorUserId: actorId,
+      tenantId: id,
+      ip,
+      isRlsBypass: true,
+    });
+
+    this.logger.log(
+      `Firma kullanıcısı silindi (platform): userId=${userId} tenant=${id}`,
+    );
+  }
+
+  // ========================================================================
+  // POST /firmalar/:id/kullanicilar/:userId/davet-yenile — kurulum linki yenile
+  // Yalnız kurulumunu tamamlamamış (sifreHash null) kullanıcı için: eski
+  // kullanılmamış kurulum token'larını iptal eder, yeni 72 saatlik link üretir.
+  // ========================================================================
+
+  async davetYenileKullanici(
+    id: string,
+    userId: string,
+    actorId: string,
+    ip?: string | null,
+  ): Promise<{ kurulumLinki: string; expiresAt: string }> {
+    await this.assertFirmaVar(id);
+
+    const kullanici = await this.prisma.admin.user.findFirst({
+      where: { id: userId, tenantId: id, deletedAt: null },
+    });
+    if (!kullanici) throw notFound("Kullanıcı bulunamadı");
+
+    // Kurulumu tamamlamış kullanıcının davet linkine ihtiyacı yok — sessizce
+    // yeni link üretmek yerine reddet (yanlışlıkla aktif hesabı sıfırlamayı önle).
+    if (kullanici.sifreHash) {
+      throw conflict(
+        "Kullanıcı kurulumunu zaten tamamlamış; davet linki yenilenemez.",
+      );
+    }
+
+    // Eski (henüz kullanılmamış) kurulum token'larını iptal et → önceki link ölür.
+    await this.prisma.admin.authToken.deleteMany({
+      where: { userId, tip: "kurulum", usedAt: null },
+    });
+
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + KURULUM_TOKEN_TTL_MS);
+    const hamToken = randomBytes(32).toString("hex");
+    const tokenHash = createHash("sha256").update(hamToken).digest("hex");
+
+    await this.prisma.admin.authToken.create({
+      data: {
+        userId,
+        tip: "kurulum",
+        tokenHash,
+        expiresAt,
+        createdAt: now,
+      },
+    });
+
+    await this.auditService.log({
+      action: "core.kullanici.davet_yenile",
+      resourceType: "user",
+      resourceId: userId,
+      actorUserId: actorId,
+      tenantId: id,
+      ip,
+      isRlsBypass: true,
+    });
+
+    const webBase = process.env.WEB_BASE_URL ?? "https://my.kodbox.com.tr";
+    this.logger.log(
+      `Davet linki yenilendi (platform): userId=${userId} tenant=${id}`,
+    );
+
+    return {
+      kurulumLinki: `${webBase}/kurulum/${hamToken}`,
+      expiresAt: expiresAt.toISOString(),
     };
   }
 

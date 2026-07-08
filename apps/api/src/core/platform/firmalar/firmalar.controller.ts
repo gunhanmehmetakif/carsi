@@ -293,6 +293,42 @@ export class FirmalarController {
   }
 
   // ========================================================================
+  // POST /firmalar/:id/kullanicilar/:userId/davet-yenile — kurulum linki yenile
+  // ========================================================================
+
+  @Post(":id/kullanicilar/:userId/davet-yenile")
+  @HttpCode(HttpStatus.OK)
+  async davetYenileKullanici(
+    @Param("id") id: string,
+    @Param("userId") userId: string,
+    @CurrentUserDecorator() user: CurrentUser,
+    @ClientIp() ip: string,
+  ) {
+    const sonuc = await this.firmalarService.davetYenileKullanici(
+      id,
+      userId,
+      user.userId,
+      ip,
+    );
+    return { data: sonuc };
+  }
+
+  // ========================================================================
+  // DELETE /firmalar/:id/kullanicilar/:userId — firma kullanıcısı soft-delete
+  // ========================================================================
+
+  @Delete(":id/kullanicilar/:userId")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async silKullanici(
+    @Param("id") id: string,
+    @Param("userId") userId: string,
+    @CurrentUserDecorator() user: CurrentUser,
+    @ClientIp() ip: string,
+  ): Promise<void> {
+    await this.firmalarService.silKullanici(id, userId, user.userId, ip);
+  }
+
+  // ========================================================================
   // POST /firmalar/:id/logo — firma logosu yükle (R2 public, prd.md Dosya Depolama)
   // multipart/form-data alan adı: "logo"; yalnız image/png|jpeg|webp|svg+xml, ≤2MB.
   // ========================================================================

@@ -58,7 +58,7 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 
-import { firmalarApi, kullanicilarApi } from '@/lib/api/endpoints';
+import { firmalarApi } from '@/lib/api/endpoints';
 import { queryKeys } from '@/lib/query/keys';
 
 // ── Tipler ───────────────────────────────────────────────────────────────────
@@ -313,14 +313,12 @@ export default function FirmaKullanicilarPage() {
 
   const davetYenileMutation = useMutation({
     mutationFn: (kullaniciId: string) =>
-      firmalarApi.firmaKullaniciOlustur(firmaId, {
-        yeniLink: true,
-        kullaniciId,
-      } as any),
+      firmalarApi.firmaKullaniciDavetYenile(firmaId, kullaniciId),
     onSuccess: (result, kullaniciId) => {
       const res = result as any;
       const kullanici = kullanicilar.find((k) => k.id === kullaniciId);
-      const link = res?.davetLinki ?? res?.setupLink ?? res?.inviteLink;
+      const link =
+        res?.kurulumLinki ?? res?.davetLinki ?? res?.setupLink ?? res?.inviteLink;
       if (link) {
         setDavetModal({ ad: kullanici?.ad ?? 'Kullanıcı', link });
       } else {
@@ -338,7 +336,8 @@ export default function FirmaKullanicilarPage() {
   // ── Kullanıcı sil ─────────────────────────────────────────────────────────
 
   const silMutation = useMutation({
-    mutationFn: (kullaniciId: string) => kullanicilarApi.sil(kullaniciId),
+    mutationFn: (kullaniciId: string) =>
+      firmalarApi.firmaKullaniciSil(firmaId, kullaniciId),
     onSuccess: () => {
       toast.success('Kullanıcı silindi');
       qc.invalidateQueries({ queryKey: queryKeys.firmaKullanicilar(firmaId) });

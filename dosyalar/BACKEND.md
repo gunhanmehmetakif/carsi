@@ -201,6 +201,8 @@ pnpm --filter api create-admin --email=ben@kodbox.com.tr --ad="Mehmet Akif"
 | GET | `/firmalar/:id/moduller/:mid/rapor?aralik=` | Zaman-bazlı işlem raporu (gunluk/aylik/yillik) — `audit_log`'tan JENERİK, sıfır-dolgulu seri + kırılım (MODULE-STANDARD §1.16) |
 | GET | `/firmalar/:id/moduller/:mid/kpi` | Firma-ölçekli domain KPI — opsiyonel `ModulRaporProvider` (MODULE-STANDARD §1.16) |
 | GET/POST | `/firmalar/:id/kullanicilar` | Firma kullanıcıları / firma_admin oluştur (davet linki döner) |
+| DELETE | `/firmalar/:id/kullanicilar/:userId` | Firma kullanıcısı soft-delete (oturum iptali + audit; platform_admin) |
+| POST | `/firmalar/:id/kullanicilar/:userId/davet-yenile` | Kurulum linki yenile (yalnız kurulumu tamamlamamış kullanıcı; eski token iptal + yeni 72s link) |
 | GET | `/moduller` | Kayıtlı modüller (manifest) |
 | GET | `/moduller/:id` | Tek modül detayı (tam manifest + DB kaydı); yoksa 404 |
 | GET | `/moduller/:id/ozet` | Modülün platform (sistem geneli) özeti — istatistik + son hareket (MODULE-STANDARD "Modül Özeti") |

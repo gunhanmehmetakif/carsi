@@ -213,6 +213,17 @@ export const firmalarApi = {
       `/firmalar/${firmaId}/kullanicilar`,
       { method: 'POST', body },
     ),
+
+  firmaKullaniciSil: (firmaId: string, userId: string) =>
+    apiFetch<unknown>(`/firmalar/${firmaId}/kullanicilar/${userId}`, {
+      method: 'DELETE',
+    }),
+
+  firmaKullaniciDavetYenile: (firmaId: string, userId: string) =>
+    apiFetch<{ kurulumLinki: string; expiresAt: string }>(
+      `/firmalar/${firmaId}/kullanicilar/${userId}/davet-yenile`,
+      { method: 'POST' },
+    ),
 };
 
 // ── Kullanıcılar (tenant_admin) ───────────────────────────────────────────────

@@ -50,7 +50,11 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((s) => s.currentUser);
   const ability = useAbility();
-  const garsonYetkili = ability.can('qr.garson_cagri.yonet');
+  // Garson ses ayarları tenant-scoped: yalnız bir firmaya bağlı kullanıcı için
+  // anlamlı. platform_admin'in tenantId'si yoktur → cap'i olsa bile sorgu
+  // ateşlenmemeli (aksi halde backend forCurrentTenant() fail-closed 500 verir).
+  const garsonYetkili =
+    !!currentUser?.tenantId && ability.can('qr.garson_cagri.yonet');
 
   // Ses unlock dinleyicilerini bağla — mount'ta bir kez, App ömrü boyunca kalıcı.
   useEffect(() => {
