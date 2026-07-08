@@ -28,11 +28,14 @@ import { FirmaModulRaporService } from "./firma-modul-rapor.service";
 import { MODUL_RAPOR_PROVIDERS } from "./firmalar.tokens";
 import { QrMenuModule } from "../../../modules/qr-menu/qr-menu.module";
 import { QrRaporProvider } from "../../../modules/qr-menu/qr-menu.rapor";
+import { MusteriBulmaModule } from "../../../modules/musteri-bulma/musteri-bulma.module";
+import { MusteriBulmaRaporProvider } from "../../../modules/musteri-bulma/musteri-bulma.rapor";
 
 @Module({
   imports: [
     AuthModule, // AuthService.verifyTotp() için (yıkıcı işlem 2FA)
     QrMenuModule, // yalnız QrRaporProvider için
+    MusteriBulmaModule, // yalnız MusteriBulmaRaporProvider için
   ],
   controllers: [FirmalarController],
   providers: [
@@ -40,8 +43,8 @@ import { QrRaporProvider } from "../../../modules/qr-menu/qr-menu.rapor";
     FirmaModulRaporService,
     {
       provide: MODUL_RAPOR_PROVIDERS,
-      useFactory: (qr: QrRaporProvider) => [qr],
-      inject: [QrRaporProvider],
+      useFactory: (qr: QrRaporProvider, musteriBulma: MusteriBulmaRaporProvider) => [qr, musteriBulma],
+      inject: [QrRaporProvider, MusteriBulmaRaporProvider],
     },
   ],
 })

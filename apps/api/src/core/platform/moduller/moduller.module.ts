@@ -19,17 +19,23 @@ import { QrMenuModule } from "../../../modules/qr-menu/qr-menu.module";
 import { QrOzetProvider } from "../../../modules/qr-menu/qr-menu.ozet";
 import { DuyuruModule } from "../../../modules/duyuru/duyuru.module";
 import { DuyuruOzetProvider } from "../../../modules/duyuru/duyuru.ozet";
+import { MusteriBulmaModule } from "../../../modules/musteri-bulma/musteri-bulma.module";
+import { MusteriBulmaOzetProvider } from "../../../modules/musteri-bulma/musteri-bulma.ozet";
 
 @Module({
-  imports: [QrMenuModule, DuyuruModule],
+  imports: [QrMenuModule, DuyuruModule, MusteriBulmaModule],
   controllers: [ModullerController],
   providers: [
     ModulOzetService,
     ModulAyarService,
     {
       provide: MODUL_OZET_PROVIDERS,
-      useFactory: (qr: QrOzetProvider, duyuru: DuyuruOzetProvider) => [qr, duyuru],
-      inject: [QrOzetProvider, DuyuruOzetProvider],
+      useFactory: (qr: QrOzetProvider, duyuru: DuyuruOzetProvider, musteriBulma: MusteriBulmaOzetProvider) => [
+        qr,
+        duyuru,
+        musteriBulma,
+      ],
+      inject: [QrOzetProvider, DuyuruOzetProvider, MusteriBulmaOzetProvider],
     },
   ],
 })

@@ -8,6 +8,7 @@ export const MUSTERI_BULMA_QUEUE = "musteri-bulma-arama";
 export interface AramaJob {
   aramaId: string;
   tenantId: string;
+  userId: string;
   sektor: string;
   lat: number;
   lng: number;

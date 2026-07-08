@@ -1,6 +1,15 @@
 # Kodbox — Modül Standardı, Checklist & Şablon (MODULE-STANDARD.md)
 
-> Sürüm: 1.5 · Tarih: 2026-07-07 · Durum: Onay için taslak
+> Sürüm: 1.6 · Tarih: 2026-07-08 · Durum: Onay için taslak
+>
+> Revizyon 1.6 (gerçek hata düzeltmesi): **§1.13'e capability karakter kısıtı** eklendi.
+> `musteri-bulma` modülü eklenirken `id: "musteri-bulma"` ve action `"disari-aktar"` kullanıldı;
+> bu, `firmalar.zod.ts`'teki `CAPABILITY_PATTERN` regex'ini (`^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*(\.\*)?$`
+> — segment içinde yalnız harf/rakam/alt çizgi, **tire yasak**) ihlal etti ve `PUT
+> /firmalar/:id/entitlements` **422** ile reddetti (ilk çok-kelimeli id/action olduğu için önceki
+> modüllerde hiç ortaya çıkmamıştı). `id`/`kaynak`/`aksiyon` içindeki tire artık açıkça yasaklanmış,
+> çok-kelimeli segmentler alt çizgi kullanır (`musteri_bulma`, `disari_aktar`) — **route/klasör
+> tireli kalabilir**, yalnız capability/audit-action string'leri etkilenir.
 >
 > Revizyon 1.5: **Modül Platform Ayarları & Kota** bölümü eklendi (§1.17) — §1.15'in
 > (firma-bazlı ayar) **platform (ana) ikizi**. Super_admin artık `/admin/moduller/[modulId]`
@@ -101,16 +110,29 @@ Manifest en az şunları ilan eder (prd.md + SCHEMA.md + FRONTEND.md ile uyumlu)
 ### 1.13 Modül yüzey adlandırması (kanonik — tek kaynak)
 Bir modülün katmanlara göre **farklı** string'i olur; bunlar karıştırılmamalıdır. Modül `id` kısa ve tekildir; diğer yüzeyler ondan türer ama birebir aynı olmak zorunda değildir.
 
-| Yüzey | Kural | QR örneği | Duyuru örneği |
-|---|---|---|---|
-| `id` (manifest) | kısa, tekil, kebab/lowercase | `qr` | `duyuru` |
-| Klasör | `modules/<id>` veya açıklayıcı | `modules/qr-menu` | `modules/duyuru` |
-| Panel route öneki | Türkçe slug | `/qr-menu` | `/duyurular` |
-| **API öneki** | `/api/v1/<api-öneki>` | `/qr` | `/duyurular` |
-| Misafir yol öneki | manifest `misafirYuzey.yolOneki` | `/menu` | (yok) |
-| Capability öneki | `<id>.` | `qr.*` | `duyuru.*` |
+| Yüzey | Kural | QR örneği | Duyuru örneği | Müşteri Bulma örneği |
+|---|---|---|---|---|
+| `id` (manifest) | kısa, tekil, `^[a-z][a-z0-9_]*$` — **tire yasak** (bkz. altındaki kutu) | `qr` | `duyuru` | `musteri_bulma` |
+| Klasör | `modules/<id>` veya açıklayıcı, **kebab-case serbest** | `modules/qr-menu` | `modules/duyuru` | `modules/musteri-bulma` |
+| Panel route öneki | Türkçe slug, **kebab-case serbest** | `/qr-menu` | `/duyurular` | `/musteri-bulma` |
+| **API öneki** | `/api/v1/<api-öneki>`, **kebab-case serbest** | `/qr` | `/duyurular` | `/musteri-bulma` |
+| Misafir yol öneki | manifest `misafirYuzey.yolOneki` | `/menu` | (yok) | (yok) |
+| Capability öneki | `<id>.` | `qr.*` | `duyuru.*` | `musteri_bulma.*` |
 
 > Diğer belgeler (BACKEND §5.5, FRONTEND §3.1, prd.md URL tablosu) bu eşlemeye işaret eder. Panel route'u API path'i sanma: API her zaman `/api/v1/<api-öneki>/...`.
+
+> ⚠️ **Capability karakter kısıtı (kritik — 2026-07 gerçek hata):** `id` **ve** capability'nin
+> `<kaynak>`/`<aksiyon>` segmentleri `firmalar.zod.ts` → `CAPABILITY_PATTERN`
+> (`^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*(\.\*)?$`) ile doğrulanır — her segment yalnız
+> **küçük harf, rakam, alt çizgi**; **TİRE YASAK**. Çok kelimeli bir id/kaynak/aksiyon
+> gerekiyorsa alt çizgi kullan: `musteri_bulma`, `disari_aktar` (❌ `musteri-bulma`,
+> `disari-aktar`). Bu kural yalnız `id` **ve capability string'lerine** uygulanır — **klasör
+> adı, panel route'u ve API öneki kebab-case (tireli) kalabilir**, `id`'den kasıtlı olarak
+> farklıdır (bu tablonun amacı zaten budur). İhlal edilirse hata geç ortaya çıkar: manifest'te
+> ve typecheck'te sorunsuz görünür, yalnız `PUT /firmalar/:id/entitlements` veya
+> `PUT /moduller/:id/ayarlar` çağrıldığında **422** ile patlar (ilk kez o capability bir
+> firmaya/platforma yazılmaya çalışıldığında). Yeni modül eklerken id'yi seçer seçmez bu kutuyu
+> kontrol et.
 
 ### 1.14 Modül Özeti (platform sağlayıcı)
 
@@ -318,6 +340,7 @@ alanlarını da otomatik gösterir (pencere/kaynak etiketiyle).
 ### 2.1 Yapı & Manifest
 - [ ] Modül kendi klasöründe; core'a dokunulmadı.
 - [ ] Manifest tüm zorunlu alanları ilan ediyor (capability, iç-özellik, menü/route, tablo+RLS, realtime event, hassas alan, dosya görünürlük, misafir yüzey, kapı).
+- [ ] `id` ve tüm capability'lerin `<kaynak>`/`<aksiyon>` segmentleri `CAPABILITY_PATTERN`'e uygun — yalnız küçük harf/rakam/alt çizgi, **tire yok** (§1.13 uyarı kutusu; aksi halde `PUT /firmalar/:id/entitlements` 422 verir).
 - [ ] Sidebar kaydı doğru (1 sayfa = link / >1 = grup); ikon DESIGN.md uyumlu.
 - [ ] Modül bir `ModulOzetProvider` sağlıyor (§1.14) — `/admin/moduller/[modulId]` detay ekranı otomatik doluyor (sağlamıyorsa gerekçe: örn. henüz operasyonel veri yok).
 - [ ] Firma-bazlı ayar/limit varsa `ayarSemasi` manifestte ilan edildi (§1.15) + enforcement modülün kendi servisinde uygulanıyor (yoksa gerekçe: bu modülün firma-bazlı ayarı yok).
@@ -400,6 +423,9 @@ src/modules/<modul>/             # frontend (Next.js)
 ```
 
 ### 3.2 Manifest şablonu
+> `<modul>` çok kelimeli ise alt çizgi kullan (`musteri_bulma`), **tire kullanma** — `id` capability
+> önekine dönüşür ve `CAPABILITY_PATTERN` tireye izin vermez (§1.13 uyarı kutusu). Klasör/route
+> ayrı bir string olduğundan orada tire serbesttir (örn. klasör `modules/musteri-bulma`).
 ```ts
 export const manifest = {
   id: "<modul>",

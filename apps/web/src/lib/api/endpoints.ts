@@ -6,7 +6,7 @@
  * DTO tipleri @kodbox/shared-types'tan; eksik alan varsa modül kendi tanımlar.
  */
 
-import { apiFetch, apiFetchWithMeta } from './client';
+import { apiFetch, apiFetchWithMeta, getAccessToken } from './client';
 import type {
   BildirimOzetDto,
   BildirimListeMeta,
@@ -440,6 +440,49 @@ export const duyurularApi = {
     apiFetch<unknown>(`/duyurular/${id}`, { method: 'PATCH', body }),
   sil: (id: string) =>
     apiFetch<unknown>(`/duyurular/${id}`, { method: 'DELETE' }),
+};
+
+// ── Müşteri Bulma ────────────────────────────────────────────────────────────
+
+export const musteriBulmaApi = {
+  kota: () => apiFetch<unknown>('/musteri-bulma/kota'),
+  liste: (params?: Record<string, unknown>) => {
+    const qs = params
+      ? `?${new URLSearchParams(params as Record<string, string>).toString()}`
+      : '';
+    return apiFetchWithMeta<unknown[]>(`/musteri-bulma/aramalar${qs}`);
+  },
+  detay: (id: string) => apiFetch<unknown>(`/musteri-bulma/aramalar/${id}`),
+  olustur: (body: unknown) =>
+    apiFetch<unknown>('/musteri-bulma/aramalar', { method: 'POST', body }),
+  sil: (id: string) =>
+    apiFetch<unknown>(`/musteri-bulma/aramalar/${id}`, { method: 'DELETE' }),
+  /**
+   * Dışa aktarım — binary indirme; apiFetch'in JSON zarfı burada uygulanmaz.
+   * 401/refresh-retry burada YAPILMAZ (manuel indirme butonu — token süresi
+   * dolmuşsa kullanıcı hata görür, tekrar dener; edge case, kabul edilebilir).
+   */
+  disariAktar: async (
+    id: string,
+    format: 'excel' | 'csv',
+  ): Promise<{ blob: Blob; filename: string }> => {
+    const base =
+      process.env.NEXT_PUBLIC_API_BASE ?? 'http://localhost:3001/api/v1';
+    const token = getAccessToken();
+    const res = await fetch(
+      `${base}/musteri-bulma/aramalar/${id}/disari-aktar?format=${format}`,
+      {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        credentials: 'include',
+      },
+    );
+    if (!res.ok) throw new Error('Dışa aktarım başarısız');
+    const blob = await res.blob();
+    const cd = res.headers.get('Content-Disposition') ?? '';
+    const match = /filename="([^"]+)"/.exec(cd);
+    const uzanti = format === 'excel' ? 'xlsx' : 'csv';
+    return { blob, filename: match?.[1] ?? `arama.${uzanti}` };
+  },
 };
 
 // ── Public (misafir, auth yok) ────────────────────────────────────────────────

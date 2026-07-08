@@ -12,8 +12,10 @@
 import type { ModuleManifest } from '@kodbox/module-contract';
 import { qrMenuManifest } from '@/modules/qr-menu/manifest';
 import { duyuruManifest } from '@/modules/duyuru/manifest';
+import { musteriBulmaManifest } from '@/modules/musteri-bulma/manifest';
 
 export const moduleManifests: ModuleManifest[] = [
   qrMenuManifest,
   duyuruManifest,
+  musteriBulmaManifest,
 ];

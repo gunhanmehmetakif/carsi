@@ -5,7 +5,7 @@
 
 export const MusteriBulmaEvents = {
   /** Arama durumu değişti (bekliyor→calisiyor→tamamlandi/hata) → panel canlı ilerleme gösterir. */
-  ARAMA_DURUM: "musteri-bulma.arama.durum",
+  ARAMA_DURUM: "musteri_bulma.arama.durum",
 } as const;
 
 export type MusteriBulmaEventType =

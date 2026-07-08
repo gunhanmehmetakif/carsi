@@ -89,6 +89,14 @@ export const queryKeys = {
     params ? (['duyurular', params] as const) : (['duyurular'] as const),
   duyuru: (id: string) => ['duyurular', id] as const,
 
+  // Modül: Müşteri Bulma
+  musteriBulmaAramalar: (params?: Record<string, unknown>) =>
+    params
+      ? (['musteri-bulma', 'aramalar', params] as const)
+      : (['musteri-bulma', 'aramalar'] as const),
+  musteriBulmaArama: (id: string) => ['musteri-bulma', 'aramalar', id] as const,
+  musteriBulmaKota: () => ['musteri-bulma', 'kota'] as const,
+
   // Bildirim Çekirdek Servisi (core, FRONTEND.md §4.11/§6.C.7)
   bildirimler: {
     liste: (params?: Record<string, unknown>) =>

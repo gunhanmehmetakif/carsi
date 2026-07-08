@@ -25,6 +25,7 @@ import { FirmaModule } from "./core/tenant-app/firma/firma.module";
 // İş modülleri
 import { QrMenuModule } from "./modules/qr-menu/qr-menu.module";
 import { DuyuruModule } from "./modules/duyuru/duyuru.module";
+import { MusteriBulmaModule } from "./modules/musteri-bulma/musteri-bulma.module";
 
 /**
  * AppModule — Kodbox API kök modülü.
@@ -63,6 +64,7 @@ import { DuyuruModule } from "./modules/duyuru/duyuru.module";
     // İş modülleri
     QrMenuModule,
     DuyuruModule,
+    MusteriBulmaModule,
   ],
 })
 export class AppModule implements NestModule {
