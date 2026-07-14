@@ -22,6 +22,7 @@ import { ModullerModule } from "./core/platform/moduller/moduller.module";
 // Tenant-app modülleri
 import { KullanicilarModule } from "./core/tenant-app/kullanicilar/kullanicilar.module";
 import { FirmaModule } from "./core/tenant-app/firma/firma.module";
+import { TenantModullerModule } from "./core/tenant-app/moduller/moduller.module";
 // İş modülleri
 import { QrMenuModule } from "./modules/qr-menu/qr-menu.module";
 import { DuyuruModule } from "./modules/duyuru/duyuru.module";
@@ -61,6 +62,7 @@ import { MusteriBulmaModule } from "./modules/musteri-bulma/musteri-bulma.module
     // Tenant-app endpointleri
     KullanicilarModule,
     FirmaModule,
+    TenantModullerModule,
     // İş modülleri
     QrMenuModule,
     DuyuruModule,

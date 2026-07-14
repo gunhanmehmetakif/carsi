@@ -31,8 +31,13 @@
 import { PrismaClient } from "@prisma/client";
 import { createTenantClient } from "../src/core/prisma/tenant-extension";
 import { can as capCan, anyMatch } from "@kodbox/capability";
+import { AbilityService } from "../src/common/ability.service";
+import type { PrismaService } from "../src/core/prisma/prisma.service";
+import type { CurrentUser } from "../src/common/decorators/current-user.decorator";
 
 const SLUG = "__ability_test__";
+/** Bu spec'in kendi modülü — gerçek 'qr' modül satırına dokunmamak için. */
+const TEST_MODUL_ID = "abtest";
 
 let base: PrismaClient;
 let admin: PrismaClient;
@@ -44,11 +49,13 @@ let adminUserId: string;
 async function temizle(): Promise<void> {
   const tenant = await admin.tenant.findUnique({ where: { slug: SLUG } });
   if (tenant) {
+    await admin.tenantModule.deleteMany({ where: { tenantId: tenant.id } });
     await admin.grant.deleteMany({ where: { tenantId: tenant.id } });
     await admin.entitlement.deleteMany({ where: { tenantId: tenant.id } });
     await admin.user.deleteMany({ where: { tenantId: tenant.id } });
     await admin.tenant.deleteMany({ where: { id: tenant.id } });
   }
+  await admin.module.deleteMany({ where: { id: TEST_MODUL_ID } });
 }
 
 /**
@@ -92,6 +99,38 @@ async function effectiveCanTenantAdmin(cap: string): Promise<boolean> {
   );
 }
 
+/**
+ * GERÇEK AbilityService — sahte PrismaService ile.
+ *
+ * Yukarıdaki `effectiveCan*` yardımcıları servisin mantığını YENİDEN YAZAR (dışa dönük
+ * eşdeğerlik testi). Modül durumu kapısı (gizli/silindi/donduruldu) için bu yeterli
+ * değildir: kuralın kendisini test etmek isteriz, kopyasını değil. Bu yüzden servisin
+ * KENDİSİ örneklenir; tek ihtiyacı olan `forCurrentTenant()`, testin RLS'li tenant
+ * istemcisini döndürür (uygulamadaki ile birebir aynı uzantı).
+ */
+function abilityService(): AbilityService {
+  const prismaStub = {
+    forCurrentTenant: () => createTenantClient(base, tenantId),
+  } as unknown as PrismaService;
+  return new AbilityService(prismaStub);
+}
+
+const tenantUser = (): CurrentUser =>
+  ({ userId, tenantId, role: "tenant_user" }) as CurrentUser;
+const tenantAdmin = (): CurrentUser =>
+  ({ userId: adminUserId, tenantId, role: "tenant_admin" }) as CurrentUser;
+
+/** Firmanın bu modüldeki durumunu kur (tenant_module upsert). */
+async function modulDurumuKur(
+  durum: "aktif" | "donduruldu" | "gizli" | "silindi",
+): Promise<void> {
+  await admin.tenantModule.upsert({
+    where: { tenantId_moduleId: { tenantId, moduleId: TEST_MODUL_ID } },
+    create: { tenantId, moduleId: TEST_MODUL_ID, durum },
+    update: { durum },
+  });
+}
+
 beforeAll(async () => {
   base = new PrismaClient({ datasources: { db: { url: process.env.DATABASE_URL } } });
   admin = new PrismaClient({
@@ -126,6 +165,11 @@ beforeAll(async () => {
     },
   });
   adminUserId = adminUser.id;
+
+  // Modül durumu testleri için kendi modül satırımız (tenant_module → module FK).
+  await admin.module.create({
+    data: { id: TEST_MODUL_ID, ad: "Ability Test Modülü" },
+  });
 });
 
 afterAll(async () => {
@@ -135,7 +179,8 @@ afterAll(async () => {
 });
 
 afterEach(async () => {
-  // Her test kendi entitlement/grant kurgusunu izole etsin (tenant/user kalır).
+  // Her test kendi entitlement/grant/modül-durumu kurgusunu izole etsin (tenant/user kalır).
+  await admin.tenantModule.deleteMany({ where: { tenantId } });
   await admin.grant.deleteMany({ where: { tenantId } });
   await admin.entitlement.deleteMany({ where: { tenantId } });
 });
@@ -220,5 +265,127 @@ describe("AbilityService DB entegrasyonu — Entitlement ∩ Grant (SCHEMA.md §
     // tenant_user (adminUserId değil, userId) için mevcut model DEĞİŞMEDİ:
     // aynı entitlement varken bile grant verilmemişse yetkisiz kalmalı.
     expect(await effectiveCan("qr.ayarlar.yonet")).toBe(false);
+  });
+});
+
+/**
+ * Modül durumu kapısı (MODULE-STANDARD §1.4) — Entitlement ∩ Grant'ın ÜSTÜNDE.
+ *
+ * Buradaki testler GERÇEK `AbilityService`i çağırır (yukarıdaki blok gibi mantığı
+ * yeniden yazmaz): kuralın kendisi test edilir.
+ *
+ *   gizli / silindi → modülün hiçbir capability'si geçmez (403) ve capability listesinden düşer
+ *   donduruldu     → salt-okunur: okuma geçer, yazma reddedilir
+ *   aktif / satır yok → kısıt yok (mevcut davranış birebir korunur — regresyon yok)
+ */
+describe("Modül durumu kapısı — tenant_module.durum (MODULE-STANDARD §1.4)", () => {
+  const OKUMA = `${TEST_MODUL_ID}.kayit.goruntule`;
+  const YAZMA = `${TEST_MODUL_ID}.kayit.olustur`;
+
+  /** tenant_user'a hem okuma hem yazma yetkisi ver (durum kapısı yalıtılsın). */
+  async function tamYetkiVer(): Promise<void> {
+    await admin.entitlement.create({
+      data: { tenantId, capabilityKey: `${TEST_MODUL_ID}.*` },
+    });
+    await admin.grant.createMany({
+      data: [
+        { tenantId, userId, capabilityKey: OKUMA },
+        { tenantId, userId, capabilityKey: YAZMA },
+      ],
+    });
+  }
+
+  it("aktif modül → hem okuma hem yazma geçer (regresyon yok)", async () => {
+    await tamYetkiVer();
+    await modulDurumuKur("aktif");
+    const ability = abilityService();
+
+    expect(await ability.can(tenantUser(), OKUMA)).toBe(true);
+    expect(await ability.can(tenantUser(), YAZMA)).toBe(true);
+    expect(await ability.hasModul(tenantUser(), TEST_MODUL_ID)).toBe(true);
+  });
+
+  it("tenant_module satırı YOK → kısıt yok (modül aktif sayılır; kapı entitlement'tır)", async () => {
+    await tamYetkiVer();
+    // Bilinçli olarak tenant_module satırı oluşturulmuyor.
+    const ability = abilityService();
+
+    expect(await ability.can(tenantUser(), YAZMA)).toBe(true);
+    expect(await ability.hasModul(tenantUser(), TEST_MODUL_ID)).toBe(true);
+  });
+
+  it("donduruldu → okuma geçer, YAZMA reddedilir (salt-okunur)", async () => {
+    await tamYetkiVer();
+    await modulDurumuKur("donduruldu");
+    const ability = abilityService();
+
+    expect(await ability.can(tenantUser(), OKUMA)).toBe(true);
+    expect(await ability.can(tenantUser(), YAZMA)).toBe(false);
+
+    // Hub görünür kalmalı — kullanıcı verisini okuyabilmeli.
+    expect(await ability.hasModul(tenantUser(), TEST_MODUL_ID)).toBe(true);
+
+    // Modül, salt-okunur listesinde bildirilir (istemci yazma butonlarını gizlesin diye).
+    expect(await ability.dondurulmusModuller(tenantUser())).toContain(TEST_MODUL_ID);
+
+    // Okuma capability'si listede KALIR (okuma sayfaları görünmeli).
+    const efektif = await ability.getEffectiveCapabilities(tenantUser());
+    expect(efektif).toContain(OKUMA);
+  });
+
+  it("donduruldu → tenant_admin de yazamaz (grant muafiyeti durum kapısını AŞMAZ)", async () => {
+    await admin.entitlement.create({
+      data: { tenantId, capabilityKey: `${TEST_MODUL_ID}.*` },
+    });
+    await modulDurumuKur("donduruldu");
+    const ability = abilityService();
+
+    // tenant_admin grant'tan muaftır ama modül durumundan muaf DEĞİLDİR.
+    expect(await ability.can(tenantAdmin(), OKUMA)).toBe(true);
+    expect(await ability.can(tenantAdmin(), YAZMA)).toBe(false);
+  });
+
+  it("gizli → hiçbir capability geçmez, modül capability listesinden düşer (403)", async () => {
+    await tamYetkiVer();
+    await modulDurumuKur("gizli");
+    const ability = abilityService();
+
+    expect(await ability.can(tenantUser(), OKUMA)).toBe(false);
+    expect(await ability.can(tenantUser(), YAZMA)).toBe(false);
+
+    // Hub 403 vermeli — modül kullanıcı için hiç yok.
+    expect(await ability.hasModul(tenantUser(), TEST_MODUL_ID)).toBe(false);
+
+    // /me/abilities bu modülü HİÇ göndermemeli → sidebar'da DOM'a basılmaz.
+    const efektif = await ability.getEffectiveCapabilities(tenantUser());
+    expect(efektif.some((c) => c.startsWith(`${TEST_MODUL_ID}.`))).toBe(false);
+
+    // Gizli modül "salt-okunur" değildir — o listede de yer almaz.
+    expect(await ability.dondurulmusModuller(tenantUser())).not.toContain(
+      TEST_MODUL_ID,
+    );
+  });
+
+  it("silindi → gizli ile aynı: tüm erişim kapalı", async () => {
+    await tamYetkiVer();
+    await modulDurumuKur("silindi");
+    const ability = abilityService();
+
+    expect(await ability.can(tenantUser(), OKUMA)).toBe(false);
+    expect(await ability.can(tenantUser(), YAZMA)).toBe(false);
+    expect(await ability.hasModul(tenantUser(), TEST_MODUL_ID)).toBe(false);
+  });
+
+  it("bir modülün dondurulması BAŞKA modülü etkilemez (kapı modül bazlıdır)", async () => {
+    await tamYetkiVer();
+    await admin.entitlement.create({ data: { tenantId, capabilityKey: "qr.*" } });
+    await admin.grant.create({
+      data: { tenantId, userId, capabilityKey: "qr.urun.olustur" },
+    });
+    await modulDurumuKur("donduruldu");
+    const ability = abilityService();
+
+    expect(await ability.can(tenantUser(), YAZMA)).toBe(false); // dondurulmuş modül
+    expect(await ability.can(tenantUser(), "qr.urun.olustur")).toBe(true); // dokunulmamış modül
   });
 });

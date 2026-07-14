@@ -207,7 +207,11 @@ export default function MusteriBulmaGecmisPage() {
           emptyDescription="Potansiyel müşteri bulmak için ilk aramanızı başlatın."
           emptyAksiyon={
             ability.can('musteri_bulma.arama.olustur') ? (
-              <Button variant="primary" size="md" onClick={() => router.push('/musteri-bulma')}>
+              <Button
+                variant="primary"
+                size="md"
+                onClick={() => router.push('/musteri-bulma/yeni-arama')}
+              >
                 <Search className="mr-1.5 h-4 w-4" />
                 Yeni Arama
               </Button>

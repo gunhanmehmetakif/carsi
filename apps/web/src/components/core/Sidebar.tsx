@@ -1,337 +1,180 @@
 'use client';
 
 /**
- * Sidebar — dinamik panel menüsü (DESIGN.md §8.1, FRONTEND.md §5.2, §5.3).
+ * Sidebar — koyu "rail" navigasyon (tasarim-testleri/06-platform-tek-sidebar.html birebir).
  *
- * Platform varyantı: sabit menü (Genel Bakış/Firmalar/Modüller/Audit Log/Çöp Kutusu/Ayarlar).
- * Tenant varyantı: Genel Bakış + moduleManifests (entitlement∩grant filtrelenmiş) +
- *   tenant_admin ise Kullanıcılar/Ayarlar/Oturumlar.
- *   - 1 sayfa → düz link
- *   - >1 sayfa → açılır grup
- *   - Yetkisiz öğe DOM'A HİÇ BASILMAZ (display:none değil, render yok)
+ * Yüzen, yuvarlatılmış, koyu (bg-rail-bg) masaüstü rail: 264px ↔ 80px daraltılabilir
+ * (useUiStore.sidebarCollapsed, localStorage `kb_sidebar_collapsed` ile kalıcı),
+ * akordeon alt menüler, daraltılmışken tooltip. Footer'da daralt/genişlet + çıkış.
  *
- * Mobil: useUiStore.sidebarOpen drawer.
+ * Mobilde bu bileşen render edilmez (`hidden lg:flex`) — mobil gezinme BottomNav'da
+ * (altta yüzen hap nav). Eski mobil drawer (sidebarOpen) kaldırıldı.
+ *
+ * Üst-seviye öğe listesi + ability filtresi + aktif-yol hesaplama tek kaynaktan gelir:
+ * bkz. @/lib/nav-groups (useNavGroups) — Sidebar ve BottomNav aynı listeyi tüketir.
  */
 
 import * as React from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import {
-  LayoutDashboard,
-  Building2,
-  Boxes,
-  ScrollText,
-  Trash2,
-  Settings,
-  Users,
-  QrCode,
-  Megaphone,
-  Box,
-  ChevronDown,
-  ChevronRight,
-  X,
-  type LucideIcon,
-} from 'lucide-react';
+import { ChevronDown, ChevronsLeft, ChevronsRight, LogOut } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useAuthStore, useUiStore } from '@/lib/store';
-import { moduleManifests } from '@/lib/manifests';
-import { visibleFor } from '@kodbox/capability';
-import type { ModuleManifest, ModuleSidebarSayfa } from '@kodbox/module-contract';
+import { useUiStore } from '@/lib/store';
+import { logout } from '@/lib/auth/session';
+import { useNavGroups, type NavGroup, type SidebarVaryant } from '@/lib/nav-groups';
 
-// ── İkon Haritası ────────────────────────────────────────────────────────────
+export type { SidebarVaryant };
 
-const ICON_MAP: Record<string, LucideIcon> = {
-  'qr-code': QrCode,
-  megaphone: Megaphone,
-  'layout-dashboard': LayoutDashboard,
-  building2: Building2,
-  boxes: Boxes,
-  'scroll-text': ScrollText,
-  trash2: Trash2,
-  settings: Settings,
-  users: Users,
-};
+// ── Tek nav öğesi (leaf ya da akordeon grup) ────────────────────────────────────
 
-function ModuleIcon({
-  name,
-  size = 18,
-  strokeWidth = 1.75,
-  className,
-}: {
-  name: string;
-  size?: number;
-  strokeWidth?: number;
-  className?: string;
-}) {
-  const Icon = ICON_MAP[name] ?? Box;
-  return <Icon size={size} strokeWidth={strokeWidth} className={className} />;
-}
+function RailNavItem({ grup, collapsed }: { grup: NavGroup; collapsed: boolean }) {
+  const setSidebarCollapsed = useUiStore((s) => s.setSidebarCollapsed);
+  const [acik, setAcik] = React.useState(grup.aktif);
+  const hasSub = !!grup.sub && grup.sub.length > 0;
+  const panelId = `nav-grup-${grup.id}`;
+  const Ikon = grup.ikon;
 
-// ── Statik Menü Öğesi ────────────────────────────────────────────────────────
+  // Modül/bölüm aktif hale gelince akordeon açılsın (route değişimi mount'suz olabilir).
+  // Yalnız açar — kullanıcının elle kapatmasına saygı duyar.
+  React.useEffect(() => {
+    if (grup.aktif) setAcik(true);
+  }, [grup.aktif]);
 
-interface StatikOge {
-  ad: string;
-  yol: string;
-  ikon: LucideIcon;
-  ayrac?: boolean;
-}
-
-const PLATFORM_MENU: StatikOge[] = [
-  { ad: 'Genel Bakış', yol: '/admin', ikon: LayoutDashboard },
-  { ad: 'Firmalar', yol: '/admin/firmalar', ikon: Building2 },
-  { ad: 'Modüller', yol: '/admin/moduller', ikon: Boxes },
-  { ad: 'Audit Log', yol: '/admin/audit-log', ikon: ScrollText },
-  { ad: 'Çöp Kutusu', yol: '/admin/cop-kutusu', ikon: Trash2 },
-  { ad: 'Ayarlar', yol: '/admin/ayarlar/guvenlik', ikon: Settings, ayrac: true },
-];
-
-// ── Sidebar Link ─────────────────────────────────────────────────────────────
-
-function SidebarLink({
-  href,
-  aktif,
-  children,
-  indent = false,
-}: {
-  href: string;
-  aktif: boolean;
-  children: React.ReactNode;
-  indent?: boolean;
-}) {
-  return (
-    <Link
-      href={href}
-      className={cn(
-        'relative flex items-center gap-3 rounded-sm px-3 py-2 text-sm font-medium transition-colors',
-        indent && 'pl-9',
-        aktif
-          ? 'bg-core-accent-soft text-core-accent'
-          : 'text-core-muted hover:bg-core-surface-2 hover:text-core-fg',
-      )}
-    >
-      {aktif && (
-        <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-core-accent" />
-      )}
-      {children}
-    </Link>
-  );
-}
-
-// ── Statik Öğe ────────────────────────────────────────────────────────────────
-
-function StatikSidebarOge({
-  item,
-  aktifYol,
-}: {
-  item: StatikOge;
-  aktifYol: string;
-}) {
-  const Ikon = item.ikon;
-  const aktif =
-    item.yol === '/' || item.yol === '/admin'
-      ? aktifYol === item.yol
-      : aktifYol.startsWith(item.yol);
-
-  return (
-    <React.Fragment>
-      {item.ayrac && <div className="my-1 border-t border-core-border" />}
-      <SidebarLink href={item.yol} aktif={aktif}>
-        <Ikon size={18} strokeWidth={1.75} />
-        {item.ad}
-      </SidebarLink>
-    </React.Fragment>
-  );
-}
-
-// ── Modül Grubu ───────────────────────────────────────────────────────────────
-
-function ModulGrubu({
-  manifest,
-  aktifYol,
-  abilities,
-}: {
-  manifest: ModuleManifest;
-  aktifYol: string;
-  abilities: string[];
-}) {
-  // manifest capability/icOzellik joker olabilir (örn. `qr.urun.*`); kullanıcının
-  // somut ability'leri de tersten joker taşıyabilir (platform_admin => ['*']).
-  // Bu yüzden simetrik `visibleFor` kullanılır (bkz. @kodbox/capability).
-  const visiblePages = manifest.sidebar.sayfalar.filter((page) => {
-    const cap = page.capability ?? page.icOzellik;
-    return cap ? visibleFor(abilities, cap) : true;
-  });
-
-  if (visiblePages.length === 0) return null;
-
-  // Bir sayfa → düz link
-  if (manifest.sidebar.tip === 'link' || visiblePages.length === 1) {
-    const page = visiblePages[0];
-    const aktif = aktifYol.startsWith(page.yol);
-    return (
-      <SidebarLink href={page.yol} aktif={aktif}>
-        <ModuleIcon name={manifest.ikon} />
-        {manifest.ad}
-      </SidebarLink>
-    );
+  function handleHeaderClick() {
+    // Daraltılmışken akordeonlu bir öğeye tıklanırsa rail otomatik genişler + açılır
+    // (tasarım demosu clickParent davranışı).
+    if (collapsed && hasSub) {
+      setSidebarCollapsed(false);
+      setAcik(true);
+    }
   }
-
-  // Çok sayfa → açılır grup
-  return (
-    <ModulGrupAcilir
-      manifest={manifest}
-      visiblePages={visiblePages}
-      aktifYol={aktifYol}
-    />
-  );
-}
-
-function ModulGrupAcilir({
-  manifest,
-  visiblePages,
-  aktifYol,
-}: {
-  manifest: ModuleManifest;
-  visiblePages: ModuleSidebarSayfa[];
-  aktifYol: string;
-}) {
-  const herhangiAktif = visiblePages.some((p) => aktifYol.startsWith(p.yol));
-  const [acik, setAcik] = React.useState(herhangiAktif);
 
   return (
     <div>
-      {/* Grup başlığı */}
-      <button
-        onClick={() => setAcik((v) => !v)}
+      {grup.ayrac && <div className="mx-2 my-2 border-t border-white/10" />}
+
+      <div
         className={cn(
-          'flex w-full items-center gap-3 rounded-sm px-3 py-2 text-sm font-medium transition-colors',
-          herhangiAktif
-            ? 'text-core-accent'
-            : 'text-core-muted hover:bg-core-surface-2 hover:text-core-fg',
+          'group relative flex items-center rounded-2xl transition-colors',
+          grup.aktif ? 'text-white' : 'text-rail-muted hover:bg-white/[.06] hover:text-white',
         )}
       >
-        <ModuleIcon name={manifest.ikon} />
-        <span className="flex-1 text-left">{manifest.ad}</span>
-        {acik ? (
-          <ChevronDown size={14} className="shrink-0 opacity-60" />
-        ) : (
-          <ChevronRight size={14} className="shrink-0 opacity-60" />
-        )}
-      </button>
+        <Link
+          href={grup.href}
+          onClick={handleHeaderClick}
+          aria-current={grup.aktif ? 'page' : undefined}
+          className={cn(
+            'flex h-[50px] flex-1 items-center gap-3.5 rounded-2xl px-3 text-sm font-semibold',
+            collapsed && 'h-[52px] justify-center px-0',
+          )}
+        >
+          <span
+            className={cn(
+              'flex h-11 w-11 flex-none items-center justify-center rounded-xl transition-colors',
+              grup.aktif && 'bg-rail-active text-rail-ico',
+            )}
+          >
+            <Ikon size={22} strokeWidth={1.9} />
+          </span>
+          {!collapsed && <span className="flex-1 truncate text-left">{grup.ad}</span>}
+          {!collapsed && grup.cnt != null && (
+            <span className="flex-none rounded-full bg-core-accent-bright px-2 py-0.5 text-[11px] font-bold text-white">
+              {grup.cnt}
+            </span>
+          )}
+        </Link>
 
-      {/* Alt sayfalar */}
-      {acik && (
-        <div className="mt-0.5 flex flex-col gap-0.5">
-          {visiblePages.map((page) => {
-            const aktif = aktifYol.startsWith(page.yol);
-            return (
-              <SidebarLink key={page.yol} href={page.yol} aktif={aktif} indent>
-                {page.ad}
-              </SidebarLink>
-            );
-          })}
+        {hasSub && !collapsed && (
+          <button
+            type="button"
+            onClick={() => setAcik((v) => !v)}
+            aria-expanded={acik}
+            aria-controls={panelId}
+            aria-label={`${grup.ad} alt menüsünü ${acik ? 'kapat' : 'aç'}`}
+            className="flex flex-none items-center px-3 py-2 text-rail-sub transition-colors hover:text-white"
+          >
+            <ChevronDown
+              size={18}
+              strokeWidth={2.2}
+              className={cn('transition-transform duration-200', acik && 'rotate-180')}
+            />
+          </button>
+        )}
+
+        {/* Tooltip — yalnız daraltılmışken, hover'da */}
+        {collapsed && (
+          <span className="pointer-events-none absolute left-[62px] top-1/2 z-[80] -translate-y-1/2 scale-90 whitespace-nowrap rounded-lg bg-black px-2.5 py-1.5 text-xs font-semibold text-white opacity-0 shadow-pop transition-all duration-150 origin-left group-hover:scale-100 group-hover:opacity-100 group-focus-within:scale-100 group-focus-within:opacity-100">
+            {grup.ad}
+          </span>
+        )}
+      </div>
+
+      {/* Akordeon alt sayfalar */}
+      {hasSub && !collapsed && (
+        <div
+          id={panelId}
+          className={cn(
+            'ml-[34px] grid border-l-[1.5px] border-white/10 pl-3 transition-[grid-template-rows] duration-300',
+            acik ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
+          )}
+        >
+          <div className="flex flex-col gap-0.5 overflow-hidden">
+            {grup.sub!.map((s) => (
+              <Link
+                key={s.yol}
+                href={s.yol}
+                aria-current={s.aktif ? 'page' : undefined}
+                className={cn(
+                  'whitespace-nowrap rounded-[11px] px-3.5 py-2.5 text-[13.5px] font-medium text-rail-sub transition-colors hover:bg-white/[.06] hover:text-white',
+                  s.aktif && 'bg-rail-active font-semibold text-rail-ico',
+                )}
+              >
+                {s.ad}
+              </Link>
+            ))}
+          </div>
         </div>
       )}
     </div>
   );
 }
 
-// ── Sidebar İçeriği ───────────────────────────────────────────────────────────
+// ── Footer butonu (daralt/genişlet, çıkış) ──────────────────────────────────────
 
-export type SidebarVaryant = 'platform' | 'tenant';
-
-function SidebarContent({
-  varyant,
-  aktifYol,
-  onKapat,
+function RailFootButton({
+  icon,
+  label,
+  collapsed,
+  onClick,
+  danger,
 }: {
-  varyant: SidebarVaryant;
-  aktifYol: string;
-  onKapat?: () => void;
+  icon: React.ReactNode;
+  label: string;
+  collapsed: boolean;
+  onClick: () => void;
+  danger?: boolean;
 }) {
-  const abilities = useAuthStore((s) => s.abilities);
-  const currentUser = useAuthStore((s) => s.currentUser);
-  const isTenantAdmin = currentUser?.role === 'tenant_admin';
-
   return (
-    <div className="flex h-full flex-col border-r border-core-border bg-core-surface">
-      {/* Logo + Etiket */}
-      <div className="flex h-14 items-center justify-between px-4">
-        <div className="flex items-center gap-2">
-          <span className="font-display text-base font-semibold text-core-fg">
-            Kodbox
-          </span>
-          <span className="rounded-sm bg-core-accent-soft px-2 py-0.5 text-[12px] font-medium text-core-accent">
-            {varyant === 'platform' ? 'Platform' : 'Firma'}
-          </span>
-        </div>
-        {onKapat && (
-          <button
-            onClick={onKapat}
-            aria-label="Menüyü kapat"
-            className="rounded-sm p-1.5 text-core-muted hover:bg-core-surface-2 hover:text-core-fg lg:hidden"
-          >
-            <X size={18} />
-          </button>
-        )}
-      </div>
-
-      {/* Menü */}
-      <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-2 py-2">
-        {varyant === 'platform' ? (
-          // Platform: sabit menü
-          PLATFORM_MENU.map((item) => (
-            <StatikSidebarOge key={item.yol} item={item} aktifYol={aktifYol} />
-          ))
-        ) : (
-          // Tenant: Genel Bakış + dinamik modüller + admin extras
-          <>
-            <StatikSidebarOge
-              item={{ ad: 'Genel Bakış', yol: '/', ikon: LayoutDashboard }}
-              aktifYol={aktifYol}
-            />
-
-            {/* Manifest modülleri (entitlement∩grant filtreli) */}
-            {moduleManifests.map((m) => (
-              <ModulGrubu
-                key={m.id}
-                manifest={m}
-                aktifYol={aktifYol}
-                abilities={abilities}
-              />
-            ))}
-
-            {/* tenant_admin ek: Kullanıcılar / Ayarlar / Oturumlar */}
-            {isTenantAdmin && (
-              <>
-                <div className="my-1 border-t border-core-border" />
-                <SidebarLink
-                  href="/kullanicilar"
-                  aktif={aktifYol.startsWith('/kullanicilar')}
-                >
-                  <Users size={18} strokeWidth={1.75} />
-                  Kullanıcılar
-                </SidebarLink>
-                <SidebarLink
-                  href="/ayarlar/profil"
-                  aktif={aktifYol.startsWith('/ayarlar')}
-                >
-                  <Settings size={18} strokeWidth={1.75} />
-                  Ayarlar
-                </SidebarLink>
-                <SidebarLink
-                  href="/oturumlar"
-                  aktif={aktifYol.startsWith('/oturumlar')}
-                >
-                  <ScrollText size={18} strokeWidth={1.75} />
-                  Oturumlar
-                </SidebarLink>
-              </>
-            )}
-          </>
-        )}
-      </nav>
-    </div>
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        'group relative flex h-[50px] items-center gap-3.5 rounded-2xl px-3 text-sm font-medium transition-colors',
+        danger
+          ? 'text-rail-sub hover:bg-core-danger/15 hover:text-core-danger'
+          : 'text-rail-sub hover:bg-white/[.06] hover:text-white',
+        collapsed && 'h-[52px] justify-center px-0',
+      )}
+    >
+      <span className="flex h-11 w-11 flex-none items-center justify-center rounded-xl">
+        {icon}
+      </span>
+      {!collapsed && <span className="flex-1 text-left">{label}</span>}
+      {collapsed && (
+        <span className="pointer-events-none absolute left-[62px] top-1/2 z-[80] -translate-y-1/2 scale-90 whitespace-nowrap rounded-lg bg-black px-2.5 py-1.5 text-xs font-semibold text-white opacity-0 shadow-pop transition-all duration-150 origin-left group-hover:scale-100 group-hover:opacity-100 group-focus-within:scale-100 group-focus-within:opacity-100">
+          {label}
+        </span>
+      )}
+    </button>
   );
 }
 
@@ -342,38 +185,75 @@ export interface SidebarProps {
 }
 
 export function Sidebar({ varyant = 'platform' }: SidebarProps) {
-  const aktifYol = usePathname() ?? '';
-  const sidebarOpen = useUiStore((s) => s.sidebarOpen);
-  const setSidebarOpen = useUiStore((s) => s.setSidebarOpen);
+  const groups = useNavGroups(varyant);
+  const collapsed = useUiStore((s) => s.sidebarCollapsed);
+  const toggleSidebarCollapsed = useUiStore((s) => s.toggleSidebarCollapsed);
+  const hydrateSidebar = useUiStore((s) => s.hydrateSidebar);
 
-  const kapat = () => setSidebarOpen(false);
+  // Kalıcı tercihi mount'ta uygula. Okuma/yazma mantığı store'da durur (store.ts);
+  // burada yalnız tetiklenir — SSR ile hydration uyumsuzluğu olmasın diye başlangıç
+  // değeri her zaman false'tur.
+  React.useEffect(() => {
+    hydrateSidebar();
+  }, [hydrateSidebar]);
+
+  async function handleLogout() {
+    await logout();
+  }
 
   return (
-    <>
-      {/* Masaüstü: sabit sol kenar */}
-      <aside className="hidden h-full w-[264px] shrink-0 lg:block">
-        <SidebarContent varyant={varyant} aktifYol={aktifYol} />
-      </aside>
-
-      {/* Mobil: drawer overlay (useUiStore.sidebarOpen) */}
-      {sidebarOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          {/* Overlay — tıklamayla kapat */}
-          <div
-            className="absolute inset-0 bg-black/50 backdrop-blur-[2px]"
-            onClick={kapat}
-            aria-hidden
-          />
-          {/* Drawer */}
-          <aside className="absolute left-0 top-0 h-full w-[264px] shadow-xl">
-            <SidebarContent
-              varyant={varyant}
-              aktifYol={aktifYol}
-              onKapat={kapat}
-            />
-          </aside>
-        </div>
+    <aside
+      className={cn(
+        'hidden h-full flex-none flex-col overflow-hidden rounded-rail bg-rail-bg py-[22px] shadow-rail transition-[width] duration-200 lg:flex',
+        collapsed ? 'w-20 px-3' : 'w-[264px] px-3.5',
       )}
-    </>
+    >
+      {/* Logo */}
+      <div className={cn('mb-[26px] flex h-11 items-center gap-3.5 px-2', collapsed && 'justify-center px-0')}>
+        <div className="flex h-11 w-11 flex-none items-center justify-center rounded-[14px] bg-core-accent-bright font-display text-[17px] font-bold text-white">
+          K
+        </div>
+        {!collapsed && (
+          <div className="flex flex-col overflow-hidden">
+            <span className="truncate font-display text-lg font-bold leading-tight text-white">
+              KodBox
+            </span>
+            <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-rail-sub">
+              {varyant === 'platform' ? 'Platform' : 'Firma'}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Nav */}
+      <nav className="flex flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden">
+        {groups.map((grup) => (
+          <RailNavItem key={grup.id} grup={grup} collapsed={collapsed} />
+        ))}
+      </nav>
+
+      {/* Footer: daralt/genişlet + çıkış */}
+      <div className="mt-auto flex flex-col gap-1 pt-3.5">
+        <RailFootButton
+          collapsed={collapsed}
+          onClick={toggleSidebarCollapsed}
+          label={collapsed ? 'Genişlet' : 'Daralt'}
+          icon={
+            collapsed ? (
+              <ChevronsRight size={22} strokeWidth={1.9} />
+            ) : (
+              <ChevronsLeft size={22} strokeWidth={1.9} />
+            )
+          }
+        />
+        <RailFootButton
+          collapsed={collapsed}
+          onClick={handleLogout}
+          label="Çıkış"
+          danger
+          icon={<LogOut size={22} strokeWidth={1.9} />}
+        />
+      </div>
+    </aside>
   );
 }

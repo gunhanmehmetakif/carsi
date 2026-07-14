@@ -1,6 +1,20 @@
 # Kodbox — Modül Standardı, Checklist & Şablon (MODULE-STANDARD.md)
 
-> Sürüm: 1.6 · Tarih: 2026-07-08 · Durum: Onay için taslak
+> Sürüm: 1.7 · Tarih: 2026-07-14 · Durum: Onay için taslak
+>
+> Revizyon 1.7: **Modül Ana Sayfası (Hub) & Nabız** bölümü eklendi (§1.18) — artık her
+> **grup** modülünün (sidebar'da >1 sayfa) bir **ana sayfası** vardır (örn. `/qr-menu`):
+> modülün nabzı (istatistik kartları) + alt sayfalarına açılan kısayollar. Navigasyon
+> böylece **iki yönlü** olur: kullanıcı modüle hem sidebar'dan hem hub'dan girer; sidebar
+> grup başlığı artık tıklanabilir bir link (hub'a gider **ve** grubu açar), chevron ise
+> yalnız açıp kapatır. Manifest'e `sidebar.anaSayfa` alanı eklendi (grup modüllerde
+> **zorunlu**, boot'ta doğrulanır). Hub'ın verisi jenerik `ModulNabizProvider` sözleşmesiyle
+> gelir — §1.14 (`ModulOzetProvider`, platform) ve §1.16 (`ModulRaporProvider`, firma-KPI
+> ama super_admin ekranı) desenlerinin **tenant ölçekli üçüncü ikizi**; kritik farkı:
+> **RLS bypass yok** (`prisma.forTenant`, `prisma.admin` yasak) ve bu yüzden **audit'e
+> yazılmaz**. Tek sayfalık modüller (Duyurular) hub'dan **muaftır**. Somut örnek: QR modülü
+> `qr-menu.nabiz.ts` + Müşteri Bulma `musteri-bulma.nabiz.ts` (kök route'u hub olduğu için
+> "Yeni Arama" formu `/musteri-bulma/yeni-arama`'ya taşındı).
 >
 > Revizyon 1.6 (gerçek hata düzeltmesi): **§1.13'e capability karakter kısıtı** eklendi.
 > `musteri-bulma` modülü eklenirken `id: "musteri-bulma"` ve action `"disari-aktar"` kullanıldı;
@@ -77,6 +91,26 @@ Manifest en az şunları ilan eder (prd.md + SCHEMA.md + FRONTEND.md ile uyumlu)
 - **Üç katman gizleme aynı yetkiyi uygular:** UI (menü/buton render), route guard, API. Yetkisiz öğe UI'da hiç görünmez; API reddeder (son söz API).
 - İç-özellik entitlement'ı kapalıysa ilgili capability hiç verilemez ve UI'da hiç görünmez.
 
+#### 1.4.1 Üçüncü kapı — modül durumu (`tenant_module.durum`)
+
+Entitlement ∩ Grant kesişiminin **üstünde**, firmanın o modüldeki durumu uygulanır. Kapı tek yerdedir: **`AbilityService`** (`can`, `getEffectiveCapabilities`, `hasModul`). `RequireCapGuard` ve modül hub'ı bunun üzerinden geçtiği için endpoint'lere ayrı kontrol serpilmez.
+
+| `tenant_module.durum` | Davranış |
+|---|---|
+| `aktif` (veya **satır yok**) | Kısıt yok — kapı entitlement'tır. Satırın yokluğu bir kısıtlama beyanı değildir. |
+| `donduruldu` | **Salt-okunur.** Okuma capability'leri geçer, **yazma capability'leri 403**. Kullanıcı hub'ı ve okuma sayfalarını görür; yazma butonları UI'da hiç basılmaz. |
+| `gizli` / `silindi` | **Tam kapalı.** Modülün hiçbir capability'si geçmez; capability'ler `/me/abilities` listesinden **düşürülür** → modül sidebar'da hiç görünmez, hub 403 verir. |
+
+**Okuma/yazma ayrımı** `@kodbox/capability`de tek yerde durur (`yazmaCapabilityMi`) — API ve web aynı kuralı kullanır, drift olmaz:
+- **Okuma:** `goruntule`, `disari_aktar` (dondurulmuş firma bile kendi verisini dışa aktarabilmelidir — veri taşınabilirliği).
+- **Yazma:** `olustur`, `duzenle`, `sil`, `yonet`, `istek` — ve **listede olmayan her aksiyon** (fail-closed: yeni bir aksiyon eklendiğinde varsayılan olarak kısıtlı tarafta kalır).
+
+`tenant_admin` grant'tan muaftır ama **modül durumundan muaf DEĞİLDİR**: dondurulmuş modülde o da yazamaz.
+
+UI tarafı: `/me/abilities` yanıtı `dondurulmusModuller: string[]` taşır; `useAbility().can/gorunur` bu modüllerin yazma capability'lerini gizler. Bu bir güvenlik katmanı değil, **tutarlılık** katmanıdır — son söz yine API'dedir (403).
+
+> **Açık soru (karar verilmedi):** Misafir yüzeyi (`PublicQrController` gibi public route'lar) yetki katmanından geçmez; dondurulmuş/gizli bir firmanın **public menüsünün** müşterilere servis edilmeye devam edip etmeyeceği ayrı bir ürün kararıdır. Bugünkü davranış: servis edilmeye **devam eder**.
+
 ### 1.5 Realtime
 - Modül, yaydığı event tiplerini manifest'te ilan eder.
 - Olaylar **yalnız ilgili firmanın odasına** yayılır (tenant izolasyonu realtime'da da). İstemcinin bildirdiği firma kimliğine güvenilmez; oda token'daki `tenant_id`'den.
@@ -115,6 +149,7 @@ Bir modülün katmanlara göre **farklı** string'i olur; bunlar karıştırılm
 | `id` (manifest) | kısa, tekil, `^[a-z][a-z0-9_]*$` — **tire yasak** (bkz. altındaki kutu) | `qr` | `duyuru` | `musteri_bulma` |
 | Klasör | `modules/<id>` veya açıklayıcı, **kebab-case serbest** | `modules/qr-menu` | `modules/duyuru` | `modules/musteri-bulma` |
 | Panel route öneki | Türkçe slug, **kebab-case serbest** | `/qr-menu` | `/duyurular` | `/musteri-bulma` |
+| Ana sayfa (hub, §1.18) | panel route önekinin **kökü**; grup modülde zorunlu | `/qr-menu` | (muaf — tek sayfa) | `/musteri-bulma` |
 | **API öneki** | `/api/v1/<api-öneki>`, **kebab-case serbest** | `/qr` | `/duyurular` | `/musteri-bulma` |
 | Misafir yol öneki | manifest `misafirYuzey.yolOneki` | `/menu` | (yok) | (yok) |
 | Capability öneki | `<id>.` | `qr.*` | `duyuru.*` | `musteri_bulma.*` |
@@ -331,6 +366,107 @@ alanlarını da otomatik gösterir (pencere/kaynak etiketiyle).
 > toplamı) görünümü döner — `kaynak="mevcut"` kotalarda toplam sayım YOKTUR (core modülün
 > tablosunu bilmediğinden), yalnız platform tavanı gösterilir.
 
+### 1.18 Modül Ana Sayfası (Hub) & Nabız
+
+Bir modüle **yalnız sidebar'dan** girilip doğrudan bir alt sayfaya düşmek yanlıştır:
+kullanıcı modülün bütününü hiç görmez. Her **grup** modülünün (sidebar'da >1 sayfa) bir
+**ana sayfası (hub)** vardır — panel route önekinin kökü (örn. `/qr-menu`,
+`/musteri-bulma`). Hub iki şey yapar:
+
+1. **Modülün nabzı** — o firmadaki güncel durum (istatistik kartları), tek istekte.
+2. **Alt sayfalara kapı** — kısayol kartları.
+
+Böylece navigasyon **iki yönlüdür**: kullanıcı modüle sidebar'dan da hub'dan da girer.
+
+**Sidebar tıklama semantiği (kanonik):** Grup başlığı bir **link**'tir — tıklanınca hem
+modülün hub'ına gider **hem** grubu açar. Chevron **ayrı bir düğmedir** (`aria-expanded`)
+— yalnız açar/kapatır, navigasyon yapmaz. Bunlar bilinçli olarak iki ayrı kontroldür: tek
+bir elemente hem "her zaman git" hem "her zaman aç/kapa" semantiğini yüklemek klavye ve
+ekran okuyucu için belirsizdir (link mi düğme mi?). Hub, `sidebar.sayfalar` içinde **ayrı
+bir "Genel Bakış" satırı olarak tekrarlanmaz** — başlığın kendisidir.
+
+**Muafiyet:** Alt sayfası olmayan **tek sayfalık** modüller (`sidebar.tip: "link"`, örn.
+Duyurular) hub'dan **muaftır** — tek sayfa zaten kendi hub'ıdır; sidebar'da düz link
+kalır ve `/duyurular` doğrudan liste sayfasıdır. Kural yalnız grup modülleri bağlar.
+
+**Manifest alanı:**
+```ts
+// ModuleSidebar'a eklenen alan:
+anaSayfa?: string;   // örn. "/qr-menu" — tip="grup" ise ZORUNLU
+```
+Hub yolu `sayfalar[]`'dan **türetilmez** (türetme güvenli değil: bir modülde kök yol
+listede hiç olmayabilir, başka bir modülde `sayfalar[0]` kök yol ama hub olmayabilir).
+Bu yüzden **açıkça ilan edilir** ve **boot'ta doğrulanır**
+(`ModulesRegistryService.validateManifests`, fail-fast):
+- `tip="grup"` ama `anaSayfa` yok → uygulama açılışta hata verir.
+- `anaSayfa` aynı zamanda `sayfalar[]` içinde de var → hata (sidebar'da aktif vurgu
+  çakışırdı: hem başlık hem alt satır aynı yolu gösterir).
+
+Bu, §1.13'teki tire/alt-çizgi hatasının doğurduğu tuzağın (manifest'te sorunsuz görünür,
+yalnız kullanımda patlar) tekrarını önlemek içindir.
+
+**Nabız sözleşmesi** (`@kodbox/module-contract`) — §1.14/§1.16'nın **tenant ölçekli üçüncü
+ikizi**:
+```ts
+interface ModulNabizIstatistik {
+  etiket: string;                          // "Bugün Garson Çağrısı"
+  deger: number | string;
+  ikon?: string;                            // lucide adı
+  sinyal?: "notr" | "iyi" | "uyari";
+  capability?: string;                      // kart bazlı ince gizleme (§1.4)
+  icOzellik?: string;
+}
+interface ModulNabizHareket {               // ops. — "bugünün randevuları" gibi
+  zaman: string; baslik: string; aciklama?: string; yol?: string;
+}
+interface ModulNabizDto {
+  istatistikler: ModulNabizIstatistik[];
+  sonHareketler?: ModulNabizHareket[];
+}
+interface ModulNabizProvider {
+  readonly modulId: string;                 // manifest id ile birebir
+  nabiz(tenantId: string): Promise<ModulNabizDto>;
+}
+```
+
+**Üç sözleşmenin farkı (karıştırılmamalı):**
+
+| | §1.14 `ModulOzetProvider` | §1.16 `ModulRaporProvider` | §1.18 `ModulNabizProvider` |
+|---|---|---|---|
+| Kimin ekranı | super_admin | super_admin | **firma kullanıcısı (kendi paneli)** |
+| Kapsam | sistem geneli (tüm firmalar) | tek firma | **tek firma (kendi firması)** |
+| DB istemcisi | `prisma.admin` (RLS **bypass**) | `prisma.admin` (RLS bypass) | **`prisma.forTenant()` (RLS'li)** |
+| Audit | **yazılır** (bypass → §1.3) | **yazılır** (bypass → §1.3) | **yazılmaz** (bypass yok) |
+| Beslediği ekran | `/admin/moduller/[id]` | `/admin/firmalar/[fid]/moduller/[mid]` | **`/<modül-route>` (hub)** |
+
+**Kurallar:**
+- Sağlayıcı **`prisma.forTenant(tenantId)`** kullanır. **`prisma.admin` bu yolda YASAKTIR** —
+  tenant izolasyonu veritabanı katmanında zorlanır, servis filtresine güvenilmez (§1.3
+  kuşak+kemer). §1.14/§1.16 bypass'lıydı çünkü onlar platform görünümüdür; bu değil.
+- **Audit'e yazılmaz.** §1.14/§1.16'daki loglama zorunluluğu **bypass'tan** doğuyordu
+  (§1.3 — "bypass yalnız loglu bağlamda"). Hub, kullanıcının kendi verisini okuduğu sıradan
+  bir tenant GET'idir; §1.7 yalnız yazma + hassas erişimi loglatır. Aksi halde her sidebar
+  tıklaması `audit_log`'a satır atardı.
+- **Yetki:** Uç, modül-seviyesi **kaba kapı** tutar (`AbilityService.hasModul` → Entitlement
+  ∩ Grant); yetkisiz ise **403** (fail-closed, boş DTO değil — §1.4: son söz API'nin).
+  **Kart bazlı ince gizleme** istemcide `visibleFor()` ile yapılır: `capability`/`icOzellik`
+  ilan eden istatistik kartı yetkisizse **DOM'a hiç basılmaz** (iç-özellik kapalıysa örn.
+  "Bugün Garson Çağrısı" kartı hiç görünmez). Üç katman (UI + route + API) hub'da da geçerli.
+- **Endpoint:** `GET /api/v1/firma/moduller/:modulId/nabiz` — tenant-app namespace'inde.
+  ⚠️ `/moduller/:id/...` **platform** (super_admin) yüzeyidir (§1.14); tenant ucu onunla
+  aynı prefix'i paylaşamaz.
+- Guard yalnız `JwtAuthGuard`'dır — **`@Roles("tenant_admin")` KULLANILMAZ**: `tenant_user`
+  da sidebar'ında gördüğü modülün hub'ına girebilmelidir. Kapı rol değil, capability'dir.
+- **Kısayollar DTO'da YOKTUR** — manifest `sidebar.sayfalar`'dan türetilir (capability
+  filtresi bedavaya gelir; backend'in panel route'larını bilmesine gerek yoktur). Sayfa
+  başına opsiyonel `ikon` alanı kısayol kartının ikonunu verir.
+- **Sağlayıcısı olmayan modül:** boş DTO döner → hub, EmptyState + kısayollar gösterir;
+  **hata değildir** (§1.14 deseni).
+- **Frontend jeneriktir:** modül başına hub iskeleti yazılmaz. Route dosyası yalnız
+  paylaşılan `ModulNabizSayfasi` bileşenini `modulId` ile render eder. Realtime: manifest'in
+  `realtimeEventler` listesinin **tamamına** abone olunur (modüle özel olay adı hub'da
+  hardcode edilmez) — herhangi bir olay gelince nabız tazelenir.
+
 ---
 
 ## BÖLÜM 2 — MODÜL CHECKLIST (zorunlu; geçilmeden "bitti" denmez)
@@ -342,6 +478,8 @@ alanlarını da otomatik gösterir (pencere/kaynak etiketiyle).
 - [ ] Manifest tüm zorunlu alanları ilan ediyor (capability, iç-özellik, menü/route, tablo+RLS, realtime event, hassas alan, dosya görünürlük, misafir yüzey, kapı).
 - [ ] `id` ve tüm capability'lerin `<kaynak>`/`<aksiyon>` segmentleri `CAPABILITY_PATTERN`'e uygun — yalnız küçük harf/rakam/alt çizgi, **tire yok** (§1.13 uyarı kutusu; aksi halde `PUT /firmalar/:id/entitlements` 422 verir).
 - [ ] Sidebar kaydı doğru (1 sayfa = link / >1 = grup); ikon DESIGN.md uyumlu.
+- [ ] Grup modülse `sidebar.anaSayfa` ilan edildi (§1.18) ve `sayfalar[]` içinde **tekrarlanmadı**; hub route dosyası `ModulNabizSayfasi` ile kuruldu. Tek sayfalık modülse muaf (gerekçe: alt sayfası yok).
+- [ ] Modül bir `ModulNabizProvider` sağlıyor (§1.18) — hub'ın nabzı doluyor; sağlayıcı `prisma.forTenant()` (RLS'li) kullanıyor, `prisma.admin` **kullanmıyor** (yoksa gerekçe: henüz gösterilecek güncel-durum verisi yok, hub boş nabız + kısayol gösterir).
 - [ ] Modül bir `ModulOzetProvider` sağlıyor (§1.14) — `/admin/moduller/[modulId]` detay ekranı otomatik doluyor (sağlamıyorsa gerekçe: örn. henüz operasyonel veri yok).
 - [ ] Firma-bazlı ayar/limit varsa `ayarSemasi` manifestte ilan edildi (§1.15) + enforcement modülün kendi servisinde uygulanıyor (yoksa gerekçe: bu modülün firma-bazlı ayarı yok).
 - [ ] Platform ayarı/kotası varsa `platformAyarSemasi`/`kotaSemasi` manifestte ilan edildi (§1.17) + enforcement `KotaService.kotaKontrolVeUyar` ile modülün kendi servisinde uygulanıyor (yoksa gerekçe: bu modülün platform ayarı/kotası yok).
@@ -383,6 +521,7 @@ alanlarını da otomatik gösterir (pencere/kaynak etiketiyle).
 - [ ] Hassas alan/şifreleme kararı verildi (yoksa "yok" diye ilan edildi).
 
 ### 2.8 Frontend & Tasarım
+- [ ] Hub sayfası (§1.18) jenerik `ModulNabizSayfasi` ile kuruldu — modüle özel iskelet **yazılmadı**; nabız kartları ve kısayollar capability'ye göre süzülüyor (yetkisiz kart/kısayol DOM'da yok).
 - [ ] Sayfalar FRONTEND.md standart iskeleti (loading/empty/error dahil).
 - [ ] DESIGN.md token'ları; renk/font uydurulmadı; light+dark kontrol.
 - [ ] Misafir yüzey (varsa): Katman 2 brand token + rate-limit/cooldown.
@@ -409,13 +548,15 @@ modules/<modul>/                 # backend (NestJS)
 ├── <modul>.service.ts           # iş mantığı (tenant guard)
 ├── <modul>.gate.ts              # dışa açılan KAPI (public interface)
 ├── <modul>.ozet.ts              # (ops.) platform Modül Özeti sağlayıcı (§1.14)
+├── <modul>.rapor.ts             # (ops.) firma-KPI sağlayıcı, super_admin ekranı (§1.16)
+├── <modul>.nabiz.ts             # (ops.) TENANT hub nabzı — RLS'li (§1.18)
 ├── dto/                         # zod/class-validator şemalar
 ├── events.ts                    # realtime event tipleri
 └── migrations/
     └── <timestamp>_<modul>_init.sql   # tablolar + FAIL-CLOSED RLS
 
 src/modules/<modul>/             # frontend (Next.js)
-├── manifest.ts                  # sidebar/route/misafir ilanı
+├── manifest.ts                  # sidebar/route/misafir ilanı (+ sidebar.anaSayfa)
 ├── pages/                       # sayfa bileşenleri (FRONTEND.md iskeleti)
 ├── components/
 ├── hooks/                       # useXQuery / useXMutation (TanStack Query)
@@ -440,7 +581,13 @@ export const manifest = {
     "<modul>.<kaynak>.sil",
   ],
   icOzellikler: [/* "<modul>.<ozellik>.*"  (yoksa boş) */],
-  sidebar: { tip: "link" | "grup", sayfalar: [/* {ad, yol, capability} */] },
+  sidebar: {
+    tip: "link" | "grup",
+    // Hub — tip="grup" ise ZORUNLU (§1.18); sayfalar[] içinde TEKRARLANMAZ.
+    // tip="link" (tek sayfalık modül) ise bulunmaz — muaf.
+    anaSayfa: "/<panel-route>",
+    sayfalar: [/* {ad, yol, capability?, icOzellik?, ikon?} */],
+  },
   tablolar: [/* "<modul>_<tablo>" — her biri fail-closed RLS */],
   realtimeEventler: [/* "<modul>.<kaynak>.<olay>" */],
   hassasAlanlar: [/* yoksa: [] (açıkça yok) */],
@@ -573,6 +720,42 @@ async olustur(dto, user) {
 // yalnız enforcement modülün kendi servisinde yazılır — §3.4.2 (firma ayarı) ile aynı desen.
 ```
 
+### 3.4.5 Modül Nabzı şablonu (§1.18 — TENANT hub sağlayıcı)
+```ts
+// <modul>.nabiz.ts — modülün ana sayfasını (hub) besler. §3.4.1'in (platform özeti)
+// tenant ikizi ama KRİTİK FARKLA: RLS bypass YOK.
+@Injectable()
+export class <Modul>NabizProvider implements ModulNabizProvider {
+  readonly modulId = "<modul>";
+  constructor(private readonly prisma: PrismaService) {}
+
+  async nabiz(tenantId: string): Promise<ModulNabizDto> {
+    const db = this.prisma.forTenant(tenantId);   // RLS'li — prisma.admin YASAK (§1.18)
+    // RLS zaten tenant'a kısıtlar; where'de tenantId tekrarına gerek yok.
+    const [a, b] = await Promise.all([
+      db.<kayit>.count({ where: { deletedAt: null } }),
+      db.<digerKayit>.count({ where: { deletedAt: null } }),
+    ]);
+    return {
+      istatistikler: [
+        { etiket: "…", deger: a, ikon: "…", capability: "<modul>.<kaynak>.<aksiyon>" },
+        // iç-özellik kapılı kart: kapalıysa UI'da HİÇ görünmez (§1.4)
+        { etiket: "…", deger: b, ikon: "…", icOzellik: "<modul>.<ozellik>.*" },
+      ],
+    };
+  }
+}
+// <modul>.module.ts: providers/exports'a ekle.
+// core/tenant-app/moduller/moduller.module.ts: modülü import et + factory'nin
+// inject listesine ekle (bu üç satır dışında hiçbir core dosyası değişmez).
+//
+// Hub route dosyası (frontend) — modüle özel iskelet YAZILMAZ:
+//   // app/(panel)/<panel-route>/page.tsx
+//   export default function <Modul>AnaSayfa() {
+//     return <ModulNabizSayfasi modulId="<modul>" />;
+//   }
+```
+
 ### 3.5 Sayfa iskeleti (frontend — FRONTEND.md ile birebir)
 ```
 PageHeader (H1 + [Aksiyon: can() ile render])
@@ -581,6 +764,8 @@ PageHeader (H1 + [Aksiyon: can() ile render])
 → useRealtime(<event>) mount/unmount
 → form: react-hook-form + zod
 ```
+> Bu iskelet **alt sayfalar** içindir. Modülün **ana sayfası (hub, §1.18)** bu iskeleti
+> elle kurmaz — jenerik `ModulNabizSayfasi` bileşeni kullanılır (bkz. §3.4.5).
 
 ### 3.6 "Bitti" tanımı
 Modül; **Bölüm 2 Checklist'in tamamı** işaretli, dışa dönük testleri geçmiş ve manifest ile self-register olmuşsa tamamlanmıştır. Aksi halde **bitmemiştir.**

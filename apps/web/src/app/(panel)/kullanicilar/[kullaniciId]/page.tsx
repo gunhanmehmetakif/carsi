@@ -258,7 +258,7 @@ export default function KullaniciGrantPage({
                                     </Badge>
                                   </TooltipTrigger>
                                   <TooltipContent>
-                                    Grant verilmiş ama firmanın entitlement'ı
+                                    Grant verilmiş ama firmanın entitlement&apos;ı
                                     kalkmış. Entitlement geri verilince aktif
                                     olur.
                                   </TooltipContent>
@@ -286,7 +286,7 @@ export default function KullaniciGrantPage({
                                   </span>
                                 </TooltipTrigger>
                                 <TooltipContent>
-                                  Firmanın bu yetki için entitlement'ı yok;
+                                  Firmanın bu yetki için entitlement&apos;ı yok;
                                   verilemez.
                                 </TooltipContent>
                               </Tooltip>

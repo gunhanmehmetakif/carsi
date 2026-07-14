@@ -107,15 +107,6 @@ export default function AyarlarProfilPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profil, form]);
 
-  function resetLogoSecimi() {
-    setLogoDosya(null);
-    if (logoOnizleme && logoOnizleme.startsWith("blob:")) {
-      URL.revokeObjectURL(logoOnizleme);
-    }
-    setLogoOnizleme(profil?.logoUrl ?? null);
-    if (logoInputRef.current) logoInputRef.current.value = "";
-  }
-
   function logoSec(e: ChangeEvent<HTMLInputElement>) {
     const dosya = e.target.files?.[0];
     if (!dosya) return;

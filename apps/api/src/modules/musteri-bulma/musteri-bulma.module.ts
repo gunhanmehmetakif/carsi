@@ -12,6 +12,7 @@ import { MusteriBulmaService } from "./musteri-bulma.service";
 import { MusteriBulmaWorker } from "./musteri-bulma.worker";
 import { MusteriBulmaOzetProvider } from "./musteri-bulma.ozet";
 import { MusteriBulmaRaporProvider } from "./musteri-bulma.rapor";
+import { MusteriBulmaNabizProvider } from "./musteri-bulma.nabiz";
 import { MusteriBulmaGate } from "./musteri-bulma.gate";
 
 @Module({
@@ -21,8 +22,14 @@ import { MusteriBulmaGate } from "./musteri-bulma.gate";
     MusteriBulmaWorker,
     MusteriBulmaOzetProvider,
     MusteriBulmaRaporProvider,
+    MusteriBulmaNabizProvider,
     MusteriBulmaGate,
   ],
-  exports: [MusteriBulmaOzetProvider, MusteriBulmaRaporProvider, MusteriBulmaGate],
+  exports: [
+    MusteriBulmaOzetProvider,
+    MusteriBulmaRaporProvider,
+    MusteriBulmaNabizProvider,
+    MusteriBulmaGate,
+  ],
 })
 export class MusteriBulmaModule {}

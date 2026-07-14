@@ -15,7 +15,6 @@ import {
   useEffect,
   useState,
   type ComponentType,
-  type ReactNode,
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
@@ -24,7 +23,7 @@ import { Building2, ExternalLink, AlertCircle, Users } from "lucide-react";
 
 import { firmaApi } from "@/lib/api/endpoints";
 import { queryKeys } from "@/lib/query/keys";
-import { visibleFor } from "@kodbox/capability";
+import { useAbility } from "@/lib/ability";
 import { useAuthStore } from "@/lib/store";
 import { useRealtime } from "@/lib/realtime";
 import { moduleManifests } from "@/lib/manifests";
@@ -71,7 +70,7 @@ function SafeLanding() {
 // ── Firma Genel Bakış İçeriği ─────────────────────────────────────────────────
 
 function FirmaGenelBakisContent() {
-  const abilities = useAuthStore((s) => s.abilities);
+  const ability = useAbility();
   const currentUser = useAuthStore((s) => s.currentUser);
   const isTenantAdmin = currentUser?.role === "tenant_admin";
   const queryClient = useQueryClient();
@@ -92,11 +91,12 @@ function FirmaGenelBakisContent() {
     });
   });
 
-  // Entitlement ∩ Grant filtreli modüller (joker manifest cap'i + simetrik visibleFor)
+  // Entitlement ∩ Grant + modül durumu filtreli modüller (ability.gorunur: joker
+  // manifest cap'i simetrik eşleşir, dondurulmuş modülün yazma cap'i düşer)
   const accessibleModules = moduleManifests.filter((m) =>
     m.sidebar.sayfalar.some((p) => {
       const cap = p.capability ?? p.icOzellik;
-      return cap ? visibleFor(abilities, cap) : true;
+      return cap ? ability.gorunur(cap) : true;
     }),
   );
 
@@ -186,10 +186,12 @@ function FirmaGenelBakisContent() {
           </h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {accessibleModules.map((mod) => {
-              const firstPage = mod.sidebar.sayfalar[0];
+              // Modülün ana sayfası (hub, §1.18) varsa oraya; yoksa (tek sayfalık
+              // modül — hub'dan muaf) ilk sayfasına.
+              const hedef = mod.sidebar.anaSayfa ?? mod.sidebar.sayfalar[0]?.yol;
               const visibleCount = mod.sidebar.sayfalar.filter((p) => {
                 const cap = p.capability ?? p.icOzellik;
-                return cap ? visibleFor(abilities, cap) : true;
+                return cap ? ability.gorunur(cap) : true;
               }).length;
 
               return (
@@ -212,7 +214,7 @@ function FirmaGenelBakisContent() {
                       size="sm"
                       className="h-auto gap-1.5 p-0 text-sm"
                     >
-                      <Link href={firstPage?.yol ?? "/"}>
+                      <Link href={hedef ?? "/"}>
                         <ExternalLink
                           className="h-3.5 w-3.5"
                           strokeWidth={1.75}

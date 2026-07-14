@@ -171,7 +171,7 @@ pnpm --filter api create-admin --email=ben@kodbox.com.tr --ad="Mehmet Akif"
 | POST | `/auth/reset` | token | Yeni şifre |
 | POST | `/auth/setup` | davet token | Kurulum: ilk şifre |
 | GET | `/me` | girişli | Profil + rol + tenant |
-| GET | `/me/abilities` | girişli | Efektif capability listesi |
+| GET | `/me/abilities` | girişli | Efektif capability listesi + `dondurulmusModuller` (salt-okunur modül id'leri — MODULE-STANDARD §1.4.1) |
 | PATCH | `/me/profil` | girişli | Ad, profil resmi |
 | POST | `/me/sifre` | girişli | Şifre değiştir |
 | GET | `/me/oturumlar` | girişli | Aktif session'lar |
@@ -218,6 +218,7 @@ pnpm --filter api create-admin --email=ben@kodbox.com.tr --ad="Mehmet Akif"
 | GET/PATCH/DELETE | `/kullanicilar/:id` | tenant_admin |
 | GET/PUT | `/kullanicilar/:id/grants` | tenant_admin; **yalnız entitlement dahilinde** |
 | GET/PATCH | `/firma/profil` | tenant_admin; logo/ad |
+| GET | `/firma/moduller/:modulId/nabiz` | girişli (rol değil **capability** kapısı: `AbilityService.hasModul` → modülde hiç yetkisi yoksa 403). Modül ana sayfasının (hub) nabzı — MODULE-STANDARD §1.18. **RLS'li okuma** (`prisma.admin` yasak) → audit'e yazılmaz. Sağlayıcısı olmayan modül boş nabız döner (hata değil). |
 
 **Modül: QR (örnek — capability'li)**
 | Method | Path | Cap |

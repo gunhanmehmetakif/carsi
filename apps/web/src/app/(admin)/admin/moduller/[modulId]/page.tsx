@@ -567,7 +567,7 @@ export default function ModulDetayPage() {
             {/* Capability'ler */}
             <div>
               <p className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-core-muted">
-                Capability'ler ({detay.capabilities.length})
+                Capability&apos;ler ({detay.capabilities.length})
               </p>
               {detay.capabilities.length === 0 ? (
                 <p className="text-sm text-core-muted">—</p>

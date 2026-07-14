@@ -530,10 +530,21 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     return this.toMeDto(user);
   }
 
-  /** GET /me/abilities */
-  async getAbilities(user: CurrentUser): Promise<{ capabilities: string[] }> {
-    const capabilities = await this.abilityService.getEffectiveCapabilities(user);
-    return { capabilities };
+  /**
+   * GET /me/abilities — efektif capability'ler + salt-okunur (dondurulmuş) modüller.
+   *
+   * Gizli/silindi modüllerin capability'leri `getEffectiveCapabilities` içinde zaten
+   * düşürülür; dondurulmuş modüller ise istemcinin yazma butonlarını gizleyebilmesi
+   * için ayrıca bildirilir (MODULE-STANDARD §1.4 üç katmanlı gizleme).
+   */
+  async getAbilities(
+    user: CurrentUser,
+  ): Promise<{ capabilities: string[]; dondurulmusModuller: string[] }> {
+    const [capabilities, dondurulmusModuller] = await Promise.all([
+      this.abilityService.getEffectiveCapabilities(user),
+      this.abilityService.dondurulmusModuller(user),
+    ]);
+    return { capabilities, dondurulmusModuller };
   }
 
   /** PATCH /me/profil */

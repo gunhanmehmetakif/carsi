@@ -30,11 +30,27 @@ export interface ModuleSidebarSayfa {
    * örn. "qr.garson_cagri.*" (prd.md iç-özellik toggle).
    */
   icOzellik?: string;
+  /**
+   * lucide-react ikon adı (ops.) — modül ana sayfasındaki (hub, §1.18) kısayol
+   * kartında kullanılır. Yoksa modülün kendi ikonuna düşülür.
+   */
+  ikon?: string;
 }
 
 export interface ModuleSidebar {
   tip: ModuleSidebarTip;
   sayfalar: ModuleSidebarSayfa[];
+  /**
+   * Modülün ana sayfası — hub route'u (MODULE-STANDARD §1.18), örn. "/qr-menu".
+   *
+   * `tip: "grup"` modüllerde **ZORUNLU** (boot'ta doğrulanır — bkz.
+   * `ModulesRegistryService.onModuleInit`). `tip: "link"` modüllerde bulunmaz:
+   * tek sayfalı modül zaten kendi hub'ıdır (§1.18 muafiyeti).
+   *
+   * `sayfalar[].yol`'un hiçbiriyle aynı OLAMAZ — sidebar'da hub başlığın kendisi,
+   * sayfalar ise alt satırlardır; aynı yol iki yerde olursa aktif vurgu çakışır.
+   */
+  anaSayfa?: string;
 }
 
 /**
@@ -219,4 +235,67 @@ export interface ModulRaporProvider {
   readonly modulId: string;
   /** O firmanın güncel-durum domain KPI'ları (tenant'a filtreli, salt-okunur). */
   firmaKpi(tenantId: string): Promise<ModulRaporKpi[]>;
+}
+
+/**
+ * Modül Nabzı — TENANT ölçekli sağlayıcı sözleşmesi
+ * (MODULE-STANDARD.md §1.18 "Modül Ana Sayfası (Hub) & Nabız").
+ *
+ * `ModulOzetProvider`in (§1.14 — platform geneli) ve `ModulRaporProvider`in
+ * (§1.16 — firma-ölçekli ama super_admin ekranı için) **ÜÇÜNCÜ İKİZİ**: bu
+ * sözleşme yalnız tenant kullanıcısının KENDİ panelindeki modül ana sayfasını
+ * (hub) besler.
+ *
+ * ⚠️ Kritik fark: §1.14/§1.16 platform görünümü olduğu için `prisma.admin`
+ * (RLS bypass) kullanır ve bu yüzden audit'e yazılır. Bu sözleşme tenant'ın
+ * kendi verisini okur → **RLS'li istemci** (`prisma.forCurrentTenant()`)
+ * zorunludur, `prisma.admin` YASAKTIR; bypass olmadığı için audit'e yazılmaz
+ * (sıradan bir tenant okuması — §1.7 yalnız yazma/hassas erişimi loglatır).
+ */
+export interface ModulNabizIstatistik {
+  /** Overline etiket, örn. "Bugünkü garson çağrısı". */
+  etiket: string;
+  deger: number | string;
+  /** lucide-react ikon adı (DESIGN.md §8.1). */
+  ikon?: string;
+  /** Semantic renk sinyali — StatCard tonunu belirler. */
+  sinyal?: "notr" | "iyi" | "uyari";
+  /**
+   * Bu kartı görebilmek için gereken capability (varsa) — `ModuleSidebarSayfa`
+   * ile aynı desen. Üç katmanlı gizleme (§1.4) hub'da da geçerlidir: sunucu
+   * yalnız "modül var mı" kapısını tutar (kaba), kart bazlı ince gizleme
+   * istemcide `visibleFor()` ile yapılır.
+   */
+  capability?: string;
+  /** İç-özellik entitlement'ı (varsa), örn. "qr.garson_cagri.*". */
+  icOzellik?: string;
+}
+
+/** Hub'daki opsiyonel "son hareketler" satırı (örn. bugünün randevuları). */
+export interface ModulNabizHareket {
+  /** ISO zaman damgası. */
+  zaman: string;
+  baslik: string;
+  aciklama?: string;
+  /** Tıklanınca gidilecek panel route'u (ops.). */
+  yol?: string;
+}
+
+export interface ModulNabizDto {
+  istatistikler: ModulNabizIstatistik[];
+  sonHareketler?: ModulNabizHareket[];
+}
+
+/**
+ * Modülün tenant (firma paneli) nabzını sağlayan sözleşme.
+ *
+ * Kısayollar bu DTO'da **yoktur** — hub kısayolları manifest'in
+ * `sidebar.sayfalar` listesinden türetilir (capability filtresi bedavaya gelir).
+ * Backend'in panel route'larını bilmesine gerek yoktur.
+ */
+export interface ModulNabizProvider {
+  /** Manifest id ile birebir eşleşir (örn. "qr", "duyuru"). */
+  readonly modulId: string;
+  /** O firmanın nabzı — RLS'li istemci ile, salt-okunur. */
+  nabiz(tenantId: string): Promise<ModulNabizDto>;
 }

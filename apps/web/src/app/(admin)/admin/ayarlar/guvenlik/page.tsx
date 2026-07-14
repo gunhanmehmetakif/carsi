@@ -391,7 +391,7 @@ export default function AdminAyarlarGuvenlikPage() {
                       disabled={kaldirPending}
                     >
                       {kaldirPending ? <Spinner className="h-4 w-4" /> : null}
-                      2FA'yı Kaldır
+                      2FA&apos;yı Kaldır
                     </Button>
                   </div>
                 </div>

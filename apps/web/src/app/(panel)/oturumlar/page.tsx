@@ -26,7 +26,6 @@ import { PageHeader } from "@/components/core/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Separator } from "@/components/ui/separator";
 import { ConfirmDialog } from "@/components/core/ConfirmDialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { OturumDto } from "@kodbox/shared-types";

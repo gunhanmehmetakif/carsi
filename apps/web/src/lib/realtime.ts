@@ -100,3 +100,34 @@ export function useRealtime(
     };
   }, [socket, event]);
 }
+
+/**
+ * Birden çok event'e tek abonelik — `useRealtime`'ın çoğul hali.
+ *
+ * Modül ana sayfası (hub) manifest'in `realtimeEventler` listesinin TAMAMINA abone
+ * olur (MODULE-STANDARD §1.18): hangi olay gelirse gelsin nabız yeniden çekilir.
+ * Bunu `events.map(e => useRealtime(e, h))` ile yapamayız — React hook'ları döngüde
+ * çağrılamaz (hook sayısı render'lar arası sabit olmalı).
+ */
+export function useRealtimeMany(
+  events: string[],
+  handler: (...args: unknown[]) => void,
+): void {
+  const socket = useSocket();
+  const handlerRef = useRef(handler);
+  handlerRef.current = handler;
+
+  // Manifest verisi statiktir ama çağıran her render'da yeni bir dizi literali
+  // geçebilir → efekti içerikten türetilen stabil bir anahtara bağla.
+  const anahtar = events.join(',');
+
+  useEffect(() => {
+    if (!socket) return;
+    const liste = anahtar ? anahtar.split(',') : [];
+    const wrapped = (...args: unknown[]) => handlerRef.current(...args);
+    liste.forEach((e) => socket.on(e, wrapped));
+    return () => {
+      liste.forEach((e) => socket.off(e, wrapped));
+    };
+  }, [socket, anahtar]);
+}

@@ -20,9 +20,19 @@ export interface MeDto {
  * GET /me/abilities — efektif capability listesi (Entitlement ∩ Grant).
  * Sunucuda her istekte hesaplanır; token'a gömülmez (prd.md).
  * platform_admin için ["*"] gelebilir (motor dışı; tüm platform yetkisi).
+ *
+ * Modül durumu (MODULE-STANDARD §1.4) burada da yansır:
+ *   - gizli/silindi modüllerin capability'leri `capabilities` içinde HİÇ GELMEZ
+ *     (UI o modülü tamamen görmez).
+ *   - donduruldu modüllerin capability'leri gelir (okuma sayfaları görünmeli), ama
+ *     modül id'si `dondurulmusModuller`da listelenir → istemci o modülün YAZMA
+ *     capability'lerini gizler. Sunucu zaten yazmayı 403'ler; bu yalnız butonun
+ *     hiç basılmaması içindir (üç katmanlı gizleme).
  */
 export interface AbilitiesDto {
   capabilities: string[];
+  /** Salt-okunur (dondurulmuş) modüllerin id listesi. */
+  dondurulmusModuller: string[];
 }
 
 /** PATCH /me/profil. */

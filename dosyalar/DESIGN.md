@@ -132,6 +132,26 @@ Tüm renkler kesin hex. Kontrast oranları WCAG 2.1 relative-luminance formülü
 | `--core-warn` `#FBBF24` / `#0F1115` | **11.5:1** | ✅ AAA |
 | `--core-danger` `#F87171` / `#0F1115` | **7.0:1** | ✅ AA |
 
+### 2.3 Rail — Sol navigasyon + mobil alt bar (her iki temada da koyu)
+
+Sidebar (masaüstü, yüzen "rail") ve BottomNav (mobil, altta yüzen hap) **temadan bağımsız koyu** kalır —
+Light/Dark toggle Core zemini değiştirir, rail değişmez (tasarım kararı: navigasyon her zaman
+sabit bir kimlik taşısın). Bkz. `apps/web/src/app/globals.css`.
+
+| Rol | Token | Light | Dark | Notlar |
+|---|---|---|---|---|
+| Rail zemini | `--rail-bg` | `#1A1420` | `#14121A` | Sidebar + BottomNav arka planı |
+| Aktif ikon zemini | `--rail-active` | `rgba(126,63,160,.32)` | (aynı) | İkon-tile arkası, aktif öğe |
+| Aktif ikon rengi | `--rail-ico` | `#C2A3E6` | (aynı) | |
+| Pasif metin/ikon | `--rail-muted` | `rgba(255,255,255,.5)` | (aynı) | |
+| Alt-seviye metin | `--rail-sub` | `rgba(255,255,255,.42)` | (aynı) | Akordeon alt link, footer label |
+| Rail gölgesi | `--shadow-rail` | `0 20px 48px -12px rgba(26,20,32,.45)` | `0 20px 48px -12px rgba(0,0,0,.6)` | |
+| Tooltip/pop gölgesi | `--shadow-pop` | `0 12px 32px rgba(16,24,40,.16)` | (aynı) | Daraltılmış rail tooltip'i |
+| Rail köşe yarıçapı | `--r-rail` | `30px` | (aynı) | Yapısal — §7 ölçeğine ek, yalnız rail'e özel |
+
+BottomNav'ın kayan aktif gösterge dairesi `#fff` (sabit, her iki temada), üzerindeki aktif ikon rengi
+`--core-accent-bright` (`#7E3FA0` — iki temada da aynı, "solid" marka moru).
+
 ---
 
 ## 3. Renk Paleti — Tenant-Branded (override edilebilir token'lar + örnek)
@@ -277,18 +297,42 @@ Kurumsal ciddiyet ↔ modern yumuşaklık dengesi. Her iki katmanda **sabit**:
 
 Tüm bileşenler Light/Dark farkıyla. Üç kullanıcı tipi de **aynı** bileşenleri görür; sadece yetkiye göre farklı modüller listelenir.
 
-### 8.1 Sol Navigasyon (Sidebar)
-- Genişlik 264px (daraltılmış 64px ikon-only). Zemin: Light `--core-surface` / Dark `--core-surface`. Sağ kenarlık `--core-border`.
-- **Pasif öğe:** metin `--core-muted`, ikon 18px stroke 1.75 monoline, `currentColor`.
-- **Hover:** zemin `--core-surface-2` (light) / `#20242C` (dark), metin `--core-fg`.
-- **Aktif:** zemin `--core-accent-soft`, metin `--core-accent`, sol kenarda 3px `--core-accent` indikatör (radius-full), ikon accent renginde.
-- Grup başlıkları: 12px overline, `--core-muted`, 0.08em tracking.
-- Yetki ayrımı: `platform_admin` ek "Platform" grubu görür; `tenant_user` salt-okunur modülleri görür — görsel dil aynı, sadece liste değişir.
+### 8.1 Sol Navigasyon (Sidebar) — koyu "rail"
+
+Masaüstü (`≥lg`): yüzen, yuvarlatılmış koyu rail — kabuğun geri kalanından `p-3`/`p-6` boşlukla ayrılır
+(kart gibi "yüzer"), `bg-rail-bg`, `rounded-rail` (30px), `shadow-rail` (bkz. §2.3). Sabit sağ kenarlık
+YOK artık (sıfır-boşluklu bitişik panel yerine yüzen kart).
+
+- **Genişlik:** 264px ↔ 80px (daraltılabilir, footer'daki "Daralt/Genişlet" ile; tercih
+  `localStorage` ile kalıcı). Daraltılmışken yalnız ikon + hover'da tooltip.
+- **Nav öğesi:** 50px yükseklik (daraltılmışken 52px), 44×44 ikon-tile (`--radius: 12px`), gap 14px,
+  label 14/600.
+- **Pasif öğe:** metin/ikon `--rail-muted`.
+- **Hover:** zemin `rgba(255,255,255,.06)`, metin beyaz.
+- **Aktif:** metin beyaz, ikon-tile zemini `--rail-active`, ikon rengi `--rail-ico`. Sol şerit
+  indikatör YOK (Core panelin aksine — rail'de vurgu ikon-tile ile yapılır).
+- **Akordeon (çok sayfalı modül/bölüm):** başlık = hub linki (ayrı kontrol) + ayrı chevron
+  butonu (aç/kapa) — aynı kontrole "git" ve "aç/kapa" semantiğini yükleme (a11y). Alt liste: sol
+  1.5px `rgba(255,255,255,.1)` kenarlık, girinti 34px, alt link 13.5/500 `--rail-sub` → aktifte
+  zemin `--rail-active` + metin `--rail-ico` + 600.
+- **Footer:** "Daralt/Genişlet" + "Çıkış" (ikon+label, daraltılmışken yalnız ikon+tooltip).
+- Yetki ayrımı: `platform_admin` platform menüsünü görür; `tenant_user`/`tenant_admin` manifest
+  modülleri (entitlement∩grant filtreli) + `tenant_admin` ek Kullanıcılar/Ayarlar/Oturumlar görür —
+  görsel dil aynı, yalnız liste değişir (bkz. `@/lib/nav-groups`, tek kaynak).
+
+**Mobil (`<lg`):** Sidebar tamamen gizlenir; yerine altta yüzen koyu hap **BottomNav** gelir —
+`bg-rail-bg`, `rounded-full`, `shadow-rail`, sabit alt-orta (`fixed`). Kayan beyaz (`#fff`) aktif
+gösterge dairesi (48px) aktif ikonun altına kayar (`transition: left`); öğeler sığmazsa bar
+yatay kaydırılır (`overflow-x-auto`, scrollbar gizli). Yalnız üst-seviye öğeler; akordeonlu bir
+öğeye dokununca modülün/bölümün **hub** sayfasına gidilir (alt sayfalara masaüstü rail'den ya da
+modülün hub kartlarından erişilir).
 
 ### 8.2 Üst Bar (Topbar)
 - Yükseklik 56px, zemin `--core-surface`, alt kenarlık `--core-border`.
-- Sol: breadcrumb (`--core-muted` → aktif `--core-fg`). Sağ: arama, tema toggle, bildirim zili (badge: `--core-danger` nokta), kullanıcı avatarı + rol etiketi (badge).
+- Sol: breadcrumb (`--core-muted` → aktif `--core-fg`). Sağ: tema toggle, bildirim zili (badge:
+  `--core-danger` nokta), kullanıcı avatarı + rol etiketi (badge).
 - Sticky; dark'ta alt kenarlık `rgba(255,255,255,.08)`.
+- Mobil hamburger **yok** — mobil gezinme BottomNav'da (§8.1), Topbar'da açılacak bir drawer kalmadı.
 
 ### 8.3 Veri Tablosu
 - Başlık satırı: zemin `--core-surface-2`, metin 12px caption, `--core-muted`, sıralanabilir kolonlarda hover'da ok ikonu belirir (aktif sıralamada `--core-accent`).
@@ -300,6 +344,9 @@ Tüm bileşenler Light/Dark farkıyla. Üç kullanıcı tipi de **aynı** bileş
 ### 8.4 İstatistik Kartı (Stat widget)
 - `--core-surface`, `--radius-md`, 1px `--core-border`, gölge yok (dark'ta da yok; ayrım kenarlıkla).
 - Yapı: 12px overline etiket (`--core-muted`) → 28–32px değer (Geist Mono, `--core-fg`) → trend satırı (↑ `--core-success` / ↓ `--core-danger`, yanında soluk karşılaştırma metni).
+- **`ikon` (ops.)**: etiketin solunda 16px lucide ikonu, `strokeWidth 1.75`. Kimlik/tanım içindir (hangi metrik), süsleme değil — kart zaten kendi kutusundadır, ikon ayrı bir tile/zemin ALMAZ.
+- **`sinyal` (ops.)** — `notr` (varsayılan) | `iyi` | `uyari`: metriğin **anlık durum tonu**. Yalnız **ikon + değer rengini** değiştirir (`notr` → `--core-fg` (ikon `--core-muted`), `iyi` → `--core-success`, `uyari` → `--core-warn`). Zemine, kenarlığa veya gölgeye **dokunmaz**.
+- ⚠️ `sinyal` ile `trend` **ayrı kavramlardır, birbirinin yerine kullanılmaz**: `trend` bir **değişim yönü/miktarıdır** (geçen aya göre +%5 → trend satırı ve ok); `sinyal` ise **anlık durumdur** (bekleyen 3 çağrı var → dikkat). Bir metrik ikisini birden taşıyabilir. "Bekleyen çağrı > 0" bir **düşüş trendi değildir** — `sinyal: uyari`dir.
 - ⚠️ Sol renkli border + radius kombinasyonu (AI-tile klişesi) **kullanılmaz**.
 
 ### 8.5 Durum Etiketi / Badge

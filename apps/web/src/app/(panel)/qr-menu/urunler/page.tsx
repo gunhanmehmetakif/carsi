@@ -67,7 +67,6 @@ import { apiUpload } from '@/lib/api/client';
 import { queryKeys } from '@/lib/query/keys';
 import { useAbility } from '@/lib/ability';
 import { useRealtime } from '@/lib/realtime';
-import { cn } from '@/lib/utils';
 import { ImageCropDialog } from '@/components/qr/ImageCropDialog';
 
 // ── Tipler ───────────────────────────────────────────────────────────────────

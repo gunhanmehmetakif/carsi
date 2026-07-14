@@ -258,7 +258,7 @@ export default function AdminEpostaSablonDuzenle() {
                 <div>
                   <CardTitle className="text-base">HTML Gövde</CardTitle>
                   <CardDescription className="mt-0.5 text-xs">
-                    Tam HTML e-posta içeriği. Placeholder'lar gönderim sırasında değiştirilir.
+                    Tam HTML e-posta içeriği. Placeholder&apos;lar gönderim sırasında değiştirilir.
                   </CardDescription>
                 </div>
                 <Button
@@ -308,7 +308,7 @@ export default function AdminEpostaSablonDuzenle() {
               <CardHeader className="pb-3">
                 <div className="flex items-center gap-2">
                   <Tag className="h-4 w-4 text-core-muted" />
-                  <CardTitle className="text-sm">Kullanılabilir Placeholder'lar</CardTitle>
+                  <CardTitle className="text-sm">Kullanılabilir Placeholder&apos;lar</CardTitle>
                 </div>
               </CardHeader>
               <CardContent>
@@ -320,7 +320,7 @@ export default function AdminEpostaSablonDuzenle() {
                   ))}
                 </div>
                 <p className="mt-2 text-xs text-core-muted">
-                  Yukarıdaki placeholder'ları konu ve HTML gövdede kullanabilirsiniz.
+                  Yukarıdaki placeholder&apos;ları konu ve HTML gövdede kullanabilirsiniz.
                   Gönderim sırasında gerçek değerlerle değiştirilir.
                 </p>
               </CardContent>

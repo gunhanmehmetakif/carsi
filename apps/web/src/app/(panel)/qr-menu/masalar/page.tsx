@@ -19,7 +19,6 @@ import {
   Plus,
   MoreHorizontal,
   Trash2,
-  LayoutGrid,
   Download,
   Printer,
   ExternalLink,

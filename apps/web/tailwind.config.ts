@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import tailwindcssAnimate from "tailwindcss-animate";
 
 /**
  * Tailwind teması DESIGN.md token'larına bağlanır (renk/font UYDURMA — CLAUDE.md).
@@ -33,11 +34,23 @@ const config: Config = {
           danger: "var(--core-danger)",
           "danger-soft": "var(--core-danger-soft)",
         },
+        rail: {
+          bg: "var(--rail-bg)",
+          active: "var(--rail-active)",
+          ico: "var(--rail-ico)",
+          muted: "var(--rail-muted)",
+          sub: "var(--rail-sub)",
+        },
       },
       borderRadius: {
         sm: "6px", // --radius-sm
         md: "10px", // --radius-md
         lg: "16px", // --radius-lg
+        rail: "var(--r-rail)",
+      },
+      boxShadow: {
+        rail: "var(--shadow-rail)",
+        pop: "var(--shadow-pop)",
       },
       fontFamily: {
         display: ["var(--font-display)"],
@@ -58,7 +71,7 @@ const config: Config = {
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [tailwindcssAnimate],
 };
 
 export default config;

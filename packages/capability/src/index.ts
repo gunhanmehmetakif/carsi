@@ -111,6 +111,40 @@ export function grantsAnyUnder(
 }
 
 /**
+ * Bir capability'nin modül id'si — formatın ilk segmenti (`<modül>.<kaynak>.<aksiyon>`).
+ * Registry reconcile'ın "firma modüle sahip = entitlement'ın ilk segmenti modül id'sine
+ * eşit" konvansiyonuyla aynı kural (SCHEMA.md §2.5).
+ */
+export function modulIdOf(cap: Capability): string {
+  return cap.split(".")[0];
+}
+
+/**
+ * Salt-okunur aksiyonlar. Bu kümede OLMAYAN her aksiyon YAZMA sayılır — bilinmeyen
+ * ya da joker (`*`) aksiyon dahil (fail-closed; yeni bir aksiyon eklendiğinde
+ * varsayılan olarak kısıtlı tarafta kalır).
+ *
+ * `disari_aktar` bilinçli olarak OKUMA'dır: modülü dondurulmuş bir firma bile kendi
+ * verisini dışa aktarabilmelidir (veri taşınabilirliği).
+ */
+export const OKUMA_AKSIYONLARI: ReadonlySet<string> = new Set([
+  "goruntule",
+  "disari_aktar",
+]);
+
+/**
+ * Bu capability bir YAZMA işlemi mi? (`<modül>.<kaynak>.<aksiyon>` → aksiyon bakılır.)
+ *
+ * Dondurulmuş modül (tenant_module.durum = 'donduruldu') salt-okunurdur: okuma
+ * capability'leri geçer, yazma capability'leri reddedilir. Kural burada, saf pakette
+ * durur ki API (AbilityService) ve web (useAbility) aynı mantığı kullansın — drift olmaz.
+ */
+export function yazmaCapabilityMi(cap: Capability): boolean {
+  const aksiyon = cap.split(".")[2];
+  return aksiyon === undefined || !OKUMA_AKSIYONLARI.has(aksiyon);
+}
+
+/**
  * Bir menü/UI öğesinin görünür olup olmadığını simetrik biçimde kontrol eder.
  *
  * Hem `capOrPattern` hem de her bir `ability` joker içerebilir; hangi tarafın

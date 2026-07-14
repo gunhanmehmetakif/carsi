@@ -5,8 +5,7 @@ import { cn } from "@/lib/utils";
  * Input — DESIGN.md §8.7.
  * Focus ring: core-accent. Hata için className prop'u (border-core-danger vb.).
  */
-export interface InputProps
-  extends React.InputHTMLAttributes<HTMLInputElement> {}
+export type InputProps = React.InputHTMLAttributes<HTMLInputElement>;
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
   ({ className, type, ...props }, ref) => (

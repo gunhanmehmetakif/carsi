@@ -11,6 +11,7 @@ export const qrMenuManifest: ModuleManifest = {
   id: 'qr',
   ad: 'QR Menü',
   ikon: 'qr-code',
+  aciklama: 'Dijital menü modülünüzün günlük durumu.',
   capabilities: [
     'qr.kategori.yonet',
     'qr.urun.olustur',
@@ -23,31 +24,37 @@ export const qrMenuManifest: ModuleManifest = {
   icOzellikler: ['qr.garson_cagri.*'],
   sidebar: {
     tip: 'grup',
+    anaSayfa: '/qr-menu', // hub — grup modüllerde zorunlu (MODULE-STANDARD §1.18)
     sayfalar: [
       {
         ad: 'Kategoriler',
         yol: '/qr-menu/kategoriler',
         capability: 'qr.kategori.yonet',
+        ikon: 'tag',
       },
       {
         ad: 'Ürünler',
         yol: '/qr-menu/urunler',
         capability: 'qr.urun.*',
+        ikon: 'shopping-bag',
       },
       {
         ad: 'Masalar',
         yol: '/qr-menu/masalar',
         capability: 'qr.masa.yonet',
+        ikon: 'layout-grid',
       },
       {
         ad: 'Garson Çağrı',
         yol: '/qr-menu/garson-cagri',
         icOzellik: 'qr.garson_cagri.*',
+        ikon: 'bell',
       },
       {
         ad: 'Ayarlar',
         yol: '/qr-menu/ayarlar',
         capability: 'qr.ayarlar.yonet',
+        ikon: 'settings',
       },
     ],
   },

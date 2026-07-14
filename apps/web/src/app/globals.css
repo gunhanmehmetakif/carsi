@@ -38,6 +38,16 @@
   --core-warn-soft: #fbf0e2;
   --core-danger: #dc2626;
   --core-danger-soft: #fcebeb;
+
+  /* Rail (koyu, yüzen sidebar + mobil bottom-nav) — tasarim-testleri/06-platform-tek-sidebar.html */
+  --rail-bg: #1a1420;
+  --rail-active: rgba(126, 63, 160, 0.32);
+  --rail-ico: #c2a3e6;
+  --rail-muted: rgba(255, 255, 255, 0.5);
+  --rail-sub: rgba(255, 255, 255, 0.42);
+  --shadow-rail: 0 20px 48px -12px rgba(26, 20, 32, 0.45);
+  --shadow-pop: 0 12px 32px rgba(16, 24, 40, 0.16);
+  --r-rail: 30px;
 }
 
 [data-theme="dark"] {
@@ -60,6 +70,10 @@
   --core-warn-soft: #2a2113;
   --core-danger: #f87171;
   --core-danger-soft: #2a1717;
+
+  /* Rail dark'ta biraz daha koyu (tasarım dosyası satır 34); diğer rail token'ları aynı kalır */
+  --rail-bg: #14121a;
+  --shadow-rail: 0 20px 48px -12px rgba(0, 0, 0, 0.6);
 }
 
 @layer base {

@@ -34,6 +34,7 @@ export const manifest: ModuleManifest = {
 
   sidebar: {
     tip: "grup", // >1 sayfa → açılır grup (MODULE-STANDARD §1.2)
+    anaSayfa: "/qr-menu", // hub — grup modüllerde zorunlu (MODULE-STANDARD §1.18)
     sayfalar: [
       {
         ad: "Kategoriler",

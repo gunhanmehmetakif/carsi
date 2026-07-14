@@ -16,7 +16,6 @@ import { useRouter } from "next/navigation";
 import {
   Plus,
   MoreHorizontal,
-  Users,
   Copy,
   Check,
   AlertCircle,

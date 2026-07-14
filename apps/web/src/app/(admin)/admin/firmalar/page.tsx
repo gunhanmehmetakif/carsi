@@ -34,7 +34,6 @@ import {
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import { Skeleton } from '@/components/ui/skeleton';
 
 import { firmalarApi, meApi } from '@/lib/api/endpoints';
 import { queryKeys } from '@/lib/query/keys';

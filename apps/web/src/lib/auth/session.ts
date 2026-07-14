@@ -27,6 +27,7 @@ import type {
 export async function tryRefreshAndBoot(): Promise<{
   me: MeDto;
   abilities: string[];
+  dondurulmusModuller: string[];
 } | null> {
   try {
     // KRİTİK: client.ts'in dedup'lı tryRefresh'ini kullan (ayrı ham fetch DEĞİL).
@@ -41,7 +42,11 @@ export async function tryRefreshAndBoot(): Promise<{
       apiFetch<AbilitiesDto>('/me/abilities'),
     ]);
 
-    return { me, abilities: abilitiesDto.capabilities };
+    return {
+      me,
+      abilities: abilitiesDto.capabilities,
+      dondurulmusModuller: abilitiesDto.dondurulmusModuller,
+    };
   } catch {
     return null;
   }
@@ -88,6 +93,7 @@ export async function login(
       eposta: data.kullanici.eposta,
     },
     abilities: abilitiesDto.capabilities,
+    dondurulmusModuller: abilitiesDto.dondurulmusModuller,
     accessToken: data.accessToken,
   });
 

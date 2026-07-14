@@ -105,11 +105,15 @@ Her modül manifesti frontend için şunları ilan eder (çatıya dokunmadan kay
   ikon: "qr-code",
   sidebar: {                      // tek sayfa → düz link; >1 → açılır grup
     tip: "grup",
+    // Modülün ANA SAYFASI (hub) — grup modüllerde zorunlu (MODULE-STANDARD §1.18).
+    // Sidebar'da grup BAŞLIĞININ kendisidir: tıklanınca hem hub'a gider hem grubu
+    // açar. sayfalar[] içinde ayrı bir "Genel Bakış" satırı olarak TEKRARLANMAZ.
+    anaSayfa: "/qr-menu",
     sayfalar: [
-      { ad: "Kategoriler", yol: "/qr-menu/kategoriler", capability: "qr.kategori.yonet" },
-      { ad: "Ürünler",     yol: "/qr-menu/urunler",     capability: "qr.urun.*" },
-      { ad: "Masalar",     yol: "/qr-menu/masalar",     capability: "qr.masa.yonet" },
-      { ad: "Garson Çağrı", yol: "/qr-menu/garson-cagri", icOzellik: "qr.garson_cagri.*" },
+      { ad: "Kategoriler", yol: "/qr-menu/kategoriler", capability: "qr.kategori.yonet", ikon: "tag" },
+      { ad: "Ürünler",     yol: "/qr-menu/urunler",     capability: "qr.urun.*", ikon: "shopping-bag" },
+      { ad: "Masalar",     yol: "/qr-menu/masalar",     capability: "qr.masa.yonet", ikon: "layout-grid" },
+      { ad: "Garson Çağrı", yol: "/qr-menu/garson-cagri", icOzellik: "qr.garson_cagri.*", ikon: "bell" },
     ],
   },
   misafirYuzey: {                 // genel desen — QR'a özel değil
@@ -206,28 +210,39 @@ Sidebar/topbar yok. Ortalı kart, üstte Kodbox logosu, altında ince footer.
 ```
 
 ### 5.2 Admin kabuğu (`(admin)/admin`) ve 5.3 Panel kabuğu (`(panel)`)
-Aynı görsel dil (DESIGN.md §8.1/§8.2); yalnız sidebar içeriği role göre değişir. Sol sidebar 264px (daraltılmış 64px), üst topbar 56px sticky.
+Aynı görsel dil (DESIGN.md §8.1/§8.2); yalnız sidebar içeriği role göre değişir. Kabuk kendisi
+`p-3`/`p-6` boşlukla dolgulanır — Sidebar (koyu rail) ve içerik kolonu bu boşluk içinde **yüzen
+kartlar** gibi durur (bitişik/sıfır-boşluklu panel değil). Sidebar 264px ↔ 80px (daraltılabilir),
+üst topbar 56px sticky.
 
 ```
-┌──────────┬──────────────────────────────────────────┐
-│ Kodbox ▿ │  Breadcrumb / sayfa            🔍 ☾ 🔔 (•)│  ← Topbar 56px
-│──────────│  ───────────────────────────  [Avatar▿]  │
-│ ◎ Genel  │                                            │
-│ 🏢 Firma  │   ┌── PageHeader: H1 + [Aksiyon butonu] ─┐│
-│ 🧩 Modül  │   │                                       ││
-│ 📋 Audit  │   │   İçerik bölgesi (tablo / kart /     ││
-│ 🗑 Çöp    │   │   form / boş durum)                   ││
-│ ────────  │   │                                       ││
-│ ⚙ Ayarlar│   └───────────────────────────────────────┘│
-│          │                                            │
-│ [« daralt]│                                           │
-└──────────┴──────────────────────────────────────────┘
-  Sidebar 264px        İçerik (akışkan)
+ ┌────────┐ ┌──────────────────────────────────────────┐
+ │▓▓▓▓▓▓▓▓│ │  Breadcrumb / sayfa                ☾ 🔔  │  ← Topbar 56px
+ │  K KB  │ │  ────────────────────────────  [Avatar▿]  │
+ │▓▓▓▓▓▓▓▓│ │                                            │
+ │◎ Genel │ │   ┌── PageHeader: H1 + [Aksiyon butonu] ─┐ │
+ │🏢 Firma▾│ │   │                                       │ │
+ │🧩 Modül │ │   │   İçerik bölgesi (tablo / kart /     │ │
+ │📋 Audit │ │   │   form / boş durum)                   │ │
+ │🗑 Çöp   │ │   │                                       │ │
+ │────────│ │   └───────────────────────────────────────┘ │
+ │⚙ Ayarlar▾│ │                                            │
+ │        │ │                                            │
+ │«Daralt │ │                                            │
+ │⏻ Çıkış │ │                                            │
+ └────────┘ └──────────────────────────────────────────┘
+  Rail (koyu, yüzen)     İçerik (akışkan)
 ```
 
-- Aktif öğe: `--core-accent-soft` zemin, solda 3px accent indikatör (DESIGN.md §8.1).
-- Topbar sağ: arama, tema toggle, **NotificationBell** (badge nokta + okunmamış sayaç, dropdown liste — bkz. §4.11), avatar + rol etiketi.
-- **Mobil:** sidebar drawer'a dönüşür (hamburger), topbar sabit kalır.
+- **Rail (Sidebar):** koyu zemin (`--rail-bg`, temadan bağımsız), aktif öğe = ikon-tile
+  `--rail-active`/`--rail-ico` (sol şerit indikatörü YOK — bkz. DESIGN.md §8.1/§2.3). `▾` işaretli
+  öğeler (Firmalar, Ayarlar) akordeon — >1 alt sayfası olan bölüm/modül. Footer'da "Daralt/Genişlet"
+  + "Çıkış".
+- Topbar sağ: tema toggle, **NotificationBell** (badge nokta + okunmamış sayaç, dropdown liste —
+  bkz. §4.11), avatar + rol etiketi.
+- **Mobil (`<lg`):** Sidebar tamamen gizlenir; yerine altta yüzen koyu hap **BottomNav** gelir
+  (kayan aktif gösterge, taşan öğeler yatay kaydırılır — DESIGN.md §8.1). Topbar'da hamburger
+  **yok** (açılacak drawer kalmadı).
 
 ### 5.4 Hesap kabuğu (`(hesap)/hesap`)
 Panel kabuğu içinde; içerik alanında sol dar sekme listesi (Profil / Güvenlik / Oturumlar) + sağda içerik.
@@ -534,10 +549,22 @@ Tür ▿   Önem ▿   Durum ▿
 
 > Sidebar açılır grubu; her sayfa standart modül iskeleti (§4 + DESIGN.md). Aksiyon butonları grant'a göre render edilir.
 
-#### 6.D.1 QR Menü — Özet — `/qr-menu`
+#### 6.D.1 QR Menü — Ana Sayfa (hub) — `/qr-menu`
+> **Bu sayfa QR'a özel değildir — GENEL KURALDIR.** Sidebar'da grup olan **her** modülün
+> panel route kökü bir ana sayfadır (MODULE-STANDARD §1.18): navigasyon iki yönlü olsun
+> diye (sidebar **ve** hub). Sidebar'da grup başlığına tıklamak hem grubu açar hem buraya
+> gelir. Sayfa **jeneriktir**: modül başına iskelet yazılmaz, paylaşılan
+> `ModulNabizSayfasi` bileşeni `modulId` ile render edilir.
+
 - **Amaç:** Modül nabzı + alt sayfalara kapı.
-- **Bölgeler:** Stat kartları (Kategori · Ürün · Aktif masa · Bugün garson çağrısı) + kısayollar.
-- **Realtime:** garson çağrısı sayacı canlı.
+- **Veri:** `GET /firma/moduller/qr/nabiz` — **tek istek** (jenerik `ModulNabizProvider`;
+  RLS'li, tenant kendi verisini okur). Alt sayfaların liste uçları hub için çağrılmaz.
+- **Bölgeler:** Stat kartları (Kategori · Ürün · Aktif masa · Bugün garson çağrısı) +
+  kısayol kartları (manifest `sidebar.sayfalar`'dan türetilir; yetkisiz kısayol DOM'da yok).
+- **Realtime:** manifest'in `realtimeEventler` listesindeki **herhangi** bir olay gelince
+  nabız yeniden çekilir (garson çağrısı sayacı böylece canlı kalır) — modüle özel olay adı
+  hub'da hardcode edilmez.
+- **Nabız sağlamayan modül:** EmptyState + kısayollar; hata değil.
 
 #### 6.D.2 Kategoriler — `/qr-menu/kategoriler`
 - **Erişim:** `qr.kategori.yonet`.
@@ -610,6 +637,7 @@ QR Menü › Garson Çağrı   ● canlı
 
 #### 6.E.1 Duyurular (liste) — `/duyurular`
 - **Erişim:** `duyuru.*` + grant. Sidebar'da **tek sayfa** olduğu için düz link (açılır grup değil).
+- **Hub'dan muaf (MODULE-STANDARD §1.18):** Alt sayfası olmayan tek sayfalık modül kendi hub'ıdır — `/duyurular` ayrı bir özet ekranı değil, doğrudan liste sayfasıdır. Hub kuralı yalnız **grup** modüllerini bağlar.
 - **Bölgeler:** PageHeader + [+ Duyuru] (grant'a göre); liste (başlık · durum aktif/taslak · oluşturan · tarih · ⋯).
 - **Aksiyonlar:** oluştur/düzenle (`duyuru.duyuru.olustur/duzenle`), sil (`...sil`). Realtime: yeni duyuru aynı firma odasına yayılır.
 
@@ -701,7 +729,7 @@ Onaylamak için firma adını yazın: [____________]
 | Dropdown/menü (⋯) | `dropdown-menu` | — | satır aksiyonları |
 | Sekme | `tabs` | — | hesap, firma detay |
 | Toggle/switch | `switch` | — | entitlement/grant |
-| Drawer (mobil sidebar / detay) | `sheet` | §7 radius-lg | |
+| Drawer (satır detayı / form) | `sheet` | §7 radius-lg | mobil sidebar artık BottomNav — §5.2 |
 | Skeleton | `skeleton` | §4.9 | yükleme |
 | Tenant-brand sağlayıcı | özel (core) | §9, §10 | `--brand-*` enjekte |
 
@@ -710,7 +738,8 @@ Onaylamak için firma adını yazın: [____________]
 ## 9. Responsive & Erişilebilirlik
 
 - **Kırılımlar:** mobil <640 · tablet 640–1024 · masaüstü >1024. Sayfa kenar boşluğu 24 (mobil) → 48 (geniş) (DESIGN.md §6).
-- **Sidebar mobilde:** drawer (`sheet`); topbar'da hamburger; daraltılmış 64px ikon-only masaüstü opsiyonu.
+- **Sidebar mobilde:** gizlenir; yerine altta yüzen koyu hap **BottomNav** gelir (drawer/hamburger
+  YOK — bkz. §5.2/DESIGN.md §8.1). Masaüstünde daraltılmış 80px ikon-only opsiyonu (localStorage kalıcı).
 - **Tablolar mobilde:** yatay kaydırma veya kart görünümüne dönüşüm (kritik kolonlar).
 - **Misafir mobil-öncelik:** dokunma hedefleri ≥44px (DESIGN.md §10.2); tek elle kullanım.
 - **WCAG AA:** DESIGN.md §10; focus ring 2px her interaktif öğede; renk-körü güvenli (renk + ikon + metin). Form hataları metin + ikon. i18n v1 tek dil (TR) ama metinler ayrılabilir tutulur.
@@ -722,6 +751,7 @@ Onaylamak için firma adını yazın: [____________]
 Yeni bir modül frontend'i şu kalemleri geçmeden tamamlanmış sayılmaz (prd.md Modül Checklist'in frontend uzantısı):
 
 - [ ] Manifest frontend kaydı: sidebar (tek link/açılır grup), sayfa route'ları, ikon, capability eşlemeleri.
+- [ ] **Ana sayfa (hub) — grup modüllerde zorunlu (MODULE-STANDARD §1.18):** manifest'te `sidebar.anaSayfa` ilan edildi (`sayfalar[]` içinde tekrarlanmadı); route dosyası jenerik `ModulNabizSayfasi` ile kuruldu (modüle özel iskelet yazılmadı); backend'de `ModulNabizProvider` sağlandı. Tek sayfalık modül → muaf.
 - [ ] Her sayfa **standart iskelet** (PageHeader + aksiyon çubuğu + veri alanı + durumlar).
 - [ ] **Render-anı yetki:** her buton/aksiyon `useAbility().can()` ile; yetkisiz → DOM'a basılmaz. Menü öğeleri entitlement∩grant'a göre.
 - [ ] **Realtime:** ilan edilen event tipleri; sayfa mount'ta abonelik, unmount'ta temizlik; cache senk.

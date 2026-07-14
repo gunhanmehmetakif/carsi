@@ -3,16 +3,17 @@
 /**
  * Topbar — 56px sticky üst bar (DESIGN.md §8.2, FRONTEND.md §5.2).
  *
- * Sol: mobil hamburger + breadcrumb (pathname'den türetilir)
+ * Sol: breadcrumb (pathname'den türetilir)
  * Sağ: tema toggle + bildirim zili + Avatar (kullanıcı + rol etiketi + DropdownMenu)
  *
  * Tema toggle → ThemeToggle bileşeni → useUiStore.toggleTheme()
- * Mobil hamburger → useUiStore.toggleSidebar()
+ *
+ * Not: mobil hamburger kaldırıldı — mobil gezinme artık BottomNav (altta yüzen hap nav,
+ * bkz. @/components/core/BottomNav) ile yapılıyor, açılacak bir drawer kalmadı.
  */
 
 import * as React from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Menu } from 'lucide-react';
 import {
   Avatar,
   AvatarFallback,
@@ -28,7 +29,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { ThemeToggle } from './ThemeToggle';
 import { NotificationBell } from './NotificationBell';
-import { useAuthStore, useUiStore } from '@/lib/store';
+import { useAuthStore } from '@/lib/store';
 import { logout } from '@/lib/auth/session';
 import { cn } from '@/lib/utils';
 import type { UserRol } from '@kodbox/shared-types';
@@ -108,14 +109,12 @@ export interface TopbarProps {
   rolEtiketi?: string;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function Topbar({
   breadcrumb: breadcrumbProp,
   rolEtiketi: _rolEtiketi,
 }: TopbarProps) {
   const pathname = usePathname() ?? '';
   const router = useRouter();
-  const toggleSidebar = useUiStore((s) => s.toggleSidebar);
   const currentUser = useAuthStore((s) => s.currentUser);
 
   const breadcrumb = breadcrumbProp ?? deriveBreadcrumb(pathname);
@@ -126,21 +125,8 @@ export function Topbar({
 
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-core-border bg-core-surface px-4">
-      {/* Sol: Hamburger (mobil) + Breadcrumb */}
+      {/* Sol: Breadcrumb */}
       <div className="flex items-center gap-3">
-        {/* Mobil hamburger — DESIGN §8.1 */}
-        <button
-          aria-label="Menüyü aç"
-          onClick={toggleSidebar}
-          className={cn(
-            'rounded-sm p-1.5 text-core-muted transition-colors',
-            'hover:bg-core-surface-2 hover:text-core-fg lg:hidden',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-core-accent/40',
-          )}
-        >
-          <Menu size={18} strokeWidth={1.75} />
-        </button>
-
         {/* Breadcrumb — DESIGN §8.2 */}
         <span className="text-sm text-core-muted">
           {breadcrumb

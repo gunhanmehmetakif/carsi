@@ -43,10 +43,14 @@ export const manifest: ModuleManifest = {
 
   sidebar: {
     tip: "grup",
+    // Hub (MODULE-STANDARD §1.18) — kök yol artık modülün ana sayfası. "Yeni Arama"
+    // formu bu yüzden /musteri-bulma/yeni-arama'ya taşındı: hub, sayfalar[] içinde
+    // tekrarlanamaz (aksi halde sidebar'da hem başlık hem alt satır aynı yolu gösterir).
+    anaSayfa: "/musteri-bulma",
     sayfalar: [
       {
         ad: "Yeni Arama",
-        yol: "/musteri-bulma",
+        yol: "/musteri-bulma/yeni-arama",
         capability: "musteri_bulma.arama.olustur",
       },
       {

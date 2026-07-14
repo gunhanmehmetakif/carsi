@@ -40,6 +40,8 @@ export interface ModuleSidebarSayfaDto {
   yol: string;
   capability?: string;
   icOzellik?: string;
+  /** lucide ikon adı (ops.) — hub kısayol kartı için (§1.18). */
+  ikon?: string;
 }
 
 export interface ModuleMisafirYuzeyDto {
@@ -59,7 +61,12 @@ export interface ModuleDetayDto {
   aktif: boolean;
   capabilities: string[];
   icOzellikler: string[];
-  sidebar: { tip: "link" | "grup"; sayfalar: ModuleSidebarSayfaDto[] };
+  sidebar: {
+    tip: "link" | "grup";
+    sayfalar: ModuleSidebarSayfaDto[];
+    /** Hub route'u (§1.18) — yalnız tip="grup" modüllerde. */
+    anaSayfa?: string;
+  };
   tablolar: string[];
   realtimeEventler: string[];
   hassasAlanlar: string[];
@@ -91,6 +98,34 @@ export interface ModulOzetHareketDto {
 export interface ModulOzetDto {
   istatistikler: ModulOzetIstatistikDto[];
   sonHareketler: ModulOzetHareketDto[];
+}
+
+/**
+ * GET /firma/moduller/:id/nabiz → modülün TENANT (firma paneli) nabzı — hub sayfasını
+ * besler (MODULE-STANDARD §1.18). `ModulOzetDto`nun (platform) tenant ikizi; RLS'li
+ * okumadır (bypass yok). Kısayollar burada YOK — manifest `sidebar.sayfalar`'dan türetilir.
+ */
+export interface ModulNabizIstatistikDto {
+  etiket: string;
+  deger: number | string;
+  ikon?: string;
+  sinyal?: "notr" | "iyi" | "uyari";
+  /** Kart bazlı ince gizleme (§1.4) — istemcide visibleFor() ile süzülür. */
+  capability?: string;
+  icOzellik?: string;
+}
+
+export interface ModulNabizHareketDto {
+  /** ISO tarih. */
+  zaman: string;
+  baslik: string;
+  aciklama?: string;
+  yol?: string;
+}
+
+export interface ModulNabizDto {
+  istatistikler: ModulNabizIstatistikDto[];
+  sonHareketler?: ModulNabizHareketDto[];
 }
 
 /** Bir kota tanımı — module-contract ModulKotaTanimi ile birebir eşdeğer. */

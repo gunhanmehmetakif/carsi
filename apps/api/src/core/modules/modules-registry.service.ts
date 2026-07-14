@@ -48,6 +48,8 @@ export class ModulesRegistryService implements OnModuleInit {
     const now = new Date();
     const registeredIds = registeredModules.map((m) => m.id);
 
+    this.validateManifests();
+
     if (registeredModules.length === 0) {
       this.logger.log(
         "Kayıtlı modül yok — module tablosu upsert atlandı (Faz 3-4'de modüller eklenecek).",
@@ -94,6 +96,34 @@ export class ModulesRegistryService implements OnModuleInit {
       await this.reconcileEntitlements();
     } catch (err) {
       this.logger.error("Entitlement reconcile başarısız (boot devam ediyor):", err);
+    }
+  }
+
+  /**
+   * Manifest doğrulaması (MODULE-STANDARD §1.18) — fail-fast, boot'ta.
+   *
+   * Hub kuralı manifest'te ihlal edilirse hata YALNIZ kullanıcı sidebar'da o
+   * modüle tıkladığında ortaya çıkardı (sessiz, geç patlayan sınıf — §1.13'teki
+   * tire/alt-çizgi hatasıyla aynı tuzak). Bunu boot'ta yakalarız.
+   */
+  private validateManifests(): void {
+    for (const m of registeredModules) {
+      const { tip, anaSayfa, sayfalar } = m.sidebar;
+
+      if (tip === "grup" && !anaSayfa) {
+        throw new Error(
+          `Modül "${m.id}": sidebar.tip="grup" ama sidebar.anaSayfa tanımlı değil. ` +
+            `Grup modüllerin ana sayfası (hub) zorunludur (MODULE-STANDARD §1.18).`,
+        );
+      }
+
+      if (anaSayfa && sayfalar.some((s) => s.yol === anaSayfa)) {
+        throw new Error(
+          `Modül "${m.id}": sidebar.anaSayfa ("${anaSayfa}") aynı zamanda sayfalar[] ` +
+            `içinde de listelenmiş. Hub sidebar'da grup başlığının kendisidir; alt ` +
+            `satır olarak tekrarlanamaz (MODULE-STANDARD §1.18).`,
+        );
+      }
     }
   }
 

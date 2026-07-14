@@ -16,6 +16,7 @@ import { PublicQrController } from "./public.controller";
 import { QrGate } from "./qr-menu.gate";
 import { QrOzetProvider } from "./qr-menu.ozet";
 import { QrRaporProvider } from "./qr-menu.rapor";
+import { QrNabizProvider } from "./qr-menu.nabiz";
 import { DuyuruModule } from "../duyuru/duyuru.module";
 import { DuyuruGate } from "../duyuru/duyuru.gate";
 
@@ -30,9 +31,11 @@ import { DuyuruGate } from "../duyuru/duyuru.gate";
     QrGate,
     QrOzetProvider,
     QrRaporProvider,
+    QrNabizProvider,
     { provide: DUYURU_GATE_TOKEN, useExisting: DuyuruGate },
   ],
-  // Diğer modüller QrGate; platform katmanı QrOzetProvider (özet) + QrRaporProvider (KPI) kullanır
-  exports: [QrGate, QrOzetProvider, QrRaporProvider],
+  // Diğer modüller QrGate; platform katmanı QrOzetProvider (özet) + QrRaporProvider (KPI);
+  // tenant-app katmanı QrNabizProvider (hub nabzı, §1.18) kullanır.
+  exports: [QrGate, QrOzetProvider, QrRaporProvider, QrNabizProvider],
 })
 export class QrMenuModule {}

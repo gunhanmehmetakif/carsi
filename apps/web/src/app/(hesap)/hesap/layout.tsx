@@ -11,6 +11,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Sidebar } from "@/components/core/Sidebar";
 import { Topbar } from "@/components/core/Topbar";
+import { BottomNav } from "@/components/core/BottomNav";
 import { cn } from "@/lib/utils";
 
 const SEKMELER = [
@@ -23,11 +24,11 @@ export default function HesapLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? "";
 
   return (
-    <div className="flex h-screen overflow-hidden bg-core-bg">
+    <div className="flex h-screen gap-3 overflow-hidden bg-core-bg p-3 sm:gap-6 sm:p-6">
       <Sidebar varyant="tenant" />
       <div className="flex flex-1 flex-col overflow-hidden">
         <Topbar />
-        <main className="flex-1 overflow-auto px-6 py-6 sm:px-8">
+        <main className="flex-1 overflow-auto px-6 pb-28 pt-6 sm:px-8 lg:pb-6">
           <div className="flex flex-col gap-6 sm:flex-row sm:gap-8">
             {/* Sekme navigasyonu */}
             <nav
@@ -65,6 +66,7 @@ export default function HesapLayout({ children }: { children: ReactNode }) {
           </div>
         </main>
       </div>
+      <BottomNav varyant="tenant" />
     </div>
   );
 }

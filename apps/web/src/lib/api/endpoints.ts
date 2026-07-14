@@ -60,6 +60,7 @@ import type {
   ModuleRegistryListeDto,
   ModuleDetayDto,
   ModulOzetDto,
+  ModulNabizDto,
   ModulPlatformAyarlariDto,
   ModulPlatformAyarGuncelleRequestDto,
   ModulPlatformAyarGuncelleResponseDto,
@@ -261,6 +262,14 @@ export const firmaApi = {
   getProfil: () => apiFetch<FirmaProfilDto>('/firma/profil'),
   updateProfil: (body: UpdateFirmaProfilRequestDto) =>
     apiFetch<FirmaProfilDto>('/firma/profil', { method: 'PATCH', body }),
+
+  /**
+   * Modül ana sayfasının (hub) nabzı — MODULE-STANDARD §1.18.
+   * Platform tarafındaki `modullerApi.ozet` ile karıştırma: bu, firmanın KENDİ
+   * verisidir (RLS'li) ve tenant_user da çağırabilir.
+   */
+  modulNabiz: (modulId: string) =>
+    apiFetch<ModulNabizDto>(`/firma/moduller/${modulId}/nabiz`),
 };
 
 // ── Modüller (platform registry) ─────────────────────────────────────────────

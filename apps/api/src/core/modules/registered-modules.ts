@@ -24,11 +24,20 @@ export interface ModuleSidebarSayfa {
   capability?: string;
   /** İç-özellik entitlement'ı (varsa), örn. "qr.garson_cagri.*". */
   icOzellik?: string;
+  /** lucide ikon adı (ops.) — hub kısayol kartı için (§1.18). */
+  ikon?: string;
 }
 
 export interface ModuleSidebar {
   tip: ModuleSidebarTip;
   sayfalar: ModuleSidebarSayfa[];
+  /**
+   * Modülün ana sayfası — hub route'u (MODULE-STANDARD §1.18), örn. "/qr-menu".
+   * `tip: "grup"` modüllerde zorunlu; `tip: "link"` modüllerde bulunmaz.
+   * `sayfalar[].yol`'un hiçbiriyle aynı olamaz. Boot'ta doğrulanır
+   * (ModulesRegistryService.onModuleInit).
+   */
+  anaSayfa?: string;
 }
 
 export interface ModuleMisafirYuzey {

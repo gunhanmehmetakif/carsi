@@ -40,8 +40,12 @@ export const queryKeys = {
   kullanici: (id: string) => ['kullanicilar', id] as const,
   kullaniciGrants: (id: string) => ['kullanicilar', id, 'grants'] as const,
 
-  // Platform — Firma profili (tenant panel)
+  // Tenant panel — Firma profili
   firmaProfil: () => ['firma', 'profil'] as const,
+
+  // Tenant panel — Modül ana sayfası (hub) nabzı (MODULE-STANDARD §1.18)
+  firmaModulNabiz: (modulId: string) =>
+    ['firma', 'moduller', modulId, 'nabiz'] as const,
 
   // Platform — Modüller (registry)
   moduller: () => ['moduller'] as const,

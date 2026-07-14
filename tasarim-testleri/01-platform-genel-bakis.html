@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>KodBox — Platform · Genel Bakış (tasarım testi)</title>
+<!--
+  Bu bir TASARIM TESTİ dosyasıdır. DESIGN.md token'ları birebir kullanılmıştır.
+  Fontlar Google Fonts'tan yalnızca önizleme için çekilir; gerçek build'de self-host edilecek.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Geist:wght@500;600&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   DESIGN.md — Core Token'lar (birebir)
+   ============================================================ */
+:root {
+  /* Light */
+  --core-bg:            #F7F8FA;
+  --core-surface:       #FFFFFF;
+  --core-surface-2:     #F1F3F6;
+  --core-fg:            #1A1D21;
+  --core-muted:         #5B6470;
+  --core-border:        #E2E5EA;
+  --core-border-strong: #CBD1DA;
+  --core-accent:        #532468;
+  --core-accent-hover:  #431D54;
+  --core-accent-bright: #7E3FA0;
+  --core-accent-soft:   #F3EBF8;
+  --core-accent-2:      #0F766E;
+  --core-success:       #15803D;
+  --core-success-soft:  #E7F6EC;
+  --core-warn:          #B45309;
+  --core-warn-soft:     #FBF0E2;
+  --core-danger:        #DC2626;
+  --core-danger-soft:   #FCEBEB;
+  --core-accent-solid:  #532468; /* light'ta buton dolgusu = accent */
+  --core-row-hover:     #F1F3F6;
+
+  /* Boşluk ölçeği (§6) */
+  --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px;
+  --space-6:24px; --space-8:32px; --space-12:48px; --space-16:64px; --space-24:96px;
+
+  /* Köşe ölçeği (§7) */
+  --radius-sm:6px; --radius-md:10px; --radius-lg:16px; --radius-full:999px;
+
+  /* Tipografi (§4) */
+  --font-display: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-body:    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-mono:    "Geist Mono", "JetBrains Mono", ui-monospace, Menlo, monospace;
+
+  --shadow-md: 0 4px 16px rgba(16,24,40,.06);
+  --shadow-modal: 0 16px 48px rgba(16,24,40,.18);
+}
+
+:root[data-theme="dark"] {
+  --core-bg:            #0F1115;
+  --core-surface:       #181B21;
+  --core-surface-2:     #20242C;
+  --core-fg:            #E8EAED;
+  --core-muted:         #9AA3AE;
+  --core-border:        #2A2F37;
+  --core-border-strong: #3A414B;
+  --core-accent:        #C2A3E6;   /* link/metin */
+  --core-accent-hover:  #8E4FB0;
+  --core-accent-bright: #C2A3E6;
+  --core-accent-soft:   #251A33;
+  --core-accent-2:      #2DD4BF;
+  --core-success:       #4ADE80;
+  --core-success-soft:  #13251A;
+  --core-warn:          #FBBF24;
+  --core-warn-soft:     #2A2113;
+  --core-danger:        #F87171;
+  --core-danger-soft:   #2A1717;
+  --core-accent-solid:  #7E3FA0;   /* buton dolgusu, üstü beyaz */
+  --core-row-hover:     #1E222A;
+
+  --shadow-md: 0 4px 16px rgba(0,0,0,.35);
+  --shadow-modal: 0 16px 48px rgba(0,0,0,.5);
+}
+
+/* ============================================================ */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--core-fg);
+  background: var(--core-bg);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+::selection { background: var(--core-accent-soft); color: var(--core-fg); }
+
+.app { display: grid; grid-template-columns: 264px 1fr; height: 100vh; }
+
+/* ---------- Sidebar (§8.1) ---------- */
+.sidebar {
+  background: var(--core-surface);
+  border-right: 1px solid var(--core-border);
+  display: flex; flex-direction: column;
+  min-height: 0;
+}
+.brand {
+  height: 56px; flex: none;
+  display: flex; align-items: center; gap: var(--space-3);
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--core-border);
+}
+.brand__mark {
+  width: 28px; height: 28px; border-radius: var(--radius-sm);
+  background: var(--core-accent); color: #fff;
+  display: grid; place-items: center;
+  font-family: var(--font-display); font-weight: 600; font-size: 15px;
+}
+.brand__name { font-family: var(--font-display); font-weight: 600; font-size: 15px; letter-spacing: -.01em; }
+.brand__chev { margin-left: auto; color: var(--core-muted); }
+
+.nav { flex: 1; overflow-y: auto; padding: var(--space-3) var(--space-3); }
+.nav__group + .nav__group { margin-top: var(--space-6); }
+.nav__title {
+  font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--core-muted); padding: 0 var(--space-3); margin-bottom: var(--space-2);
+}
+.nav__item {
+  display: flex; align-items: center; gap: var(--space-3);
+  height: 36px; padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--core-muted); font-weight: 500;
+  cursor: pointer; position: relative; text-decoration: none;
+  transition: background .12s, color .12s;
+}
+.nav__item svg { width: 18px; height: 18px; flex: none; }
+.nav__item:hover { background: var(--core-surface-2); color: var(--core-fg); }
+.nav__item.is-active { background: var(--core-accent-soft); color: var(--core-accent); }
+.nav__item.is-active::before {
+  content: ""; position: absolute; left: -3px; top: 8px; bottom: 8px; width: 3px;
+  background: var(--core-accent); border-radius: var(--radius-full);
+}
+.nav__badge {
+  margin-left: auto; font-size: 11px; font-weight: 600;
+  background: var(--core-surface-2); color: var(--core-muted);
+  padding: 1px 7px; border-radius: var(--radius-full);
+}
+.nav__item.is-active .nav__badge { background: rgba(126,63,160,.14); color: var(--core-accent); }
+
+.sidebar__foot { flex: none; padding: var(--space-3); border-top: 1px solid var(--core-border); }
+.collapse-btn {
+  width: 100%; height: 34px; border: none; background: transparent;
+  color: var(--core-muted); font: inherit; font-weight: 500; font-size: 13px;
+  display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-3);
+  border-radius: var(--radius-sm); cursor: pointer;
+}
+.collapse-btn:hover { background: var(--core-surface-2); color: var(--core-fg); }
+
+/* ---------- Main ---------- */
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+
+/* Topbar (§8.2) */
+.topbar {
+  height: 56px; flex: none;
+  display: flex; align-items: center; gap: var(--space-4);
+  padding: 0 var(--space-6);
+  background: var(--core-surface);
+  border-bottom: 1px solid var(--core-border);
+}
+.crumb { display: flex; align-items: center; gap: var(--space-2); font-size: 13px; color: var(--core-muted); }
+.crumb b { color: var(--core-fg); font-weight: 500; }
+.crumb svg { width: 14px; height: 14px; }
+.topbar__spacer { flex: 1; }
+.search {
+  display: flex; align-items: center; gap: var(--space-2);
+  height: 34px; width: 240px; padding: 0 var(--space-3);
+  background: var(--core-surface-2); border: 1px solid transparent;
+  border-radius: var(--radius-sm); color: var(--core-muted); font-size: 13px;
+}
+.search:focus-within { border-color: var(--core-accent); background: var(--core-surface); }
+.search input { border: none; background: transparent; outline: none; color: var(--core-fg); font: inherit; width: 100%; }
+.iconbtn {
+  width: 34px; height: 34px; border-radius: var(--radius-sm);
+  border: 1px solid transparent; background: transparent; color: var(--core-muted);
+  display: grid; place-items: center; cursor: pointer; position: relative;
+}
+.iconbtn:hover { background: var(--core-surface-2); color: var(--core-fg); }
+.iconbtn svg { width: 18px; height: 18px; }
+.iconbtn .dot {
+  position: absolute; top: 6px; right: 6px; width: 7px; height: 7px;
+  background: var(--core-danger); border-radius: var(--radius-full);
+  border: 2px solid var(--core-surface);
+}
+.avatar {
+  display: flex; align-items: center; gap: var(--space-2);
+  padding: 3px 3px 3px 3px; cursor: pointer; border-radius: var(--radius-full);
+}
+.avatar:hover { background: var(--core-surface-2); }
+.avatar__img {
+  width: 30px; height: 30px; border-radius: var(--radius-full);
+  background: linear-gradient(135deg, var(--core-accent-bright), var(--core-accent));
+  color: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 600;
+}
+.avatar__meta { display: flex; flex-direction: column; line-height: 1.15; padding-right: var(--space-2); }
+.avatar__meta small { font-size: 11px; color: var(--core-muted); }
+.avatar__meta span { font-size: 13px; font-weight: 500; }
+
+/* Content */
+.content { flex: 1; overflow-y: auto; padding: var(--space-8) var(--space-8); }
+.wrap { max-width: 1180px; margin: 0 auto; }
+
+.page-head {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: var(--space-4); margin-bottom: var(--space-6);
+}
+.page-head h1 { font-family: var(--font-display); font-size: 24px; font-weight: 600; letter-spacing: -.01em; }
+.page-head p { color: var(--core-muted); font-size: 14px; margin-top: 2px; }
+
+/* Buttons (§8.6) */
+.btn {
+  height: 36px; padding: 0 var(--space-4); border-radius: var(--radius-sm);
+  font: inherit; font-weight: 500; font-size: 14px; letter-spacing: .005em;
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  cursor: pointer; border: 1px solid transparent; white-space: nowrap;
+  transition: background .12s, border-color .12s;
+}
+.btn svg { width: 16px; height: 16px; }
+.btn--primary { background: var(--core-accent-solid); color: #fff; }
+.btn--primary:hover { background: var(--core-accent-hover); }
+.btn--secondary { background: var(--core-surface); border-color: var(--core-border); color: var(--core-fg); }
+:root[data-theme="dark"] .btn--secondary { background: var(--core-surface-2); }
+.btn--secondary:hover { border-color: var(--core-border-strong); background: var(--core-surface-2); }
+.btn--ghost { background: transparent; color: var(--core-accent); }
+.btn--ghost:hover { background: var(--core-accent-soft); }
+.btn--sm { height: 30px; padding: 0 var(--space-3); font-size: 13px; }
+
+/* Stat cards (§8.4) */
+.grid-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-4); margin-bottom: var(--space-8); }
+.stat {
+  background: var(--core-surface); border: 1px solid var(--core-border);
+  border-radius: var(--radius-md); padding: var(--space-4) var(--space-4) var(--space-4);
+}
+.stat__row { display: flex; align-items: center; justify-content: space-between; }
+.stat__label { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--core-muted); }
+.stat__ico { width: 30px; height: 30px; border-radius: var(--radius-sm); background: var(--core-accent-soft); color: var(--core-accent); display: grid; place-items: center; }
+.stat__ico svg { width: 16px; height: 16px; }
+.stat__val { font-family: var(--font-mono); font-weight: 500; font-size: 30px; line-height: 1.1; margin: var(--space-3) 0 var(--space-2); font-variant-numeric: tabular-nums; }
+.stat__trend { font-size: 13px; display: flex; align-items: center; gap: 6px; }
+.stat__trend b { font-weight: 600; }
+.up { color: var(--core-success); }
+.down { color: var(--core-danger); }
+.stat__trend span { color: var(--core-muted); }
+.stat__ico--warn { background: var(--core-warn-soft); color: var(--core-warn); }
+
+/* Two-col */
+.cols { display: grid; grid-template-columns: 1.7fr 1fr; gap: var(--space-6); }
+
+.card {
+  background: var(--core-surface); border: 1px solid var(--core-border);
+  border-radius: var(--radius-md); overflow: hidden;
+}
+.card__head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: var(--space-4) var(--space-4); border-bottom: 1px solid var(--core-border);
+}
+.card__head h3 { font-size: 16px; font-weight: 600; }
+.card__head a { font-size: 13px; color: var(--core-accent); text-decoration: none; font-weight: 500; }
+
+/* Table (§8.3) */
+table { width: 100%; border-collapse: collapse; }
+thead th {
+  background: var(--core-surface-2); text-align: left;
+  font-size: 12px; font-weight: 500; letter-spacing: .02em; color: var(--core-muted);
+  padding: var(--space-2) var(--space-4); height: 36px;
+}
+thead th.num, tbody td.num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+tbody td { padding: 0 var(--space-4); height: 48px; border-bottom: 1px solid var(--core-border); font-size: 14px; }
+tbody tr:last-child td { border-bottom: none; }
+tbody tr:hover { background: var(--core-row-hover); }
+.actor { display: flex; align-items: center; gap: var(--space-3); }
+.actor__av { width: 26px; height: 26px; border-radius: var(--radius-full); background: var(--core-surface-2); color: var(--core-muted); display: grid; place-items: center; font-size: 11px; font-weight: 600; flex: none; }
+:root[data-theme="dark"] .actor__av { background: var(--core-accent-soft); color: var(--core-accent); }
+.muted { color: var(--core-muted); }
+.mono-t { font-family: var(--font-mono); font-size: 13px; }
+
+/* Badge (§8.5) */
+.badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 22px; padding: 0 10px; border-radius: var(--radius-full);
+  font-size: 12px; font-weight: 600; letter-spacing: .02em;
+}
+.badge .d { width: 6px; height: 6px; border-radius: var(--radius-full); background: currentColor; }
+.badge--ok { background: var(--core-success-soft); color: var(--core-success); }
+.badge--warn { background: var(--core-warn-soft); color: var(--core-warn); }
+.badge--danger { background: var(--core-danger-soft); color: var(--core-danger); }
+.badge--muted { background: var(--core-surface-2); color: var(--core-muted); }
+
+/* Alerts panel */
+.alert-list { padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); }
+.alert {
+  display: flex; gap: var(--space-3); padding: var(--space-3);
+  border-radius: var(--radius-sm); border: 1px solid var(--core-border);
+  background: var(--core-bg);
+}
+.alert__ico { width: 30px; height: 30px; border-radius: var(--radius-sm); display: grid; place-items: center; flex: none; }
+.alert__ico svg { width: 16px; height: 16px; }
+.alert--warn .alert__ico { background: var(--core-warn-soft); color: var(--core-warn); }
+.alert--danger .alert__ico { background: var(--core-danger-soft); color: var(--core-danger); }
+.alert__body { min-width: 0; }
+.alert__title { font-weight: 500; font-size: 14px; }
+.alert__meta { font-size: 13px; color: var(--core-muted); margin-top: 1px; }
+
+/* Empty state (§8.10) mini örnek */
+.mini-empty { padding: var(--space-8) var(--space-4); text-align: center; color: var(--core-muted); }
+.mini-empty svg { width: 34px; height: 34px; margin-bottom: var(--space-3); color: var(--core-border-strong); }
+
+@media (max-width: 1000px) {
+  .grid-stats { grid-template-columns: repeat(2, 1fr); }
+  .cols { grid-template-columns: 1fr; }
+  .app { grid-template-columns: 64px 1fr; }
+  .brand__name, .nav__title, .nav__item span, .nav__badge, .sidebar__foot { display: none; }
+  .nav__item { justify-content: center; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ================= SIDEBAR ================= -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand__mark">K</div>
+      <div class="brand__name">KodBox</div>
+      <svg class="brand__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <nav class="nav">
+      <div class="nav__group">
+        <div class="nav__title">Platform</div>
+        <a class="nav__item is-active">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          <span>Genel Bakış</span>
+        </a>
+        <a class="nav__item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg>
+          <span>Firmalar</span><span class="nav__badge">42</span>
+        </a>
+        <a class="nav__item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M12 2l3 6 6 .9-4.5 4.3 1 6.1L12 17l-5.5 2.3 1-6.1L3 8.9 9 8z"/></svg>
+          <span>Modüller</span>
+        </a>
+        <a class="nav__item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2M9 12h6M9 16h4"/></svg>
+          <span>Audit Log</span>
+        </a>
+        <a class="nav__item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
+          <span>Çöp Kutusu</span><span class="nav__badge">2</span>
+        </a>
+      </div>
+      <div class="nav__group">
+        <div class="nav__title">Ayarlar</div>
+        <a class="nav__item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Güvenlik</span>
+        </a>
+        <a class="nav__item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M4 4h16v12H5.17L4 17.17V4z"/><path d="M8 9h8M8 12h5"/></svg>
+          <span>Bağlantılar</span>
+        </a>
+      </div>
+    </nav>
+    <div class="sidebar__foot">
+      <button class="collapse-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" width="16" height="16"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/></svg>
+        Daralt
+      </button>
+    </div>
+  </aside>
+
+  <!-- ================= MAIN ================= -->
+  <div class="main">
+    <header class="topbar">
+      <div class="crumb">
+        <span>Platform</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+        <b>Genel Bakış</b>
+      </div>
+      <div class="topbar__spacer"></div>
+      <div class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
+        <input placeholder="Ara… (firma, kullanıcı, olay)" />
+      </div>
+      <button class="iconbtn" id="themeBtn" title="Tema değiştir">
+        <svg id="themeIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+      <button class="iconbtn" title="Bildirimler">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+        <span class="dot"></span>
+      </button>
+      <div class="avatar">
+        <div class="avatar__img">MA</div>
+        <div class="avatar__meta"><span>M. Akif</span><small>Platform Admin</small></div>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="wrap">
+        <div class="page-head">
+          <div>
+            <h1>Genel Bakış</h1>
+            <p>Sistem nabzı — tüm firmalar, kullanıcılar ve operasyonel uyarılar.</p>
+          </div>
+          <button class="btn btn--primary">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+            Yeni firma
+          </button>
+        </div>
+
+        <!-- Stat cards -->
+        <section class="grid-stats">
+          <div class="stat">
+            <div class="stat__row">
+              <div class="stat__label">Toplam firma</div>
+              <div class="stat__ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M3 21h18M5 21V7l7-4 7 4v14"/></svg></div>
+            </div>
+            <div class="stat__val">42</div>
+            <div class="stat__trend"><span class="up">▲</span><b class="up">3</b><span>bu ay eklendi</span></div>
+          </div>
+          <div class="stat">
+            <div class="stat__row">
+              <div class="stat__label">Aktif kullanıcı</div>
+              <div class="stat__ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+            </div>
+            <div class="stat__val">118</div>
+            <div class="stat__trend"><span class="up">▲</span><b class="up">%6</b><span>geçen haftaya göre</span></div>
+          </div>
+          <div class="stat">
+            <div class="stat__row">
+              <div class="stat__label">Olay / uyarı</div>
+              <div class="stat__ico stat__ico--warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0zM12 9v4M12 17h.01"/></svg></div>
+            </div>
+            <div class="stat__val">3</div>
+            <div class="stat__trend"><span class="down">▲</span><b class="down">2</b><span>çözülmeyi bekliyor</span></div>
+          </div>
+          <div class="stat">
+            <div class="stat__row">
+              <div class="stat__label">Çöp kutusu</div>
+              <div class="stat__ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg></div>
+            </div>
+            <div class="stat__val">2</div>
+            <div class="stat__trend"><span class="muted">En yakın temizlik</span><b>4 gün</b></div>
+          </div>
+        </section>
+
+        <!-- Two columns -->
+        <section class="cols">
+          <!-- Son olaylar -->
+          <div class="card">
+            <div class="card__head">
+              <h3>Son olaylar</h3>
+              <a href="#">Audit log →</a>
+            </div>
+            <table>
+              <thead>
+                <tr><th>Aktör</th><th>İşlem</th><th>Firma</th><th class="num">Ne zaman</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><div class="actor"><div class="actor__av">MA</div><div>M. Akif<br><span class="muted" style="font-size:12px">Platform Admin</span></div></div></td>
+                  <td>Firma oluşturdu</td>
+                  <td class="muted">Köşe Kafe</td>
+                  <td class="num muted">az önce</td>
+                </tr>
+                <tr>
+                  <td><div class="actor"><div class="actor__av">SB</div><div>S. Barış<br><span class="muted" style="font-size:12px">tenant_admin</span></div></div></td>
+                  <td>Modül entitlement açtı</td>
+                  <td class="muted">Banu Kafe</td>
+                  <td class="num muted">12 dk</td>
+                </tr>
+                <tr>
+                  <td><div class="actor"><div class="actor__av">MA</div><div>M. Akif<br><span class="muted" style="font-size:12px">Platform Admin</span></div></div></td>
+                  <td><span style="color:var(--core-danger)">Firmayı sildi</span></td>
+                  <td class="muted">Test Ltd.</td>
+                  <td class="num muted">1 sa</td>
+                </tr>
+                <tr>
+                  <td><div class="actor"><div class="actor__av">AY</div><div>A. Yıldız<br><span class="muted" style="font-size:12px">tenant_user</span></div></div></td>
+                  <td>Kullanıcı davet etti</td>
+                  <td class="muted">Deniz Restoran</td>
+                  <td class="num muted">2 sa</td>
+                </tr>
+                <tr>
+                  <td><div class="actor"><div class="actor__av">SY</div><div>Sistem<br><span class="muted" style="font-size:12px">otomatik</span></div></div></td>
+                  <td>Çöp kutusu temizlendi</td>
+                  <td class="muted">—</td>
+                  <td class="num muted">5 sa</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Sistem uyarıları -->
+          <div class="card">
+            <div class="card__head">
+              <h3>Sistem uyarıları</h3>
+              <span class="badge badge--danger"><span class="d"></span>3 aktif</span>
+            </div>
+            <div class="alert-list">
+              <div class="alert alert--danger">
+                <div class="alert__ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0zM12 9v4M12 17h.01"/></svg></div>
+                <div class="alert__body">
+                  <div class="alert__title">Webhook teslim hatası</div>
+                  <div class="alert__meta">R2 depolama · 3 deneme başarısız · 8 dk önce</div>
+                </div>
+              </div>
+              <div class="alert alert--warn">
+                <div class="alert__ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg></div>
+                <div class="alert__body">
+                  <div class="alert__title">Kullanıcı limiti doldu</div>
+                  <div class="alert__meta">Köşe Kafe · 5/5 kullanıcı · plan yükseltme</div>
+                </div>
+              </div>
+              <div class="alert alert--warn">
+                <div class="alert__ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg></div>
+                <div class="alert__body">
+                  <div class="alert__title">Telegram testi yanıt vermedi</div>
+                  <div class="alert__meta">Operasyonel kanal · 1 sa önce</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script>
+  const root = document.documentElement;
+  const btn = document.getElementById('themeBtn');
+  const moon = '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+  const sun = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>';
+  btn.addEventListener('click', () => {
+    const dark = root.getAttribute('data-theme') === 'dark';
+    root.setAttribute('data-theme', dark ? 'light' : 'dark');
+    document.getElementById('themeIco').innerHTML = dark ? moon : sun;
+  });
+</script>
+</body>
+</html>

@@ -108,6 +108,7 @@ function AuthBootstrap() {
             eposta: result.me.eposta,
           },
           abilities: result.abilities,
+          dondurulmusModuller: result.dondurulmusModuller,
         });
       })
       .catch(() => clear());
