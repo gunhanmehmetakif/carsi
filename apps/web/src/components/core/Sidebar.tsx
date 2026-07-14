@@ -25,6 +25,11 @@
  * bu, kullanıcı az önce "Genişlet"e basmış olsa bile geçerlidir (bilinçli ürün kararı;
  * bkz. plan notu). Sidebar'ın İÇİNE tıklamak (nav linki, akordeon, footer butonu) hiç
  * tetiklemez — `useCollapseOnOutsideClick` bunu `ref.contains()` ile ayırt eder.
+ *
+ * Akordeon — yalnız biri açık: hangi grubun açık olduğu burada (Sidebar), tek bir
+ * `openGroupId` state'inde tutulur — her `RailNavItem` kendi başına açık/kapalı tutmaz.
+ * Böylece QR Menü açıkken Müşteri Bulma'ya tıklanınca QR Menü otomatik kapanır (tasarım
+ * demosunun `closeAccordions()` davranışı — eski sürümde eksikti, bu kod onu geri getirir).
  */
 
 import * as React from 'react';
@@ -81,26 +86,34 @@ function useCollapseOnOutsideClick(
 
 // ── Tek nav öğesi (leaf ya da akordeon grup) ────────────────────────────────────
 
-function RailNavItem({ grup, collapsed }: { grup: NavGroup; collapsed: boolean }) {
+function RailNavItem({
+  grup,
+  collapsed,
+  acik,
+  onOpen,
+  onToggle,
+}: {
+  grup: NavGroup;
+  collapsed: boolean;
+  /** Bu grubun akordeonu açık mı — tek doğruluk kaynağı Sidebar'daki `openGroupId`. */
+  acik: boolean;
+  /** Bu grubu açık grup yap (diğerleri kapanır). Header'a tıklayınca çağrılır. */
+  onOpen: () => void;
+  /** Bu grubu aç/kapa — zaten açıksa kapatır, değilse açar (diğerleri kapanır). Chevron'da. */
+  onToggle: () => void;
+}) {
   const setSidebarCollapsed = useUiStore((s) => s.setSidebarCollapsed);
-  const [acik, setAcik] = React.useState(grup.aktif);
   const hasSub = !!grup.sub && grup.sub.length > 0;
   const panelId = `nav-grup-${grup.id}`;
   const Ikon = grup.ikon;
 
-  // Modül/bölüm aktif hale gelince akordeon açılsın (route değişimi mount'suz olabilir).
-  // Yalnız açar — kullanıcının elle kapatmasına saygı duyar.
-  React.useEffect(() => {
-    if (grup.aktif) setAcik(true);
-  }, [grup.aktif]);
-
   function handleHeaderClick() {
-    // Daraltılmışken akordeonlu bir öğeye tıklanırsa rail otomatik genişler + açılır
-    // (tasarım demosu clickParent davranışı).
-    if (collapsed && hasSub) {
-      setSidebarCollapsed(false);
-      setAcik(true);
-    }
+    if (!hasSub) return;
+    // Header'a (ikon+etiket) tıklamak akordeonlu bir grupta HER ZAMAN bu grubu açar
+    // (diğer açık grup varsa kapanır) — tasarım demosu clickParent davranışı. Daraltılmışken
+    // önce rail'i genişletir.
+    if (collapsed) setSidebarCollapsed(false);
+    onOpen();
   }
 
   return (
@@ -141,7 +154,7 @@ function RailNavItem({ grup, collapsed }: { grup: NavGroup; collapsed: boolean }
         {hasSub && !collapsed && (
           <button
             type="button"
-            onClick={() => setAcik((v) => !v)}
+            onClick={onToggle}
             aria-expanded={acik}
             aria-controls={panelId}
             aria-label={`${grup.ad} alt menüsünü ${acik ? 'kapat' : 'aç'}`}
@@ -248,6 +261,16 @@ export function Sidebar({ varyant = 'platform' }: SidebarProps) {
   const isNarrowDesktop = useMediaQuery(NARROW_DESKTOP_QUERY);
   const asideRef = React.useRef<HTMLElement>(null);
 
+  // Aynı anda yalnız bir akordeon açık — tek doğruluk kaynağı burada (bkz. dosya başı not).
+  const [openGroupId, setOpenGroupId] = React.useState<string | null>(null);
+
+  // Route (ya da yetki) değişince: aktif sayfayı içeren akordeonlu grup varsa onu açık
+  // yap (öncekini kapatır); yoksa (aktif sayfa akordeonsuz bir öğeyse) hepsini kapat.
+  React.useEffect(() => {
+    const aktifGrup = groups.find((g) => g.aktif && g.sub && g.sub.length > 0);
+    setOpenGroupId(aktifGrup ? aktifGrup.id : null);
+  }, [groups]);
+
   // Kullanıcının kalıcı tercihi (manuel daralt/genişlet) + dar masaüstünde otomatik
   // daraltma — ikisi ayrı: otomatik daraltma `sidebarCollapsed`'ı hiç değiştirmez,
   // yalnız bu render için görünümü daraltır (pencere genişleyince tercih geri döner).
@@ -299,7 +322,16 @@ export function Sidebar({ varyant = 'platform' }: SidebarProps) {
       {/* Nav */}
       <nav className="flex flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden">
         {groups.map((grup) => (
-          <RailNavItem key={grup.id} grup={grup} collapsed={effectiveCollapsed} />
+          <RailNavItem
+            key={grup.id}
+            grup={grup}
+            collapsed={effectiveCollapsed}
+            acik={openGroupId === grup.id}
+            onOpen={() => setOpenGroupId(grup.id)}
+            onToggle={() =>
+              setOpenGroupId((cur) => (cur === grup.id ? null : grup.id))
+            }
+          />
         ))}
       </nav>
 
