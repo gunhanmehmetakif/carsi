@@ -303,8 +303,12 @@ Masaüstü (`≥lg`): yüzen, yuvarlatılmış koyu rail — kabuğun geri kalan
 (kart gibi "yüzer"), `bg-rail-bg`, `rounded-rail` (30px), `shadow-rail` (bkz. §2.3). Sabit sağ kenarlık
 YOK artık (sıfır-boşluklu bitişik panel yerine yüzen kart).
 
-- **Genişlik:** 264px ↔ 80px (daraltılabilir, footer'daki "Daralt/Genişlet" ile; tercih
-  `localStorage` ile kalıcı). Daraltılmışken yalnız ikon + hover'da tooltip.
+- **Genişlik:** 264px ↔ 80px, üç tetikleyiciyle daralır: (1) footer'daki "Daralt/Genişlet" —
+  tercih `localStorage` ile kalıcı; (2) masaüstü penceresi `lg`-`xl` arasına (1024-1280px)
+  daralınca otomatik ikon-only (render-zamanlı, kalıcı tercihi değiştirmez, pencere genişleyince
+  geri döner); (3) rail açıkken sayfanın **herhangi bir yerine** (dışarı) tıklanınca — istisnasız,
+  "Genişlet" az önce basılmış olsa bile (bilinçli ürün kararı). Daraltılmışken yalnız ikon +
+  hover'da tooltip.
 - **Nav öğesi:** 50px yükseklik (daraltılmışken 52px), 44×44 ikon-tile (`--radius: 12px`), gap 14px,
   label 14/600.
 - **Pasif öğe:** metin/ikon `--rail-muted`.
