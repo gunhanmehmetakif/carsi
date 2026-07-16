@@ -4,19 +4,24 @@
  * Yeni Arama — /musteri-bulma/yeni-arama (FRONTEND.md §6.E.1 iskelet deseni).
  * Kök route (/musteri-bulma) modülün ana sayfası (hub) olduğundan (MODULE-STANDARD
  * §1.18) bu form alt route'a taşındı.
- * Form: sektör + il/ilçe (cascading select) + yarıçap. Submit → arama kuyruğa
- * alınır (202); canlı ilerleme `musteri-bulma.arama.durum` realtime event'i ile
- * izlenir (mount'ta abone, unmount'ta temizlik — MODULE-STANDARD §1.5).
+ * Form: sektör + il (+ opsiyonel ilçe). Submit → arama kuyruğa alınır (202); canlı
+ * ilerleme `musteri-bulma.arama.durum` realtime event'i ile izlenir (mount'ta abone,
+ * unmount'ta temizlik — MODULE-STANDARD §1.5).
  * Cap: musteri-bulma.arama.olustur.
+ *
+ * Yarıçap seçimi KALDIRILDI: SerpAPI'de yarıçap diye bir kısıt yoktu — seçilen değer
+ * Google'a yalnız bir odak ipucu veriyordu, sonuç yine başka ilden gelebiliyordu.
+ * Bölge kısıtı artık sunucuda dönen adres üzerinden uygulanıyor, o yüzden kullanıcıya
+ * karşılığı olmayan bir seçim sorulmuyor.
  */
 
 import * as React from 'react';
 import Link from 'next/link';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Search, Loader2, CheckCircle2, XCircle, ExternalLink } from 'lucide-react';
+import { Search, Loader2, CheckCircle2, XCircle, ExternalLink, Info } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/core/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -41,18 +46,22 @@ import { musteriBulmaApi } from '@/lib/api/endpoints';
 import { queryKeys } from '@/lib/query/keys';
 import { useAbility } from '@/lib/ability';
 import { useRealtime } from '@/lib/realtime';
+import { cn } from '@/lib/utils';
 import { trKonumlar, ilceleriGetir } from '@/modules/musteri-bulma/data/tr-konumlar';
 import { KotaGosterge } from '@/modules/musteri-bulma/components/KotaGosterge';
 
 // ─── Şema ─────────────────────────────────────────────────────────────────────
 
-const YARICAP_SECENEKLERI = [
-  { value: '5km', label: '5 km' },
-  { value: '10km', label: '10 km' },
-  { value: '20km', label: '20 km' },
-  { value: '50km', label: '50 km' },
-  { value: '100km', label: '100 km' },
-] as const;
+/** Radix Select boş string değeri kabul etmez → "il geneli" için nöbetçi değer. */
+const TUM_ILCELER = '__tum__';
+
+/**
+ * İl geneli aramada ilçe başına beklenen sayfa (= SerpAPI isteği) sayısı.
+ * Tahmin: gerçek bir Bandırma araması hedef bölge tükenene dek ~6 sayfa sürmüştü;
+ * küçük ilçeler daha erken biter. Yalnız kullanıcıyı maliyet konusunda uyarmak için
+ * kullanılır, aramayı kısıtlamaz — asıl durdurucu bölge filtresi ve kotadır.
+ */
+const TAHMINI_SAYFA_ILCE_BASI = 5;
 
 const aramaSchema = z.object({
   sektor: z
@@ -61,7 +70,6 @@ const aramaSchema = z.object({
     .max(100, 'Sektör en fazla 100 karakter olabilir'),
   ilSlug: z.string().min(1, 'İl seçin'),
   ilceSlug: z.string().min(1, 'İlçe seçin'),
-  yaricap: z.enum(['5km', '10km', '20km', '50km', '100km']),
 });
 
 type AramaFormValues = z.infer<typeof aramaSchema>;
@@ -75,7 +83,14 @@ interface AramaDurumPayload {
   aramaId: string;
   durum: 'bekliyor' | 'calisiyor' | 'tamamlandi' | 'hata';
   sonucSayisi?: number;
+  elenenSayisi?: number;
   hataMesaji?: string;
+}
+
+interface KotaDurumDto {
+  limit: number | null;
+  kullanim: number;
+  kalan: number | null;
 }
 
 const DURUM_BADGE: Record<AramaDurumPayload['durum'], { variant: 'aktif' | 'beklemede' | 'donduruldu'; etiket: string }> = {
@@ -96,20 +111,37 @@ export default function MusteriBulmaYeniAramaPage() {
 
   const form = useForm<AramaFormValues>({
     resolver: zodResolver(aramaSchema),
-    defaultValues: { sektor: '', ilSlug: '', ilceSlug: '', yaricap: '10km' },
+    defaultValues: { sektor: '', ilSlug: '', ilceSlug: TUM_ILCELER },
   });
 
   const seciliIl = form.watch('ilSlug');
+  const seciliIlce = form.watch('ilceSlug');
   const ilceler = React.useMemo(() => ilceleriGetir(seciliIl), [seciliIl]);
 
-  // İl değişince ilçe seçimini sıfırla
+  // İl değişince ilçe seçimi "tüm ilçeler"e döner (il geneli varsayılan).
   React.useEffect(() => {
-    form.setValue('ilceSlug', '');
+    form.setValue('ilceSlug', TUM_ILCELER);
   }, [seciliIl, form]);
 
+  // KotaGosterge ile aynı sorgu — react-query tekilleştirir, ikinci istek gitmez.
+  const { data: kota } = useQuery({
+    queryKey: queryKeys.musteriBulmaKota(),
+    queryFn: async () => (await musteriBulmaApi.kota()) as KotaDurumDto,
+  });
+
+  const ilGeneli = seciliIlce === TUM_ILCELER && !!seciliIl;
+  const tahminiIstek = ilGeneli ? ilceler.length * TAHMINI_SAYFA_ILCE_BASI : null;
+  const kotaYetersiz =
+    tahminiIstek != null && kota?.kalan != null && kota.kalan < tahminiIstek;
+
   const olusturMutation = useMutation({
-    mutationFn: (body: AramaFormValues) =>
-      musteriBulmaApi.olustur(body) as Promise<AramaDto>,
+    mutationFn: (values: AramaFormValues) =>
+      musteriBulmaApi.olustur({
+        sektor: values.sektor,
+        ilSlug: values.ilSlug,
+        // "Tüm ilçeler" → alan hiç gönderilmez; sunucu bunu il geneli arama sayar.
+        ...(values.ilceSlug === TUM_ILCELER ? {} : { ilceSlug: values.ilceSlug }),
+      }) as Promise<AramaDto>,
     onSuccess: (arama) => {
       setTakip({ aramaId: arama.id, durum: arama.durum });
       toast.success('Arama kuyruğa alındı');
@@ -215,9 +247,7 @@ export default function MusteriBulmaYeniAramaPage() {
                     name="ilceSlug"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>
-                          İlçe <span className="text-core-danger" aria-hidden="true">*</span>
-                        </FormLabel>
+                        <FormLabel>İlçe</FormLabel>
                         <Select
                           onValueChange={field.onChange}
                           value={field.value}
@@ -229,6 +259,7 @@ export default function MusteriBulmaYeniAramaPage() {
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
+                            <SelectItem value={TUM_ILCELER}>Tüm ilçeler (il geneli)</SelectItem>
                             {ilceler.map((ilce) => (
                               <SelectItem key={ilce.slug} value={ilce.slug}>
                                 {ilce.name}
@@ -242,34 +273,31 @@ export default function MusteriBulmaYeniAramaPage() {
                   />
                 </div>
 
-                <FormField
-                  control={form.control}
-                  name="yaricap"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Yarıçap</FormLabel>
-                      <Select
-                        onValueChange={field.onChange}
-                        value={field.value}
-                        disabled={isPending || !!takipDevamEdiyor}
-                      >
-                        <FormControl>
-                          <SelectTrigger className="sm:w-64">
-                            <SelectValue />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {YARICAP_SECENEKLERI.map((y) => (
-                            <SelectItem key={y.value} value={y.value}>
-                              {y.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                {/* İl geneli arama maliyetli — kullanıcı başlatmadan önce görsün. */}
+                {ilGeneli && (
+                  <div
+                    className={cn(
+                      'flex items-start gap-2.5 rounded-[var(--radius-md)] border px-4 py-3',
+                      kotaYetersiz
+                        ? 'border-core-warn/40 bg-core-warn/10'
+                        : 'border-core-border bg-core-surface-2',
+                    )}
+                  >
+                    <Info className="mt-0.5 h-4 w-4 shrink-0 text-core-muted" aria-hidden />
+                    <div className="min-w-0 text-sm">
+                      <p className="text-core-fg">
+                        İl geneli arama {ilceler.length} ilçeyi ayrı ayrı tarar — tahmini{' '}
+                        <span className="font-mono tabular-nums">~{tahminiIstek}</span> SerpAPI isteği.
+                      </p>
+                      {kotaYetersiz && (
+                        <p className="mt-1 text-core-warn">
+                          Kalan kotanız (<span className="font-mono tabular-nums">{kota?.kalan}</span>){' '}
+                          bunun altında. Arama başlar ama kota bitince yarıda durur ve sonuçlar kısmi olur.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
 
                 <div className="flex items-center justify-end gap-3 border-t border-core-border pt-4">
                   <Button
@@ -311,9 +339,12 @@ export default function MusteriBulmaYeniAramaPage() {
               </div>
 
               {takip.durum === 'tamamlandi' && (
-                <div className="mt-4 flex items-center justify-between">
+                <div className="mt-4 flex items-center justify-between gap-4">
                   <p className="text-sm text-core-muted">
                     {takip.sonucSayisi ?? 0} sonuç bulundu.
+                    {!!takip.elenenSayisi && (
+                      <> {takip.elenenSayisi} kayıt bölge dışı olduğu için elendi.</>
+                    )}
                   </p>
                   <Button variant="secondary" size="sm" asChild>
                     <Link href={`/musteri-bulma/gecmis/${takip.aramaId}`}>

@@ -50,7 +50,7 @@ export class MusteriBulmaOzetProvider implements ModulOzetProvider {
       ],
       sonHareketler: sonAramalar.map((a) => ({
         zaman: a.createdAt.toISOString(),
-        baslik: `${a.sektor} — ${a.il}/${a.ilce}`,
+        baslik: `${a.sektor} — ${a.il}/${a.ilce ?? "il geneli"}`,
         aciklama: `Durum: ${a.durum}${a.sonucSayisi ? ` · ${a.sonucSayisi} sonuç` : ""}`,
         firma: tenantAdMap.get(a.tenantId),
       })),

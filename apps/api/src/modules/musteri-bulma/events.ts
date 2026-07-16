@@ -16,5 +16,7 @@ export interface AramaDurumPayload {
   durum: "bekliyor" | "calisiyor" | "tamamlandi" | "hata";
   ilerleme?: number;
   sonucSayisi?: number;
+  /** Hedef bölge dışında olduğu için kaydedilmeyen tekil sonuç sayısı. */
+  elenenSayisi?: number;
   hataMesaji?: string;
 }

@@ -11,32 +11,39 @@
  * SERPAPI_KEY platform geneli tek env secret (DEPLOY.md §3 — koda gömülmez).
  *
  * Sayfalama artık BURADA döngü olarak yapılmaz — `serpApiTekSayfa` tek bir sayfa
- * çağırır; döngü + kota kontrolü worker.ts'te (her sayfa = 1 kota birimi, çünkü
- * SerpAPI istek başına ücretlendirir — bkz. musteri-bulma.manifest.ts kotaSemasi).
+ * çağırır; döngü + kota kontrolü + bölge filtresi worker.ts'te (her sayfa = 1 kota
+ * birimi, çünkü SerpAPI istek başına ücretlendirir — bkz. musteri-bulma.manifest.ts
+ * kotaSemasi).
+ *
+ * DİKKAT — `ll` zoom'u bir YARIÇAP DEĞİLDİR: Google'a "şuraya odaklan" der, sonuç
+ * kümesini oraya hapsetmez. Doğrulanmış: Bandırma koordinatlı gerçek bir aramada
+ * 120 sonucun 14'ü Bursa/İstanbul/Yalova/Aydın'dan geldi. Bölge kısıtı bu dosyada
+ * değil, dönen adresler üzerinden uygulanır (musteri-bulma.konum.ts).
  */
 
 const SERPAPI_BASE_URL = process.env.SERPAPI_BASE_URL ?? "https://serpapi.com/search";
-const SAYFA_BASI_SONUC = 20;
-/** Bir aramanın gidebileceği azami sayfa sayısı (kota tavanından bağımsız güvenlik sınırı).
- * SerpAPI/Google Maps bir sorgu için pratikte ~120 sonuçtan (≈6 sayfa) fazlasını nadiren
- * döndürür — bu tavan yapay bir kısıt değil, kaynağın kendi sonuç sınırıyla örtüşür. */
-export const MAX_SAYFA = 6;
+export const SAYFA_BASI_SONUC = 20;
 const SAYFA_TIMEOUT_MS = 20_000;
 
-/** Eski panelin "5km/10km/20km/50km/100km" yarıçap seçimi → SerpAPI `ll` zoom seviyesi. */
-const YARICAP_ZOOM: Record<string, number> = {
-  "5km": 14,
-  "10km": 13,
-  "20km": 12,
-  "50km": 11,
-  "100km": 10,
-};
+/**
+ * Tarama noktası başına azami sayfa — EMNİYET FRENİ, normal durdurucu değil.
+ *
+ * Aramayı asıl durduran iki şey var (worker.ts): (1) sayfada hedef bölgeden tek
+ * sonuç bile çıkmaması, (2) kotanın bitmesi. Bu tavan yalnız ikisi de beklenmedik
+ * biçimde çalışmazsa tek bir aramanın aylık kotayı yemesini engeller — pratikte
+ * devreye girmez (Google Maps bir sorgu için ~120 sonuçtan fazlasını nadiren döndürür).
+ */
+export const MAX_SAYFA_NOKTA_BASI = 50;
 
-export function yaricapToZoom(yaricap: string): number {
-  const zoom = YARICAP_ZOOM[yaricap];
-  if (!zoom) throw new Error(`Bilinmeyen yarıçap: ${yaricap}`);
-  return zoom;
-}
+/**
+ * Tarama noktası (ilçe) ölçeğinde sabit zoom.
+ *
+ * Kullanıcıdan yarıçap SORULMUYOR: `ll` zoom'u Google'a verilen bir odak ipucudur,
+ * sert bir yarıçap sınırı değildir — 5 km seçilse bile başka ilden sonuç dönebiliyordu.
+ * Coğrafi kısıt artık adres üzerinden uygulanıyor (musteri-bulma.konum.ts), zoom
+ * yalnız "bu ilçeye odaklan" demek için duruyor.
+ */
+export const ILCE_ZOOM = 12;
 
 export interface SerpApiPlace {
   isim: string;

@@ -24,8 +24,8 @@ import { AuditService } from "../../common/audit.service";
 import { KotaService } from "../../core/kota/kota.service";
 import { notFound, validation } from "../../common/errors";
 import type { CurrentUser } from "../../common/decorators/current-user.decorator";
-import { konumResolve } from "./data/tr-konumlar";
-import { yaricapToZoom } from "./musteri-bulma.serpapi";
+import { hedefResolve } from "./data/tr-konumlar";
+import { ILCE_ZOOM } from "./musteri-bulma.serpapi";
 import { MUSTERI_BULMA_QUEUE, type AramaJob } from "./queue";
 import type { CreateAramaDto, ListeAramaQuery } from "./dto/arama.dto";
 
@@ -81,25 +81,27 @@ export class MusteriBulmaService implements OnModuleInit, OnModuleDestroy {
     const tenantId = user.tenantId!;
     const client = this.prisma.forCurrentTenant();
 
-    const konum = konumResolve(dto.ilSlug, dto.ilceSlug);
-    if (!konum) {
+    const hedef = hedefResolve(dto.ilSlug, dto.ilceSlug);
+    if (!hedef) {
       throw validation({ ilSlug: "İl/ilçe bulunamadı" }, "Geçersiz konum seçimi");
     }
-    const zoom = yaricapToZoom(dto.yaricap);
 
     // kaynak="sayac" → KotaService kullanımı audit_log'tan kendisi sayar (callback yok).
     await this.kota.kotaKontrolVeUyar(tenantId, MODUL_ID, KOTA_KEY);
+
+    // Aramanın "merkezi" ilk tarama noktasıdır — il geneli aramada bu yalnız kayıt
+    // amaçlıdır, gerçek tarama noktalarının tamamı job payload'ında gider.
+    const merkez = hedef.noktalar[0];
 
     const arama = await client.musteriBulmaArama.create({
       data: {
         tenantId,
         sektor: dto.sektor,
-        il: konum.il,
-        ilce: konum.ilce,
-        lat: konum.lat,
-        lng: konum.lng,
-        yaricap: dto.yaricap,
-        zoom,
+        il: hedef.il,
+        ilce: hedef.ilce,
+        lat: merkez.lat,
+        lng: merkez.lng,
+        zoom: ILCE_ZOOM,
         durum: "bekliyor",
         createdBy: user.userId,
         updatedBy: user.userId,
@@ -110,7 +112,12 @@ export class MusteriBulmaService implements OnModuleInit, OnModuleDestroy {
       action: "musteri_bulma.arama.olustur",
       resourceType: "musteri_bulma_arama",
       resourceId: arama.id,
-      newValue: { sektor: dto.sektor, il: konum.il, ilce: konum.ilce, yaricap: dto.yaricap },
+      newValue: {
+        sektor: dto.sektor,
+        il: hedef.il,
+        ilce: hedef.ilce,
+        taramaNoktasi: hedef.noktalar.length,
+      },
       actorUserId: user.userId,
       tenantId,
       ip,
@@ -123,14 +130,17 @@ export class MusteriBulmaService implements OnModuleInit, OnModuleDestroy {
         tenantId,
         userId: user.userId,
         sektor: dto.sektor,
-        lat: konum.lat,
-        lng: konum.lng,
-        zoom,
+        hedefIl: hedef.il,
+        hedefIlce: hedef.ilce,
+        noktalar: hedef.noktalar,
+        zoom: ILCE_ZOOM,
       },
       { attempts: 2, backoff: { type: "exponential", delay: 10_000 }, removeOnComplete: 200, removeOnFail: 500 },
     );
 
-    this.logger.log(`Arama kuyruğa alındı: ${arama.id} (${dto.sektor} @ ${konum.il}/${konum.ilce})`);
+    this.logger.log(
+      `Arama kuyruğa alındı: ${arama.id} (${dto.sektor} @ ${hedef.il}/${hedef.ilce ?? "il geneli"}, ${hedef.noktalar.length} nokta)`,
+    );
     return arama;
   }
 

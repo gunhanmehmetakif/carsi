@@ -609,13 +609,15 @@ model MusteriBulmaArama {
   tenantId     String     @map("tenant_id") @db.Uuid
   sektor       String
   il           String
-  ilce         String
+  /// null → il geneli arama (ilin tüm ilçeleri tarandı)
+  ilce         String?
   lat          Decimal    @db.Decimal(9, 6)
   lng          Decimal    @db.Decimal(9, 6)
-  yaricap      String
   zoom         Int
   durum        AramaDurum @default(bekliyor)
   sonucSayisi  Int        @default(0) @map("sonuc_sayisi")
+  /// Hedef bölge dışında olduğu için hiç kaydedilmeyen tekil sonuç sayısı
+  elenenSayisi Int        @default(0) @map("elenen_sayisi")
   hataMesaji   String?    @map("hata_mesaji")
   createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime   @default(now()) @map("updated_at") @db.Timestamptz(6)

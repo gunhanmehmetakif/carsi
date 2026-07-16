@@ -25,10 +25,11 @@ interface AramaDetayDto {
   id: string;
   sektor: string;
   il: string;
-  ilce: string;
-  yaricap: string;
+  /** null → il geneli arama */
+  ilce: string | null;
   durum: 'bekliyor' | 'calisiyor' | 'tamamlandi' | 'hata';
   sonucSayisi: number;
+  elenenSayisi: number;
   hataMesaji: string | null;
   createdAt: string;
   sonuclar: LeadSonucRow[];
@@ -137,10 +138,18 @@ export default function MusteriBulmaAramaDetayPage() {
             {DURUM_BADGE[data.durum].etiket}
           </Badge>
           <span className="text-sm text-core-muted">
-            {data.il} / {data.ilce} · {data.yaricap}
+            {data.il} / {data.ilce ?? 'il geneli'}
           </span>
           <span className="text-sm text-core-muted">·</span>
           <span className="text-sm text-core-muted">{data.sonucSayisi} sonuç</span>
+          {!!data.elenenSayisi && (
+            <>
+              <span className="text-sm text-core-muted">·</span>
+              <span className="text-sm text-core-muted">
+                {data.elenenSayisi} kayıt bölge dışı olduğu için elendi
+              </span>
+            </>
+          )}
         </div>
         {/* hataMesaji durum='hata' dışında da (kota kısmi tamamlama notu gibi) set edilebilir */}
         {data.hataMesaji && (

@@ -80,15 +80,21 @@ export const manifest: ModuleManifest = {
   kotaSemasi: [
     {
       // Kota birimi = SerpAPI İSTEĞİ (sayfa çağrısı), arama değil — SerpAPI böyle
-      // ücretlendirir. Bir arama 1–6 SerpAPI çağrısı yapar; her başarılı çağrı
-      // audit_log'a `musteri_bulma.arama.istek` yazar, kota bunu sayar (kaynak="sayac").
+      // ücretlendirir. Her başarılı çağrı audit_log'a `musteri_bulma.arama.istek`
+      // yazar, kota bunu sayar (kaynak="sayac").
+      //
+      // İstek sayısı arama başına SABİT DEĞİL: tarama, hedef bölgeden sonuç gelmeyi
+      // bırakana dek sürer. İlçe hedefli arama tipik olarak birkaç istek; il geneli
+      // arama ilin TÜM ilçelerini ayrı ayrı tarar (Balıkesir = 20 ilçe → onlarca
+      // istek). Kota bu yüzden her sayfadan önce kontrol edilir ve biterse arama
+      // kısmi tamamlanır; panel il geneli aramada tahmini maliyeti önden gösterir.
       key: "aylikIstekKotasi",
       ad: "Aylık SerpAPI İstek Kotası",
       pencere: "aylik",
       kaynak: "sayac",
       action: "musteri_bulma.arama.istek",
       aciklama:
-        "Kota birimi = SerpAPI isteği (arama başına 1–6 istek). Boş = sınırsız. Platform tavanı SerpAPI hesabının aylık limitidir; firma değeri onu aşamaz.",
+        "Kota birimi = SerpAPI isteği. İlçe hedefli arama birkaç istek; il geneli arama ilin her ilçesini ayrı tarar (onlarca istek). Boş = sınırsız. Platform tavanı SerpAPI hesabının aylık limitidir; firma değeri onu aşamaz.",
       uyariEsigi: 0.9,
     },
   ],

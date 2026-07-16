@@ -28,18 +28,48 @@ export interface TrIl {
 
 export const trKonumlar: TrIl[] = trKonumlarData as TrIl[];
 
-export interface KonumResolveSonuc {
-  il: string;
+/** SerpAPI'nin `ll` merkezine oturtulacağı tek bir tarama noktası. */
+export interface TaramaNoktasi {
   ilce: string;
   lat: number;
   lng: number;
 }
 
-/** İl+ilçe slug'ından koordinat resolve eder. Bulunamazsa null (controller 400 döner). */
-export function konumResolve(ilSlug: string, ilceSlug: string): KonumResolveSonuc | null {
+export interface HedefResolveSonuc {
+  il: string;
+  /** null → il geneli arama (kullanıcı ilçe seçmedi). */
+  ilce: string | null;
+  /** Sırayla taranacak koordinatlar; il geneli aramada ilin TÜM ilçeleri. */
+  noktalar: TaramaNoktasi[];
+}
+
+/**
+ * İl (+ opsiyonel ilçe) slug'ından hedef bölgeyi ve tarama noktalarını resolve eder.
+ * Bulunamazsa null (controller 400 döner).
+ *
+ * İl geneli aramada neden il merkezinden TEK arama değil de her ilçeden ayrı arama:
+ * SerpAPI `ll` zoom'u sert bir yarıçap değil, Google'a verilen bir odak ipucudur —
+ * Google merkeze yakın sonuçları döndürüp uzağı atlar. Balıkesir merkezinden tek
+ * arama, 100 km kuzeydeki Bandırma'yı büyük ölçüde kaçırır. Kapsamı kapatmanın
+ * tek yolu her ilçeyi kendi koordinatından taramaktır (maliyeti: ilçe sayısı kadar
+ * kat istek — bu yüzden panel arama öncesi tahmini istek sayısını gösterir).
+ */
+export function hedefResolve(ilSlug: string, ilceSlug?: string | null): HedefResolveSonuc | null {
   const il = trKonumlar.find((i) => i.slug === ilSlug);
   if (!il) return null;
+
+  const noktaYap = (t: TrIlce): TaramaNoktasi => ({
+    ilce: t.name,
+    lat: t.latitude,
+    lng: t.longitude,
+  });
+
+  if (!ilceSlug) {
+    if (il.towns.length === 0) return null;
+    return { il: il.name, ilce: null, noktalar: il.towns.map(noktaYap) };
+  }
+
   const ilce = il.towns.find((t) => t.slug === ilceSlug);
   if (!ilce) return null;
-  return { il: il.name, ilce: ilce.name, lat: ilce.latitude, lng: ilce.longitude };
+  return { il: il.name, ilce: ilce.name, noktalar: [noktaYap(ilce)] };
 }

@@ -34,8 +34,8 @@ interface AramaRow {
   id: string;
   sektor: string;
   il: string;
-  ilce: string;
-  yaricap: string;
+  /** null → il geneli arama */
+  ilce: string | null;
   durum: 'bekliyor' | 'calisiyor' | 'tamamlandi' | 'hata';
   sonucSayisi: number;
   createdAt: string;
@@ -102,7 +102,7 @@ export default function MusteriBulmaGecmisPage() {
       header: 'Konum',
       cell: (row) => (
         <span className="text-sm text-core-muted">
-          {row.il} / {row.ilce} · {row.yaricap}
+          {row.il} / {row.ilce ?? 'il geneli'}
         </span>
       ),
     },
