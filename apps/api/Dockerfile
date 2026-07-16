@@ -7,6 +7,14 @@
 # syntax=docker/dockerfile:1
 FROM node:20-bookworm-slim AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
+# Node'un happy-eyeballs sabrını 250ms'den 5sn'ye çıkarır — YOKSA DEPLOY DÜŞER.
+# Bu sunucudan Cloudflare'e (binaries.prisma.sh) TCP bağlantısı ~1030 ms sürüyor;
+# Node fetch her adrese yalnız 250 ms verip 4 adres sonunda ETIMEDOUT atıyor, curl
+# ise aynı URL'den 200 alıyor (ölçüldü: connect=1.08s). Sonuç: `prisma generate`
+# schema-engine'i indiremeyip build'i düşürüyordu, `@prisma/engines` postinstall da
+# aynı sebeple sessizce boş dönüyordu. base'te duruyor ki install (engine indirme),
+# generate ve runtime'daki `migrate deploy` üçü de kapsansın.
+ENV NODE_OPTIONS=--network-family-autoselection-attempt-timeout=5000
 RUN corepack enable && corepack prepare pnpm@9.15.9 --activate \
  && apt-get update -y \
  && apt-get install -y --no-install-recommends openssl ca-certificates \
