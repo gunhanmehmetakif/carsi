@@ -14,7 +14,7 @@
  * SW SKIP_WAITING mesajı alınca hemen aktive olur (sessiz güncelleme).
  */
 
-const CACHE_VERSION = 'kodbox-v1';
+const CACHE_VERSION = 'kodbox-v2';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 
 /** Uygulama kabuğu (install'da önbelleklenir). */
