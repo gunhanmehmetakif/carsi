@@ -18,5 +18,7 @@ export interface AramaDurumPayload {
   sonucSayisi?: number;
   /** Hedef bölge dışında olduğu için kaydedilmeyen tekil sonuç sayısı. */
   elenenSayisi?: number;
+  /** Bu aramanın harcadığı ücretli SerpAPI isteği sayısı (kota birimi). */
+  istekSayisi?: number;
   hataMesaji?: string;
 }

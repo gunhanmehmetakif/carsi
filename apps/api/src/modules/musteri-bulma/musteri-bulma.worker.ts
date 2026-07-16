@@ -22,16 +22,22 @@
  *      eşleşme bile taramayı sürdürür.
  *      Bu sayaç İL seviyesine bakamaz: Bandırma taranırken komşu Erdek sonuçları
  *      sayfayı sürekli "eşleşti" gösterir, tarama bitmez ve kotayı yer.
- *   2. Sayfa dolu dönmediyse (hasNext yok) → kaynak tükendi.
+ *   2. SerpAPI sonraki sayfa sinyali vermediyse (hasNext yok) → kaynak tükendi.
  *   3. Kota bitti → arama KISMİ tamamlanır (hata değil).
  *   4. MAX_SAYFA_NOKTA_BASI emniyet freni — pratikte devreye girmez.
  *
  * ── Kota ───────────────────────────────────────────────────────────────────
  * Kota birimi bir arama değil, bir SerpAPI İSTEĞİdir (sayfa çağrısı) — SerpAPI böyle
  * ücretlendirir. HER sayfa çağrısından ÖNCE kalan kota kontrol edilir; biterse döngü
- * (tüm noktalar dahil) kırılır. Her BAŞARILI sayfadan SONRA ISTEK_ACTION audit'e
- * yazılır (charge) — silme kotayı geri VERMEZ; ilk sayfa hiç başarılı olmadıysa
- * hiç charge edilmez (karar b).
+ * (tüm noktalar dahil) kırılır. Her TAZE sayfadan SONRA ISTEK_ACTION audit'e yazılır
+ * (charge) — silme kotayı geri VERMEZ; hiç sayfa başarılı olmadıysa hiç charge
+ * edilmez (karar b).
+ *
+ * CACHE: SerpAPI aynı parametreli aramayı ~1 saat cache'ler ve cache'ten döneni
+ * FATURALAMAZ (ölçüldü — musteri-bulma.serpapi.ts `yanitTazeMi`). Bu yüzden charge
+ * yalnız `sayfaSonuc.taze` olduğunda yazılır: aynı aramayı tekrarlayan müşteri
+ * kotasından ödemez, çünkü bize de bir maliyeti olmamıştır. Sonuç: `istekSayisi`
+ * SerpAPI panelindeki gerçek kullanımla birebir örtüşür.
  *
  * ── Bölge dışı sonuçlar ────────────────────────────────────────────────────
  * DB'ye hiç yazılmaz ve website kazıması (enrichment) YAPILMAZ — eleme, pahalı
@@ -71,6 +77,8 @@ interface TaramaSonuc {
   leadler: SerpApiPlace[];
   /** Bölge dışı olduğu için elenen tekil kayıt sayısı. */
   elenen: number;
+  /** Charge edilen (= başarılı) SerpAPI sayfa çağrısı sayısı — kota birimi. */
+  istek: number;
   kotaDoldu: boolean;
 }
 
@@ -114,6 +122,44 @@ export class MusteriBulmaWorker implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
+   * Bu SerpAPI araması SerpAPI tarafından faturalandı mı? — kota kararının tek kapısı.
+   *
+   * `search_metadata.id` faturalanan aramayı tanımlar: cache isabetinde ORİJİNAL
+   * aramanın id'si döner (ölçüldü — musteri-bulma.serpapi.ts serpApiAramaId). Yani
+   * id'yi İLK KEZ görüyorsak taze arama yapılmış ve faturalanmıştır; aynı id yeniden
+   * geldiyse cache'tir, bedavadır, kotadan düşmemelidir.
+   *
+   * `SET NX` ATOMİKTİR: aynı id'yi eşzamanlı gören iki worker'dan yalnız biri true
+   * alır → SerpAPI bir kez faturaladıysa biz de bir kez charge ederiz.
+   *
+   * TTL 24 saat, SerpAPI'nin ~1 saatlik cache'inden UZUN — bilinçli: id'ler faturalanan
+   * arama başına benzersizdir, dolayısıyla uzun TTL asla fazla-faturalamaya yol açmaz,
+   * yalnız hafızayı sınırlar. Kısa tutsaydık (cache'ten kısa) kayıt düşer, aynı cache'li
+   * yanıt "ilk kez" sanılıp fazladan charge edilirdi.
+   *
+   * Redis erişilemezse charge EDİLİR (fail-safe: gelir kaybetmektense sayarız) — ama
+   * bu durum loglanır, sessizce yutulmaz.
+   */
+  private async serpApiFaturalandiMi(serpApiAramaId: string | null): Promise<boolean> {
+    if (!serpApiAramaId) return true; // metadata yok → taze say (charge)
+
+    try {
+      const sonuc = await this.connection.set(
+        `musteri_bulma:serpapi_arama:${serpApiAramaId}`,
+        "1",
+        "EX",
+        24 * 60 * 60,
+        "NX",
+      );
+      return sonuc === "OK"; // "OK" → ilk kez gördük → taze/faturalı; null → cache
+    } catch (err) {
+      const mesaj = err instanceof Error ? err.message : "Redis hatası";
+      this.logger.warn(`Cache tespiti yapılamadı, sayfa charge ediliyor: ${mesaj}`);
+      return true;
+    }
+  }
+
+  /**
    * Tüm tarama noktalarını gezer, bölge filtresini uygular, tekilleştirir.
    * İlk noktanın ilk sayfası hiç başarılı olmazsa fırlatır (charge yok → arama hata).
    *
@@ -137,6 +183,10 @@ export class MusteriBulmaWorker implements OnModuleInit, OnModuleDestroy {
     const gorulen = new Set<string>();
     const elenenAnahtarlar = new Set<string>();
     let kotaDoldu = false;
+    let istek = 0;
+    // `istek`ten AYRI tutulur: tüm sayfalar cache'ten gelirse istek 0 kalır ama tarama
+    // pekâlâ başarılıdır — ikisini birleştirmek "hiç charge yok → hata" kuralını yanlış
+    // tetikler ve başarılı bir aramayı hataya düşürürdü.
     let hicSayfaBasarili = false;
 
     for (const [noktaIndex, nokta] of data.noktalar.entries()) {
@@ -159,21 +209,28 @@ export class MusteriBulmaWorker implements OnModuleInit, OnModuleDestroy {
           });
         } catch (err) {
           const mesaj = err instanceof Error ? err.message : "SerpAPI hatası";
-          if (!hicSayfaBasarili) throw new Error(mesaj); // hiç charge yok → arama hata
+          if (!hicSayfaBasarili) throw new Error(mesaj); // hiç veri yok → arama hata
           this.logger.warn(`Sayfa atlandı (${nokta.ilce}, sayfa ${sayfa}): ${mesaj}`);
           break; // bu noktayı bırak, sonraki noktaya geç
         }
 
-        // CHARGE — sayfa başarıyla döndü (0 sonuç dönse bile ücretli istek yapıldı)
         hicSayfaBasarili = true;
-        await this.audit.log({
-          action: ISTEK_ACTION,
-          resourceType: "musteri_bulma_arama",
-          resourceId: data.aramaId,
-          actorUserId: data.userId,
-          tenantId: data.tenantId,
-          ip: null,
-        });
+
+        // CHARGE — YALNIZ SerpAPI'nin gerçekten faturaladığı sayfa. Cache'ten gelen
+        // yanıt bedavadır; kotadan düşmek müşteriden bize maliyeti olmayan bir çağrı
+        // için ücret almak olurdu. Böylece `istek` = audit'teki ISTEK_ACTION sayısı =
+        // SerpAPI panelindeki gerçek kullanım.
+        if (await this.serpApiFaturalandiMi(sayfaSonuc.serpApiAramaId)) {
+          istek++;
+          await this.audit.log({
+            action: ISTEK_ACTION,
+            resourceType: "musteri_bulma_arama",
+            resourceId: data.aramaId,
+            actorUserId: data.userId,
+            tenantId: data.tenantId,
+            ip: null,
+          });
+        }
 
         // Durdurma sayacı TEKİLLEŞTİRMEDEN ÖNCEKİ ham eşleşmeye bakar: sayfa baştan
         // sona zaten görülmüş kayıtlardan oluşuyorsa bu "bölge bitti" demek değildir.
@@ -200,13 +257,13 @@ export class MusteriBulmaWorker implements OnModuleInit, OnModuleDestroy {
         });
 
         if (sayfadaNoktaIlcesinden === 0) break; // bu ilçede sonuç bitti
-        if (!sayfaSonuc.hasNext) break; // kaynak tükendi
+        if (!sayfaSonuc.hasNext) break; // SerpAPI sonraki sayfa yok dedi → kaynak tükendi
       }
 
       if (kotaDoldu) break;
     }
 
-    return { leadler, elenen: elenenAnahtarlar.size, kotaDoldu };
+    return { leadler, elenen: elenenAnahtarlar.size, istek, kotaDoldu };
   }
 
   private async handle(data: AramaJob): Promise<void> {
@@ -279,6 +336,7 @@ export class MusteriBulmaWorker implements OnModuleInit, OnModuleDestroy {
           durum: "tamamlandi",
           sonucSayisi: tarama.leadler.length,
           elenenSayisi: tarama.elenen,
+          istekSayisi: tarama.istek,
           hataMesaji: kotaNotu,
           updatedAt: new Date(),
         },
@@ -288,18 +346,26 @@ export class MusteriBulmaWorker implements OnModuleInit, OnModuleDestroy {
         durum: "tamamlandi",
         sonucSayisi: tarama.leadler.length,
         elenenSayisi: tarama.elenen,
+        istekSayisi: tarama.istek,
         hataMesaji: kotaNotu ?? undefined,
       });
       this.logger.log(
-        `Arama tamamlandı: ${data.aramaId} (${tarama.leadler.length} lead, ${tarama.elenen} bölge dışı elendi${tarama.kotaDoldu ? ", kota doldu" : ""})`,
+        `Arama tamamlandı: ${data.aramaId} (${tarama.leadler.length} lead, ${tarama.elenen} bölge dışı elendi, ${tarama.istek} SerpAPI isteği${tarama.kotaDoldu ? ", kota doldu" : ""})`,
       );
     } catch (err) {
       const hataMesaji = err instanceof Error ? err.message : "Sonuç kaydetme hatası";
+      // istekSayisi burada da yazılır: tarama başarılıydı, istekler charge edildi —
+      // kayıt adımının patlaması harcanan kotayı görünmez kılmamalı.
       await client.musteriBulmaArama.update({
         where: { id: data.aramaId },
-        data: { durum: "hata", hataMesaji, updatedAt: new Date() },
+        data: { durum: "hata", hataMesaji, istekSayisi: tarama.istek, updatedAt: new Date() },
       });
-      this.emit(data.tenantId, { aramaId: data.aramaId, durum: "hata", hataMesaji });
+      this.emit(data.tenantId, {
+        aramaId: data.aramaId,
+        durum: "hata",
+        istekSayisi: tarama.istek,
+        hataMesaji,
+      });
       this.logger.error(`Arama kayıt hatası (charge zaten yazıldı): ${data.aramaId} — ${hataMesaji}`);
     }
   }

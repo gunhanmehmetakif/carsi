@@ -45,6 +45,15 @@
   --rail-ico: #c2a3e6;
   --rail-muted: rgba(255, 255, 255, 0.5);
   --rail-sub: rgba(255, 255, 255, 0.42);
+  /*
+    Rail nav kaydırma çubuğu. DESIGN.md rail için bir kaydırma çubuğu tanımlamıyor;
+    yeni renk UYDURULMADI — rail'in hâlihazırdaki beyaz-alfa deseni sürdürüldü
+    (krş. --rail-sub .42 / --rail-muted .5, bileşenlerde bg-white/[.06], border-white/10).
+    Sap dinlenirken bilinçli olarak sönük: rail bir gezinme yüzeyi, çubuk ikonlarla
+    yarışmamalı; imleç nav'a girince belirginleşir.
+  */
+  --rail-scroll: rgba(255, 255, 255, 0.14);
+  --rail-scroll-hover: rgba(255, 255, 255, 0.34);
   --shadow-rail: 0 20px 48px -12px rgba(26, 20, 32, 0.45);
   --shadow-pop: 0 12px 32px rgba(16, 24, 40, 0.16);
   --r-rail: 30px;
@@ -74,6 +83,61 @@
   /* Rail dark'ta biraz daha koyu (tasarım dosyası satır 34); diğer rail token'ları aynı kalır */
   --rail-bg: #14121a;
   --shadow-rail: 0 20px 48px -12px rgba(0, 0, 0, 0.6);
+}
+
+@layer components {
+  /*
+    Rail nav'ın kaydırma çubuğu (Sidebar.tsx `<nav>`). Tarayıcının varsayılan çubuğu
+    açık gri/geniş gelir ve koyu yüzen rail'de sırıtır.
+
+    `scrollbar-gutter: stable` KRİTİK — süs değil: 6px'lik oluk çubuk görünmese de
+    HER ZAMAN ayrılır. Aksi hâlde nav'a bir öğe daha eklenip içerik taştığı anda çubuk
+    belirir, içerik kutusunu 6px daraltır ve DARALTILMIŞ rail'de (iç genişlik 56px,
+    ikon 44px) ikonlar 3px sola kayardı — yani çubuk gelince tüm gezinme oynardı.
+    Oluk sabit olunca içerik kutusu iki durumda da aynı kalır.
+
+    Sidebar'daki `-mr-1.5` ile birlikte: nav 6px sağa taşar, oluk rail'in sağ iç
+    boşluğuna oturur — böylece sabit oluk içerik kutusundan hiç yer çalmaz
+    (56px daralmış / 236px genişlemiş) ve ikon ortalaması bozulmaz.
+  */
+  .rail-scroll {
+    scrollbar-gutter: stable;
+  }
+  /*
+    Firefox: ::-webkit-* kuralları orada geçmez, standart özellikler kullanılır.
+    @supports ile SADECE Firefox'a kapsanıyor — çünkü Chrome `scrollbar-width` görürse
+    ::-webkit kurallarının TAMAMINI yok sayar: 6px'lik yuvarlak sapımız düşer, oluk
+    10px'e çıkar ve içerik kutusu 236px yerine 232px olurdu. Kapsamayı kaldırma.
+  */
+  @supports not selector(::-webkit-scrollbar) {
+    .rail-scroll {
+      scrollbar-width: thin;
+      scrollbar-color: var(--rail-scroll) transparent;
+    }
+    .rail-scroll:hover {
+      scrollbar-color: var(--rail-scroll-hover) transparent;
+    }
+  }
+  /* Oluk genişliği buradan gelir; Sidebar'daki -mr-1.5 (6px) bunu birebir karşılar. */
+  .rail-scroll::-webkit-scrollbar {
+    width: 6px;
+  }
+  .rail-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .rail-scroll::-webkit-scrollbar-thumb {
+    background-color: var(--rail-scroll);
+    border-radius: 999px;
+  }
+  /* Sap yalnız imleç nav'ın üzerindeyken belirginleşir (rail sakin kalsın). */
+  .rail-scroll:hover::-webkit-scrollbar-thumb {
+    background-color: var(--rail-scroll-hover);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .rail-scroll::-webkit-scrollbar-thumb {
+      transition: background-color 200ms ease;
+    }
+  }
 }
 
 @layer base {

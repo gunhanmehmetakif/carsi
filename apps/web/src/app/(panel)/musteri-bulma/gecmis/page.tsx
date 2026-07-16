@@ -7,6 +7,7 @@
  */
 
 import * as React from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Search, MoreHorizontal, Eye, Trash2 } from 'lucide-react';
@@ -38,6 +39,8 @@ interface AramaRow {
   ilce: string | null;
   durum: 'bekliyor' | 'calisiyor' | 'tamamlandi' | 'hata';
   sonucSayisi: number;
+  /** Bu aramanın harcadığı ücretli SerpAPI isteği (kota birimi). */
+  istekSayisi: number;
   createdAt: string;
   [key: string]: unknown;
 }
@@ -124,6 +127,19 @@ export default function MusteriBulmaGecmisPage() {
       ),
     },
     {
+      key: 'istekSayisi',
+      header: 'İstek',
+      numeric: true,
+      cell: (row) => (
+        <span
+          className="font-mono text-sm tabular-nums text-core-muted"
+          title="Bu aramanın harcadığı SerpAPI isteği (kota birimi)"
+        >
+          {row.istekSayisi}
+        </span>
+      ),
+    },
+    {
       key: 'createdAt',
       header: 'Tarih',
       sortable: true,
@@ -176,10 +192,24 @@ export default function MusteriBulmaGecmisPage() {
     },
   ];
 
+  /**
+   * "Yeni Arama" başlıkta KALICI durur — eskiden yalnız DataTable'ın boş
+   * durumundaydı, yani ilk aramadan sonra kaybolup kullanıcıyı sidebar'a
+   * mecbur bırakıyordu (kardeş sayfaya geçiş yolu yoktu).
+   */
+  const yeniAramaAksiyonu = ability.can('musteri_bulma.arama.olustur') ? (
+    <Button variant="primary" size="md" asChild>
+      <Link href="/musteri-bulma/yeni-arama">
+        <Search className="mr-1.5 h-4 w-4" />
+        Yeni Arama
+      </Link>
+    </Button>
+  ) : undefined;
+
   if (isError) {
     return (
       <div className="space-y-6">
-        <PageHeader baslik="Geçmiş" />
+        <PageHeader baslik="Geçmiş" geri={{ yol: '/musteri-bulma' }} aksiyon={yeniAramaAksiyonu} />
         <div className="rounded-[var(--radius-md)] border border-core-border bg-core-surface px-6 py-10 text-center">
           <Search className="mx-auto mb-3 h-10 w-10 text-core-muted" strokeWidth={1.5} />
           <p className="text-sm font-medium text-core-fg">Aramalar yüklenirken hata oluştu</p>
@@ -194,7 +224,12 @@ export default function MusteriBulmaGecmisPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader baslik="Geçmiş" />
+      <PageHeader
+        baslik="Geçmiş"
+        aciklama="Yaptığınız aramalar, sonuç sayıları ve harcadıkları SerpAPI isteği."
+        geri={{ yol: '/musteri-bulma' }}
+        aksiyon={yeniAramaAksiyonu}
+      />
 
       <KotaGosterge />
 
@@ -205,18 +240,7 @@ export default function MusteriBulmaGecmisPage() {
           loading={isLoading}
           emptyTitle="Henüz arama yapılmadı"
           emptyDescription="Potansiyel müşteri bulmak için ilk aramanızı başlatın."
-          emptyAksiyon={
-            ability.can('musteri_bulma.arama.olustur') ? (
-              <Button
-                variant="primary"
-                size="md"
-                onClick={() => router.push('/musteri-bulma/yeni-arama')}
-              >
-                <Search className="mr-1.5 h-4 w-4" />
-                Yeni Arama
-              </Button>
-            ) : undefined
-          }
+          emptyAksiyon={yeniAramaAksiyonu}
           totalCount={data?.meta?.total}
           pageSize={SAYFA_BOYUTU}
           page={page}

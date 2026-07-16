@@ -8,6 +8,10 @@
  *   hl, gl       → dil/ülke (tr, tr)
  *   start        → sayfalama offset'i: 0, 20, 40... (sayfa başı ~20 sonuç)
  *
+ * Sonraki sayfanın varlığı TAHMİN EDİLMEZ: yanıttaki `serpapi_pagination.next`
+ * alanına bakılır. "Sayfa 20 sonuç döndüyse devamı vardır" tahmini yanlıştı —
+ * ölçümde son sayfa 19 sonuç döndürüyor, dolu sayfa da her zaman 20 değil.
+ *
  * SERPAPI_KEY platform geneli tek env secret (DEPLOY.md §3 — koda gömülmez).
  *
  * Sayfalama artık BURADA döngü olarak yapılmaz — `serpApiTekSayfa` tek bir sayfa
@@ -42,8 +46,16 @@ export const MAX_SAYFA_NOKTA_BASI = 50;
  * sert bir yarıçap sınırı değildir — 5 km seçilse bile başka ilden sonuç dönebiliyordu.
  * Coğrafi kısıt artık adres üzerinden uygulanıyor (musteri-bulma.konum.ts), zoom
  * yalnız "bu ilçeye odaklan" demek için duruyor.
+ *
+ * 13 DEĞERİ ÖLÇÜMLE SEÇİLDİ (Bandırma / "diş hekimi", gerçek API — 2026-07):
+ *   zoom 11 → 8 istek, 48 lead, 151 ham   (pahalı, üstelik daha az lead)
+ *   zoom 12 → 5 istek, 51 lead,  99 ham
+ *   zoom 13 → 4 istek, 51 lead,  67 ham   ← aynı lead, daha az istek + daha az çöp
+ *   zoom 14 → 4 istek, 49 lead,  59 ham   (fazla dar, lead kaybı başlıyor)
+ * Zoom düştükçe Google odağı genişletip uzak il sonuçlarını araya karıştırıyor;
+ * bu sonuçlar bölge filtresinde zaten eleniyor, yani yalnız kota yakıyor.
  */
-export const ILCE_ZOOM = 12;
+export const ILCE_ZOOM = 13;
 
 export interface SerpApiPlace {
   isim: string;
@@ -69,6 +81,13 @@ interface SerpApiLocalResult {
 
 interface SerpApiResponse {
   local_results?: SerpApiLocalResult[];
+  /** SerpAPI'nin kendi sayfalama sinyali — `next` yoksa sonraki sayfa yok. */
+  serpapi_pagination?: { next?: string };
+  /**
+   * `id` FATURALANAN aramayı tanımlar. Cache isabetinde ORİJİNAL aramanın id'si döner
+   * — kota kararı bunun üzerine kurulur (bkz. SerpApiSayfaSonuc.serpApiAramaId).
+   */
+  search_metadata?: { id?: string };
   error?: string;
 }
 
@@ -92,8 +111,27 @@ function haritaSonucDonustur(r: SerpApiLocalResult): SerpApiPlace | null {
 
 export interface SerpApiSayfaSonuc {
   sonuclar: SerpApiPlace[];
-  /** Sayfa dolu döndüyse (== sayfa başı limit) muhtemelen sonraki sayfa var. */
+  /** SerpAPI `serpapi_pagination.next` döndüyse sonraki sayfa var. */
   hasNext: boolean;
+  /**
+   * `search_metadata.id` — SerpAPI'de FATURALANAN aramanın kimliği; kota kararının
+   * dayanağı. null → metadata gelmedi.
+   *
+   * NEDEN BU ALAN: SerpAPI aynı parametreli aramayı ~1 saat cache'ler ve cache'ten
+   * döneni FATURALAMAZ. Ölçüldü (2026-07, gerçek hesap `this_month_usage`):
+   *   ilk kez sorulan sorgu      → +1
+   *   aynı sorgu 3 kez tekrar    → +0   (üç yanıtın da id'si BİRİNCİNİNKİYLE AYNI)
+   *   aynı sorgu + no_cache=true → +1   (yeni id)
+   * Yani id, "SerpAPI bunun için para aldı mı"nın kesin göstergesi: id'yi ilk kez
+   * görüyorsak taze bir arama yapılmış ve faturalanmıştır; aynı id tekrar geldiyse
+   * cache'tir ve bedavadır.
+   *
+   * Zaman/`created_at` ile tespit DENENDİ ve ELENDİ: cache yanıtı orijinal aramanın
+   * created_at'ini taşır, dolayısıyla aramayı birkaç saniye sonra tekrarlayınca
+   * "taze" görünüyor ve fazladan charge ediliyordu (gerçek API ile yakalandı).
+   * Kararı worker verir (Redis'te id görüldü mü) — bu dosya durumsuz kalır.
+   */
+  serpApiAramaId: string | null;
 }
 
 /**
@@ -134,7 +172,11 @@ export async function serpApiTekSayfa(params: {
       .map(haritaSonucDonustur)
       .filter((r): r is SerpApiPlace => r !== null);
 
-    return { sonuclar, hasNext: sonuclar.length >= SAYFA_BASI_SONUC };
+    return {
+      sonuclar,
+      hasNext: Boolean(data.serpapi_pagination?.next),
+      serpApiAramaId: data.search_metadata?.id ?? null,
+    };
   } finally {
     clearTimeout(timeout);
   }

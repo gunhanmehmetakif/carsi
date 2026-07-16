@@ -618,6 +618,9 @@ model MusteriBulmaArama {
   sonucSayisi  Int        @default(0) @map("sonuc_sayisi")
   /// Hedef bölge dışında olduğu için hiç kaydedilmeyen tekil sonuç sayısı
   elenenSayisi Int        @default(0) @map("elenen_sayisi")
+  /// Bu aramanın harcadığı ücretli SerpAPI isteği (= sayfa çağrısı) sayısı.
+  /// Kotanın birimi budur; audit'teki musteri_bulma.arama.istek satırlarıyla birebir.
+  istekSayisi  Int        @default(0) @map("istek_sayisi")
   hataMesaji   String?    @map("hata_mesaji")
   createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime   @default(now()) @map("updated_at") @db.Timestamptz(6)

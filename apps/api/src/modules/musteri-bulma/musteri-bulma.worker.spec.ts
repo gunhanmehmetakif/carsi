@@ -32,27 +32,54 @@ function lead(isim: string, ilce: string, il: string): SerpApiPlace {
   };
 }
 
+/**
+ * Her sayfaya benzersiz bir SerpAPI arama id'si verir → varsayılan davranış "taze
+ * arama, faturalandı". Cache isabeti, AYNI id'yi ikinci kez döndürerek kurulur
+ * (gerçek API'de olan tam olarak budur).
+ */
+let idSayaci = 0;
+const yeniSerpId = () => `serpapi-arama-${++idSayaci}`;
+
 /** `sonuclar`'ı SAYFA_BASI_SONUC'a göre hasNext'i doğru olan bir sayfaya sarar. */
-function sayfa(sonuclar: SerpApiPlace[], hasNext = true) {
-  return { sonuclar, hasNext: hasNext && sonuclar.length >= SAYFA_BASI_SONUC };
+function sayfa(sonuclar: SerpApiPlace[], hasNext = true, serpApiAramaId = yeniSerpId()) {
+  return {
+    sonuclar,
+    hasNext: hasNext && sonuclar.length >= SAYFA_BASI_SONUC,
+    serpApiAramaId,
+  };
 }
 
 /** Dolu sayfa (hasNext=true) üretir: n tane Bandırma + m tane Bursa sonucu. */
-function doluSayfa(icerde: number, disarda: number, etiket: string) {
+function doluSayfa(icerde: number, disarda: number, etiket: string, serpApiAramaId = yeniSerpId()) {
   const sonuclar = [
     ...Array.from({ length: icerde }, (_, i) => lead(`${etiket}-ic-${i}`, "Bandırma", "Balıkesir")),
     ...Array.from({ length: disarda }, (_, i) => lead(`${etiket}-dis-${i}`, "Nilüfer", "Bursa")),
   ];
-  return { sonuclar, hasNext: sonuclar.length >= SAYFA_BASI_SONUC };
+  return { sonuclar, hasNext: sonuclar.length >= SAYFA_BASI_SONUC, serpApiAramaId };
 }
 
 /** n tane, hepsi belirtilen ilçeden olan dolu sayfa. */
 function ilceSayfasi(n: number, ilce: string, etiket: string) {
   const sonuclar = Array.from({ length: n }, (_, i) => lead(`${etiket}-${i}`, ilce, "Balıkesir"));
-  return { sonuclar, hasNext: sonuclar.length >= SAYFA_BASI_SONUC };
+  return { sonuclar, hasNext: sonuclar.length >= SAYFA_BASI_SONUC, serpApiAramaId: yeniSerpId() };
 }
 
-function workerKur(opts: { kotaLimit?: number | null; kullanim?: number } = {}) {
+/**
+ * Gerçek Redis `SET key v EX ttl NX` semantiği: anahtar varsa null döner (yazmaz),
+ * yoksa yazıp "OK" döner. Worker'ın cache tespiti tam da bu sözleşmeye dayanır.
+ */
+function sahteRedis() {
+  const kayit = new Set<string>();
+  return {
+    set: jest.fn(async (key: string, _v: string, _exFlag: string, _ttl: number, nx?: string) => {
+      if (nx === "NX" && kayit.has(key)) return null;
+      kayit.add(key);
+      return "OK";
+    }),
+  };
+}
+
+function workerKur(opts: { kotaLimit?: number | null; kullanim?: number; redis?: unknown } = {}) {
   let kullanim = opts.kullanim ?? 0;
   const kota = {
     kotaKontrol: jest.fn(async () => ({
@@ -61,7 +88,7 @@ function workerKur(opts: { kotaLimit?: number | null; kullanim?: number } = {}) 
     })),
   };
   const audit = {
-    // Her başarılı sayfa charge yazar → kota sayacı gerçekte olduğu gibi artar.
+    // Her FATURALANAN sayfa charge yazar → kota sayacı gerçekte olduğu gibi artar.
     log: jest.fn(async () => {
       kullanim++;
     }),
@@ -72,6 +99,8 @@ function workerKur(opts: { kotaLimit?: number | null; kullanim?: number } = {}) 
     { emitToTenant: jest.fn() } as never,
     kota as never,
   );
+  // onModuleInit test'te çalışmaz → cache tespitinin dayandığı bağlantı elle verilir.
+  (worker as unknown as { connection: unknown }).connection = opts.redis ?? sahteRedis();
   return { worker, kota, audit, sayac: () => kullanim };
 }
 
@@ -91,7 +120,16 @@ function job(over: Partial<AramaJob> = {}): AramaJob {
 
 /** private `tara`'yı test eder — döngü mantığı buranın tek sorumluluğu. */
 function tara(worker: MusteriBulmaWorker, data: AramaJob) {
-  return (worker as unknown as { tara(d: AramaJob): Promise<{ leadler: SerpApiPlace[]; elenen: number; kotaDoldu: boolean }> }).tara(data);
+  return (
+    worker as unknown as {
+      tara(d: AramaJob): Promise<{
+        leadler: SerpApiPlace[];
+        elenen: number;
+        istek: number;
+        kotaDoldu: boolean;
+      }>;
+    }
+  ).tara(data);
 }
 
 beforeEach(() => serpApiMock.mockReset());
@@ -285,7 +323,11 @@ describe("tarama — il geneli fan-out", () => {
 
 describe("tarama — kota", () => {
   it("kota bitince tüm noktalar dahil durur ve KISMİ işaretlenir", async () => {
-    serpApiMock.mockResolvedValue(doluSayfa(20, 0, "sonsuz")); // kendi başına hiç durmaz
+    // mockImplementation (mockResolvedValue DEĞİL): her çağrı YENİ bir SerpAPI arama
+    // id'si almalı. Gerçekte her sayfanın `start`'ı farklıdır → ayrı arama → ayrı id →
+    // ayrı fatura. Tek bir nesneyi tekrar döndürmek "hep aynı arama" demek olurdu ve
+    // worker bunu doğru biçimde cache sayıp hiç charge etmezdi.
+    serpApiMock.mockImplementation(async () => doluSayfa(20, 0, "sonsuz")); // kendi başına hiç durmaz
 
     const { worker } = workerKur({ kotaLimit: 3 });
     const sonuc = await tara(
@@ -314,15 +356,53 @@ describe("tarama — kota", () => {
     expect(sonuc.kotaDoldu).toBe(false);
   });
 
-  it("her BAŞARILI sayfa bir kez charge edilir", async () => {
+  it("her TAZE sayfa bir kez charge edilir", async () => {
     serpApiMock
       .mockResolvedValueOnce(doluSayfa(20, 0, "s1"))
       .mockResolvedValueOnce(doluSayfa(0, 20, "s2"));
 
     const { worker, audit } = workerKur();
-    await tara(worker, job());
+    const sonuc = await tara(worker, job());
 
     expect(audit.log).toHaveBeenCalledTimes(2);
+    expect(sonuc.istek).toBe(2);
+  });
+
+  // SerpAPI aynı aramayı ~1 saat cache'ler ve cache'ten döneni FATURALAMAZ (gerçek
+  // hesapla ölçüldü). Cache isabeti, yanıtın ORİJİNAL aramanın id'sini taşımasıyla
+  // belli olur. Charge etseydik müşteri bize maliyeti olmayan çağrı için ödemiş olurdu.
+  it("aynı arama TEKRAR çalıştırılınca cache'li sayfalar CHARGE EDİLMEZ", async () => {
+    const s1 = doluSayfa(20, 0, "s1");
+    const s2 = doluSayfa(0, 20, "s2");
+    const redis = sahteRedis(); // iki arama arasında paylaşılır (gerçek Redis gibi)
+
+    // 1. arama — iki sayfa da taze
+    serpApiMock.mockResolvedValueOnce(s1).mockResolvedValueOnce(s2);
+    const ilk = workerKur({ redis });
+    const a = await tara(ilk.worker, job());
+    expect(a.istek).toBe(2);
+    expect(ilk.audit.log).toHaveBeenCalledTimes(2);
+
+    // 2. arama — SerpAPI AYNI id'leri döndürür (cache), hiçbiri faturalanmaz
+    serpApiMock.mockReset();
+    serpApiMock.mockResolvedValueOnce(s1).mockResolvedValueOnce(s2);
+    const ikinci = workerKur({ redis });
+    const b = await tara(ikinci.worker, job());
+
+    expect(ikinci.audit.log).not.toHaveBeenCalled();
+    expect(b.istek).toBe(0);
+    expect(b.leadler).toHaveLength(20); // sonuçlar yine gelir — yalnız ücret yok
+  });
+
+  it("cache tespiti çökerse sayfa charge EDİLİR (fail-safe)", async () => {
+    serpApiMock.mockResolvedValueOnce(doluSayfa(20, 0, "s1")).mockResolvedValueOnce(doluSayfa(0, 20, "s2"));
+
+    const patlayanRedis = { set: jest.fn(async () => { throw new Error("Redis down"); }) };
+    const { worker, audit } = workerKur({ redis: patlayanRedis });
+    const sonuc = await tara(worker, job());
+
+    expect(audit.log).toHaveBeenCalledTimes(2);
+    expect(sonuc.istek).toBe(2);
   });
 });
 

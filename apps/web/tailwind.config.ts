@@ -42,6 +42,17 @@ const config: Config = {
           sub: "var(--rail-sub)",
         },
       },
+      transitionTimingFunction: {
+        // Rail daralt/genişlet eğrisi: hızlı çıkış + uzun sönümlenen kuyruk.
+        // Tailwind'in varsayılan `ease-in-out`undan (0.4,0,0.2,1) belirgin biçimde
+        // daha "yerleşen" bir his verir; hareket sonunda sertçe durmaz.
+        rail: "cubic-bezier(0.32, 0.72, 0, 1)",
+      },
+      transitionDuration: {
+        // Rail'in daralma/genişleme süresi. İKİ YÖN DE bu değeri kullanır — kapanma
+        // açılmadan hızlı hissetmesin diye (bkz. Sidebar.tsx RAIL_* notu).
+        rail: "360ms",
+      },
       borderRadius: {
         sm: "6px", // --radius-sm
         md: "10px", // --radius-md

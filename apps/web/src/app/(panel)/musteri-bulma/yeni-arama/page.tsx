@@ -21,7 +21,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Search, Loader2, CheckCircle2, XCircle, ExternalLink, Info } from 'lucide-react';
+import { Search, Loader2, CheckCircle2, XCircle, ExternalLink, Info, ScrollText } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/core/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -84,6 +84,8 @@ interface AramaDurumPayload {
   durum: 'bekliyor' | 'calisiyor' | 'tamamlandi' | 'hata';
   sonucSayisi?: number;
   elenenSayisi?: number;
+  /** Bu aramanın harcadığı ücretli SerpAPI isteği (kota birimi). */
+  istekSayisi?: number;
   hataMesaji?: string;
 }
 
@@ -175,7 +177,20 @@ export default function MusteriBulmaYeniAramaPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader baslik="Yeni Arama" />
+      <PageHeader
+        baslik="Yeni Arama"
+        geri={{ yol: '/musteri-bulma' }}
+        aksiyon={
+          ability.can('musteri_bulma.arama.goruntule') ? (
+            <Button variant="secondary" size="md" asChild>
+              <Link href="/musteri-bulma/gecmis">
+                <ScrollText className="mr-1.5 h-4 w-4" />
+                Geçmiş
+              </Link>
+            </Button>
+          ) : undefined
+        }
+      />
 
       {!canOlustur ? (
         <div className="rounded-[var(--radius-md)] border border-core-border bg-core-surface px-6 py-10 text-center">
@@ -344,6 +359,16 @@ export default function MusteriBulmaYeniAramaPage() {
                     {takip.sonucSayisi ?? 0} sonuç bulundu.
                     {!!takip.elenenSayisi && (
                       <> {takip.elenenSayisi} kayıt bölge dışı olduğu için elendi.</>
+                    )}
+                    {!!takip.istekSayisi && (
+                      <>
+                        {' '}
+                        Bu arama{' '}
+                        <span className="font-mono tabular-nums text-core-fg">
+                          {takip.istekSayisi}
+                        </span>{' '}
+                        SerpAPI isteği harcadı.
+                      </>
                     )}
                   </p>
                   <Button variant="secondary" size="sm" asChild>

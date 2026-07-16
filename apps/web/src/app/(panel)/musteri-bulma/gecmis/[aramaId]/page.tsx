@@ -7,9 +7,9 @@
  */
 
 import * as React from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Download, Search } from 'lucide-react';
+import { Download, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/core/PageHeader';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -30,6 +30,8 @@ interface AramaDetayDto {
   durum: 'bekliyor' | 'calisiyor' | 'tamamlandi' | 'hata';
   sonucSayisi: number;
   elenenSayisi: number;
+  /** Bu aramanın harcadığı ücretli SerpAPI isteği (kota birimi). */
+  istekSayisi: number;
   hataMesaji: string | null;
   createdAt: string;
   sonuclar: LeadSonucRow[];
@@ -56,7 +58,6 @@ function dosyaIndir(blob: Blob, filename: string): void {
 export default function MusteriBulmaAramaDetayPage() {
   const params = useParams<{ aramaId: string }>();
   const aramaId = params.aramaId ?? '';
-  const router = useRouter();
   const ability = useAbility();
 
   const [indiriliyor, setIndiriliyor] = React.useState<'excel' | 'csv' | null>(null);
@@ -97,15 +98,7 @@ export default function MusteriBulmaAramaDetayPage() {
   if (isError || !data) {
     return (
       <div className="space-y-6">
-        <PageHeader
-          baslik="Arama Detayı"
-          aksiyon={
-            <Button variant="secondary" size="md" onClick={() => router.push('/musteri-bulma/gecmis')}>
-              <ArrowLeft className="mr-1.5 h-4 w-4" />
-              Geri
-            </Button>
-          }
-        />
+        <PageHeader baslik="Arama Detayı" geri={{ yol: '/musteri-bulma/gecmis' }} />
         <div className="rounded-[var(--radius-md)] border border-core-border bg-core-surface px-6 py-10 text-center">
           <Search className="mx-auto mb-3 h-10 w-10 text-core-muted" strokeWidth={1.5} />
           <p className="text-sm font-medium text-core-fg">Arama bulunamadı</p>
@@ -123,12 +116,7 @@ export default function MusteriBulmaAramaDetayPage() {
     <div className="space-y-6">
       <PageHeader
         baslik={data.sektor}
-        aksiyon={
-          <Button variant="secondary" size="md" onClick={() => router.push('/musteri-bulma/gecmis')}>
-            <ArrowLeft className="mr-1.5 h-4 w-4" />
-            Geri
-          </Button>
-        }
+        geri={{ yol: '/musteri-bulma/gecmis', etiket: 'Geçmişe dön' }}
       />
 
       {/* Özet kartı */}
@@ -147,6 +135,18 @@ export default function MusteriBulmaAramaDetayPage() {
               <span className="text-sm text-core-muted">·</span>
               <span className="text-sm text-core-muted">
                 {data.elenenSayisi} kayıt bölge dışı olduğu için elendi
+              </span>
+            </>
+          )}
+          {!!data.istekSayisi && (
+            <>
+              <span className="text-sm text-core-muted">·</span>
+              <span
+                className="text-sm text-core-muted"
+                title="Kotanın birimi bir arama değil, bir SerpAPI isteğidir (sayfa çağrısı)."
+              >
+                <span className="font-mono tabular-nums text-core-fg">{data.istekSayisi}</span>{' '}
+                SerpAPI isteği harcandı
               </span>
             </>
           )}

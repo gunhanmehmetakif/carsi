@@ -385,6 +385,21 @@ bir elemente hem "her zaman git" hem "her zaman aç/kapa" semantiğini yüklemek
 ekran okuyucu için belirsizdir (link mi düğme mi?). Hub, `sidebar.sayfalar` içinde **ayrı
 bir "Genel Bakış" satırı olarak tekrarlanmaz** — başlığın kendisidir.
 
+**Geri dönüş ve kardeş geçiş (zorunlu — 2026-07 gerçek eksik):** Hub'a giden yol tek
+başına yetmez; kullanıcı alt sayfaya indiğinde **çıkış yolu görmeli**. Kural:
+
+- Hub'ı olan bir modülün **her alt sayfası** `PageHeader`'a `geri` verir ve
+  **hiyerarşik üstüne** döner (alt sayfa → hub, detay → kendi listesi).
+- `geri` bir **yol** alır, `router.back()` **kullanılmaz**: tarayıcı geçmişi kullanıcının
+  nereden geldiğine bağlıdır (harici linkten gelmiş olabilir), hiyerarşi ise
+  deterministiktir ve her zaman aynı yeri gösterir.
+- Alt sayfanın **kardeşine** birincil bir geçiş varsa `PageHeader.aksiyon`'da **kalıcı**
+  durur (Geçmiş → [Yeni Arama], Yeni Arama → [Geçmiş]). Kalıcı = yalnız boş durumda
+  değil: Müşteri Bulma'da "Yeni Arama" yalnız `DataTable`'ın `emptyAksiyon`'undaydı, ilk
+  aramadan sonra kaybolup kullanıcıyı sidebar'a mecbur bırakıyordu.
+- Geri düğmesi `PageHeader`'ın **kendi prop'udur**, `aksiyon` slotuna elle gömülmez —
+  desen bileşende yaşar, her sayfada aynı görünür ve unutulamaz.
+
 **Muafiyet:** Alt sayfası olmayan **tek sayfalık** modüller (`sidebar.tip: "link"`, örn.
 Duyurular) hub'dan **muaftır** — tek sayfa zaten kendi hub'ıdır; sidebar'da düz link
 kalır ve `/duyurular` doğrudan liste sayfasıdır. Kural yalnız grup modülleri bağlar.
@@ -523,6 +538,7 @@ interface ModulNabizProvider {
 ### 2.8 Frontend & Tasarım
 - [ ] Hub sayfası (§1.18) jenerik `ModulNabizSayfasi` ile kuruldu — modüle özel iskelet **yazılmadı**; nabız kartları ve kısayollar capability'ye göre süzülüyor (yetkisiz kart/kısayol DOM'da yok).
 - [ ] Sayfalar FRONTEND.md standart iskeleti (loading/empty/error dahil).
+- [ ] Her alt sayfa `PageHeader.geri` ile hiyerarşik üstüne dönüyor (§1.18); kardeş sayfaya birincil geçiş `aksiyon`'da **kalıcı** (yalnız boş durumda değil). `router.back()` kullanılmadı.
 - [ ] DESIGN.md token'ları; renk/font uydurulmadı; light+dark kontrol.
 - [ ] Misafir yüzey (varsa): Katman 2 brand token + rate-limit/cooldown.
 - [ ] PWA sürüm/cache uyumlu (özel cache hard-code yok).
