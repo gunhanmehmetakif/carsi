@@ -67,6 +67,65 @@ export interface ModuleMisafirYuzey {
 }
 
 /**
+ * Şifrelenecek tek bir hassas (PII / özel nitelikli) alan ilanı — SECURITY.md §13.
+ *
+ * Bu ilan **dekoratif değildir**: boot'ta `ModulesRegistryService.validateManifests()`
+ * her kaydı `information_schema`'ya karşı doğrular (kolon var mı, `text` mi, isim
+ * konvansiyonuna uyuyor mu) ve ihlalde uygulamayı **açtırmaz** (sidebar hub kuralıyla
+ * aynı fail-fast disiplin).
+ *
+ * Şifreleme **şeffaf değildir** — modülün kendi servisi `CryptoService.sifrele()` /
+ * `.coz()` çağırmak zorundadır. Sebep: rastgele IV'li AES-GCM ile şifreli kolonda
+ * `where` eşitliği ve `orderBy` çalışmaz; bunu bir Prisma extension'ı "sihirle"
+ * çözemez, yalnız gizler. Eşitlik araması gereken alanlarda `kolonHmac` (blind
+ * index) kullanılır.
+ */
+export interface HassasAlan {
+  /** Alanın bulunduğu tablo — modülün kendi `tablolar[]` listesinde olmalı. */
+  tablo: string;
+  /** Şifreli veriyi tutan kolon. Konvansiyon: `*_sifreli` (text). */
+  kolonSifreli: string;
+  /**
+   * Deterministik blind index kolonu (ops.) — yalnız eşitlik araması gereken
+   * alanlarda. Konvansiyon: `*_hmac` (text). Anahtarı firmanın kendi DEK'inden
+   * HKDF ile türer → aynı değer farklı firmalarda FARKLI hmac üretir
+   * (firmalar arası korelasyon tasarımdan engellenir).
+   */
+  kolonHmac?: string;
+  /** Bu alanın neden hassas sayıldığı (örn. "KVKK özel nitelikli — sağlık verisi"). */
+  aciklama?: string;
+}
+
+/**
+ * Şifrelenecek tek bir hassas (PII / özel nitelikli) alan ilanı — SECURITY.md §13.
+ *
+ * Bu ilan **dekoratif değildir**: boot'ta `ModulesRegistryService.validateManifests()`
+ * her kaydı `information_schema`'ya karşı doğrular (kolon var mı, `text` mi, isim
+ * konvansiyonuna uyuyor mu) ve ihlalde uygulamayı **açtırmaz** — sidebar hub kuralıyla
+ * aynı fail-fast disiplin.
+ *
+ * Şifreleme **şeffaf DEĞİLDİR** — modülün kendi servisi `CryptoService.sifrele()` /
+ * `.coz()` çağırmak zorundadır. Sebep: rastgele IV'li AES-GCM ile şifreli kolonda
+ * `where` eşitliği ve `orderBy` çalışmaz; bunu bir Prisma extension'ı "sihirle"
+ * çözemez, yalnız gizler. Eşitlik araması gereken alanlarda `kolonHmac` kullanılır.
+ */
+export interface HassasAlan {
+  /** Alanın bulunduğu tablo — modülün kendi `tablolar[]` listesinde olmalı. */
+  tablo: string;
+  /** Şifreli veriyi tutan kolon. Konvansiyon: `*_sifreli` (text). */
+  kolonSifreli: string;
+  /**
+   * Deterministik blind index kolonu (ops.) — yalnız eşitlik araması gereken
+   * alanlarda. Konvansiyon: `*_hmac` (text). Anahtarı firmanın kendi DEK'inden
+   * HKDF ile türer → aynı değer farklı firmalarda **farklı** hmac üretir, yani
+   * firmalar arası korelasyon tasarımdan engellenir.
+   */
+  kolonHmac?: string;
+  /** Bu alan neden hassas sayıldı (örn. "KVKK özel nitelikli — sağlık verisi"). */
+  aciklama?: string;
+}
+
+/**
  * Bir modülün self-register manifesti (MODULE-STANDARD.md §3.2).
  * Yüzey adlandırması (id ≠ panel route ≠ API öneki) için bkz. §1.13.
  */
@@ -93,8 +152,11 @@ export interface ModuleManifest {
   tablolar: string[];
   /** Yayılan realtime event tipleri (örn. "qr.garson_cagri.yeni"). */
   realtimeEventler: string[];
-  /** Şifrelenecek hassas alanlar (yoksa boş dizi = açıkça "yok"). */
-  hassasAlanlar: string[];
+  /**
+   * Şifrelenecek hassas alanlar (yoksa boş dizi = açıkça "yok").
+   * Boot'ta `information_schema`'ya karşı doğrulanır — bkz. `HassasAlan`.
+   */
+  hassasAlanlar: HassasAlan[];
   /** Dosya/medya görünürlük politikası. */
   dosyaGorunurluk: ModuleDosyaGorunurluk;
   /** Misafir yüzey ilanı (yoksa null). */

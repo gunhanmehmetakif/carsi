@@ -23,6 +23,7 @@
 - **Zaman damgaları:** `created_at timestamptz NOT NULL default now()`, `updated_at timestamptz NOT NULL default now()` (uygulama günceller).
 - **Denormalize aktör (prd.md):** `created_by uuid`, `updated_by uuid` (FK → `user.id`, `ON DELETE SET NULL` değil — kullanıcı **soft-delete** olduğu için bağ kopmaz). Hızlı listeleme için; "tam tarihçe" `audit_log`'tadır.
 - **Soft delete:** Silinebilir kayıtlarda `deleted_at timestamptz NULL`. `NULL` = aktif. Hard delete yalnız 30 gün çöp kutusu temizleme job'ı ile (audit hariç).
+- **Şifreli PII kolonları (SECURITY.md §13):** Manifest `hassasAlanlar` ilan eden modüllerde PII, `<alan>_sifreli text` (envelope encryption, `v1:iv:tag:ct` formatı) olarak durur. Eşitlik araması gereken alan ayrıca `<alan>_hmac text` (firma-DEK'inden türetilmiş blind index) taşır. İsim konvansiyonu (`_sifreli`/`_hmac`) ve fiziksel varlık **boot'ta** doğrulanır (`ModulesRegistryService.validateManifests`). Şifreli alanlı tabloda satır `id`'si **uygulamada üretilir** (`CryptoService.yeniSatirId()`) çünkü AAD ona bağlıdır — `gen_random_uuid()` default'u yerinde kalır, yalnız id verilmediğinde devreye girer (§0.1 sapması değil).
 
 ### 0.1.1 Benzersizlik (UNIQUE) ↔ soft delete etkileşimi
 Düz `UNIQUE`, soft-delete edilmiş satırı da kapsar; bu istenmeyebilir. İki ayrı politika:
@@ -84,6 +85,23 @@ RLS: **özel** (platform yönetim bağlamı; tenant kullanıcısı yalnız kendi
 | deleted_at | timestamptz NULL | Soft; çöp kutusu |
 
 İndeks: `slug` (unique), `durum`.
+
+### 1.1.1 `tenant_dek` (firma veri şifreleme anahtarı — SECURITY.md §13)
+
+Envelope encryption'ın "zarf" katmanı: her firmanın DEK'i (32 byte rastgele) KEK ile sarılı
+saklanır. KEK env'de durur, **DB'de asla bulunmaz** → DB'ye erişen yalnız `dek_sifreli`'yi görür.
+
+| Kolon | Tip | Not |
+|---|---|---|
+| id | uuid PK | |
+| tenant_id | uuid **NULL** UNIQUE → tenant | Firma başına tek DEK. `NULL` = **platform kapsamı** (TOTP gibi firmaya ait olmayan sırlar) — partial unique index ile en fazla tek satır |
+| dek_sifreli | text NOT NULL | `AES-256-GCM(KEK, DEK)` — `v1:iv:tag:ct` (hex) |
+| kek_versiyon | int NOT NULL | Bu DEK'i saran KEK sürümü; rotasyonda yalnız bu satır yeniden sarılır |
+| created_at / updated_at | timestamptz | |
+
+- **`deleted_at` YOK** — bilinçli. DEK silme = crypto-shredding (hard delete); soft-delete edilmiş bir DEK "sildim" denen veriyi çözülebilir bırakırdı.
+- **FK `ON DELETE CASCADE`** (kod tabanındaki RESTRICT konvansiyonundan bilinçli sapma): anahtar, koruduğu firmadan uzun yaşamamalı. `TrashProcessor.purgeFirma` DEK'i ayrıca açıkça siler; CASCADE emniyet kemeridir.
+- RLS: **standart fail-closed (§0.2)** uygulanır; gerçek erişim yolu `prisma.admin` bypass'ıyla `CryptoService`'tir (kuşak+kemer). `tenant_id NULL` satırı hiçbir tenant bağlamında görünmez (`NULL = <uuid>` → NULL).
 
 ### 1.2 `user` (kullanıcı)
 RLS: **standart fail-closed politika (§0.2) uygulanır** — başka tenant tablolarından farklı bir politika **yoktur**. Tenant kullanıcıları yalnız kendi firmalarını görür (`tenant_id = current_setting('app.tenant_id', true)::uuid`). `platform_admin` satırları `tenant_id = NULL`'dır ve **standart politikayla erişilemez**; bunlara erişim/oluşturma (bootstrap dahil) ve cross-tenant kullanıcı yönetimi — diğer tüm platform işlemleri gibi — **denetimli bypass rolü** (`DATABASE_URL_ADMIN`; her kullanım `audit_log.is_rls_bypass = true`) üzerinden yapılır. Böylece tek RLS deseni + tek bypass mekanizması korunur.

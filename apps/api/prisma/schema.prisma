@@ -103,9 +103,29 @@ model Tenant {
   entitlements  Entitlement[]
   tenantModules TenantModule[]
   grants        Grant[]
+  dek           TenantDek?
 
   @@index([durum])
   @@map("tenant")
+}
+
+/// Firma bazlı veri şifreleme anahtarı (DEK) — SECURITY.md §13.
+/// KEK (env) DEK'i sarar; DEK PII'yi şifreler ve HKDF ile blind index anahtarını türetir.
+/// tenantId NULL = platform kapsamı (TOTP vb.) — en fazla bir satır (partial unique index).
+/// Soft-delete YOK: DEK'in silinmesi crypto-shredding'dir (0012_tenant_dek migration).
+model TenantDek {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String?  @unique @map("tenant_id") @db.Uuid
+  /// AES-256-GCM(KEK, DEK) — "v1:<iv>:<authTag>:<ciphertext>" (hex).
+  dekSifreli  String   @map("dek_sifreli")
+  /// Bu DEK'i saran KEK sürümü. Rotasyonda yalnız bu satır yeniden sarılır.
+  kekVersiyon Int      @map("kek_versiyon")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("tenant_dek")
 }
 
 model User {

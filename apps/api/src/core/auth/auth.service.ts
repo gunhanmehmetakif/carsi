@@ -13,7 +13,7 @@
  *     tenant bağlamı yoktur; platform_admin her zaman bypass gerektirir).
  *   - Şifre: bcryptjs cost 12 (SECURITY.md §2).
  *   - Refresh token: rotating, httpOnly cookie 'kodbox_rt', DB'de hash'li.
- *   - TOTP secret: AES-256-GCM ile şifreli (TOTP_ENC_KEY env, 64 hex char).
+ *   - TOTP secret: CryptoService ile şifreli (platform kapsamı, KEK — SECURITY.md §13).
  *   - Recovery code: bcrypt hash'li, tek kullanım (8 adet, 10 hex char).
  *   - Rate limit: Redis sayaç (IP+email), login 5/dk, forgot 3/sa.
  *   - Ardışık başarısız login → hesap kilidi (Redis, 15 dk).
@@ -28,12 +28,7 @@ import {
 } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import type { JwtSignOptions } from "@nestjs/jwt";
-import {
-  createHash,
-  randomBytes,
-  createCipheriv,
-  createDecipheriv,
-} from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import * as bcrypt from "bcryptjs";
 import { generateSecret as otpGenerateSecret, generateURI as otpGenerateURI, verifySync as otpVerifySync } from "otplib";
 import * as QRCode from "qrcode";
@@ -43,6 +38,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { AuditService } from "../../common/audit.service";
 import { AbilityService } from "../../common/ability.service";
 import { MailService } from "../mail/mail.service";
+import { CryptoService } from "../crypto/crypto.service";
 import { RealtimeService } from "../realtime/realtime.service";
 import {
   forbidden,
@@ -104,6 +100,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     private readonly auditService: AuditService,
     private readonly abilityService: AbilityService,
     private readonly mailService: MailService,
+    private readonly crypto: CryptoService,
     @Optional() private readonly realtimeService?: RealtimeService,
   ) {}
 
@@ -708,7 +705,14 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     const otpauthUri = otpGenerateURI({ label: user.eposta, issuer: "Kodbox", secret });
     const qrDataUrl = await QRCode.toDataURL(otpauthUri);
 
-    const encryptedSecret = this.encryptTotp(secret);
+    // TOTP secret platform kapsamında şifrelenir (tenantId=null) — SECURITY.md §13.
+    // AAD userId'ye bağlı: bir kullanıcının şifreli secret'ı başka bir user satırına
+    // taşınamaz.
+    const encryptedSecret = await this.crypto.sifrele(
+      null,
+      { tablo: "user", kolon: "totp_secret", satirId: userId },
+      secret,
+    );
 
     await this.prisma.admin.user.update({
       where: { id: userId },
@@ -746,7 +750,11 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
       throw validation({ kod: "Önce 2FA kayıt işlemini başlatın (/me/2fa/enroll)" });
     }
 
-    const secret = this.decryptTotp(user.totpSecret);
+    const secret = await this.crypto.coz(
+      null,
+      { tablo: "user", kolon: "totp_secret", satirId: userId },
+      user.totpSecret,
+    );
     const result = otpVerifySync({ token: kod, secret });
     if (!result.valid) {
       throw validation({ kod: "Geçersiz doğrulama kodu" });
@@ -821,7 +829,11 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     }
 
     try {
-      const secret = this.decryptTotp(user.totpSecret);
+      const secret = await this.crypto.coz(
+        null,
+        { tablo: "user", kolon: "totp_secret", satirId: userId },
+        user.totpSecret,
+      );
       return otpVerifySync({ token: kod, secret }).valid;
     } catch {
       this.logger.warn(`TOTP doğrulama şifre çözme hatası: userId=${userId}`);
@@ -989,54 +1001,9 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     return kodlar;
   }
 
-  /**
-   * TOTP_ENC_KEY env'den AES-256-GCM anahtarını döndürür.
-   * Eksikse geliştirme modunda uyarı verir, 32 byte sıfır anahtarı kullanır.
-   */
-  private getEncKey(): Buffer {
-    const hexKey = process.env.TOTP_ENC_KEY;
-    if (!hexKey || hexKey.length !== 64) {
-      if (process.env.NODE_ENV === "production") {
-        throw new Error("TOTP_ENC_KEY ortam değişkeni eksik veya geçersiz (64 hex karakter gerekli)");
-      }
-      this.logger.warn(
-        "TOTP_ENC_KEY eksik — geliştirme modunda varsayılan kullanılıyor (ÜRETİMDE KULLANMA)",
-      );
-      return Buffer.alloc(32, 0);
-    }
-    return Buffer.from(hexKey, "hex");
-  }
-
-  /** TOTP secret'ı AES-256-GCM ile şifreler. */
-  private encryptTotp(plaintext: string): string {
-    const key = this.getEncKey();
-    const iv = randomBytes(12);
-    const cipher = createCipheriv("aes-256-gcm", key, iv);
-    const encrypted = Buffer.concat([
-      cipher.update(plaintext, "utf8"),
-      cipher.final(),
-    ]);
-    const authTag = cipher.getAuthTag();
-    return `${iv.toString("hex")}:${authTag.toString("hex")}:${encrypted.toString("hex")}`;
-  }
-
-  /** Şifreli TOTP secret'ı çözer. */
-  private decryptTotp(ciphertext: string): string {
-    const key = this.getEncKey();
-    const parts = ciphertext.split(":");
-    if (parts.length !== 3) throw new Error("Geçersiz şifreli TOTP formatı");
-
-    const [ivHex, authTagHex, encryptedHex] = parts;
-    const iv = Buffer.from(ivHex!, "hex");
-    const authTag = Buffer.from(authTagHex!, "hex");
-    const encrypted = Buffer.from(encryptedHex!, "hex");
-
-    const decipher = createDecipheriv("aes-256-gcm", key, iv);
-    decipher.setAuthTag(authTag);
-    return Buffer.concat([decipher.update(encrypted), decipher.final()]).toString(
-      "utf8",
-    );
-  }
+  // TOTP şifreleme artık CryptoService'te (platform kapsamı, tenantId=null) —
+  // SECURITY.md §13. Eski gömülü encryptTotp/decryptTotp/getEncKey kaldırıldı;
+  // getEncKey'in dev'de sıfır-anahtara düşen anti-pattern'i de temizlendi.
 
   /** Kullanıcı modelini MeDto formatına çevirir. */
   private toMeDto(user: {

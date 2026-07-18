@@ -207,8 +207,9 @@ export class TrashProcessor implements OnModuleInit, OnModuleDestroy {
    *   2. Direkt tenant'a bağlı: entitlement, tenant_module
    *   3. Kullanıcıların kendisi
    *   4. Modül tabloları (tenant_id ile; tablo henüz yoksa sessiz geç)
-   *   5. Tenant'a ait trash_item'lar (mevcut dahil)
-   *   6. Tenant kaydının kendisi
+   *   5. Firmanın DEK'i — CRYPTO-SHREDDING (SECURITY.md §13)
+   *   6. Tenant'a ait trash_item'lar (mevcut dahil)
+   *   7. Tenant kaydının kendisi
    *
    * audit_log: tenant_id yalnızca UUID alanı (FK yok); satırlar SILINMEZ (SCHEMA.md §3.1).
    */
@@ -255,10 +256,22 @@ export class TrashProcessor implements OnModuleInit, OnModuleDestroy {
       }
     }
 
-    // 5. Bu tenant'ın tüm trash_item'ları (mevcut purge öğesi dahil)
+    // 5. CRYPTO-SHREDDING — firmanın DEK'ini imha et (SECURITY.md §13).
+    //    DEK gidince, adım 4'te bir tabloyu ıskalamış olsak ya da bir yedekte
+    //    ciphertext kalsa bile o firmanın tüm PII'si O(1) işlemle kalıcı olarak
+    //    okunamaz hale gelir — KVKK "silme hakkı" için satır satır silmeye gerek yok.
+    //    (Adım 7'deki tenant.delete FK CASCADE ile bunu zaten yapardı; bu açık adım
+    //    niyet netliği ve — geçmiş bir purge ile — tutarlılık içindir. Idempotent.)
+    await this.prisma.admin.tenantDek
+      .deleteMany({ where: { tenantId } })
+      .catch((err: unknown) => {
+        this.logger.warn(`DEK imhası atlandı (tenant=${tenantId}): ${String(err)}`);
+      });
+
+    // 6. Bu tenant'ın tüm trash_item'ları (mevcut purge öğesi dahil)
     await this.prisma.admin.trashItem.deleteMany({ where: { tenantId } });
 
-    // 6. Tenant kaydının kendisi — zaten silinmişse (ya da yok) hata yutulur
+    // 7. Tenant kaydının kendisi — zaten silinmişse (ya da yok) hata yutulur
     await this.prisma.admin.tenant
       .delete({ where: { id: tenantId } })
       .catch((err: unknown) => {

@@ -137,7 +137,12 @@ export class ModullerController {
       sidebar: m?.sidebar ?? { tip: "link", sayfalar: [] },
       tablolar: m?.tablolar ?? [],
       realtimeEventler: m?.realtimeEventler ?? [],
-      hassasAlanlar: m?.hassasAlanlar ?? [],
+      // Manifest'te yapılandırılmış (HassasAlan[]) durur; DTO görüntüleme amaçlı
+      // düz metin listesi taşır ("tablo.kolon"). Böylece shared-types'ın
+      // module-contract'a bağımlı olması (ve tipin yine iki yerde yaşaması) gerekmez.
+      hassasAlanlar: (m?.hassasAlanlar ?? []).map(
+        (h) => `${h.tablo}.${h.kolonSifreli}`,
+      ),
       dosyaGorunurluk: m?.dosyaGorunurluk ?? "yok",
       misafirYuzey: m?.misafirYuzey ?? null,
       kapi: m?.kapi ?? [],

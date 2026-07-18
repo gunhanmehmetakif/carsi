@@ -1,6 +1,7 @@
 import { Module, NestModule, MiddlewareConsumer } from "@nestjs/common";
 import { PrismaModule } from "./core/prisma/prisma.module";
 import { TenantModule } from "./core/tenant/tenant.module";
+import { CryptoModule } from "./core/crypto/crypto.module";
 import { AuthModule } from "./core/auth/auth.module";
 import { HealthModule } from "./core/health/health.module";
 import { CommonModule } from "./common/common.module";
@@ -43,6 +44,9 @@ import { MusteriBulmaModule } from "./modules/musteri-bulma/musteri-bulma.module
     CommonModule,
     PrismaModule,
     TenantModule,
+    // CryptoModule TenantModule'den SONRA: RlsBypassService'i (DEK'in loglu bypass
+    // kapısı) ondan alır. @Global olduğu için DI sırası bağlayıcı değil, okunabilirlik.
+    CryptoModule,
     HealthModule,
     AuthModule,
     MailModule,

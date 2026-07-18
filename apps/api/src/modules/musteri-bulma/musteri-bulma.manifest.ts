@@ -65,6 +65,10 @@ export const manifest: ModuleManifest = {
 
   realtimeEventler: [MusteriBulmaEvents.ARAMA_DURUM],
 
+  // Bilinçli olarak boş (SECURITY.md §13): musteri_bulma_sonuc'taki isim/telefon/
+  // adres, SerpAPI ile Google Maps'ten çekilen KAMUYA AÇIK işletme verisidir —
+  // firmanın kendi müşterisinin özel verisi değil. Şifreleme, listenin tüm amacı
+  // olan arama/filtre/sıralamayı kırardı ve koruduğu şey zaten herkese açıktır.
   hassasAlanlar: [],
 
   dosyaGorunurluk: "yok",

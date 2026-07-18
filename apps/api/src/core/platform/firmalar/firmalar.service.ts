@@ -20,6 +20,7 @@ import { ModulesRegistryService } from "../../modules/modules-registry.service";
 import type { ModulAyarAlani } from "../../modules/registered-modules";
 import { birlesikAyarSemasi } from "../../modules/registered-modules";
 import { FilesService } from "../../files/files.service";
+import { CryptoService } from "../../crypto/crypto.service";
 import {
   conflict,
   forbidden,
@@ -84,6 +85,7 @@ export class FirmalarService {
     private readonly authService: AuthService,
     private readonly modulesRegistry: ModulesRegistryService,
     private readonly filesService: FilesService,
+    private readonly crypto: CryptoService,
     @Optional() private readonly realtime?: RealtimeService,
   ) {}
 
@@ -161,6 +163,11 @@ export class FirmalarService {
         updatedBy: actorId,
       },
     });
+
+    // Firmanın veri şifreleme anahtarını (DEK) hemen üret — SECURITY.md §13.
+    // Böylece firmanın ilk PII yazımında bile DEK hazırdır. `tenantDekGarantiEt`
+    // idempotenttir: mevcut firmalar için lazy-create güvenlik ağı da aynı yolu kullanır.
+    await this.crypto.tenantDekGarantiEt(firma.id);
 
     await this.auditService.log({
       action: "core.firma.olustur",

@@ -128,8 +128,22 @@ UI tarafı: `/me/abilities` yanıtı `dondurulmusModuller: string[]` taşır; `u
 ### 1.8 Dosya/medya
 - Görünürlük modüle göre (manifest): public (örn. QR ürün görseli, misafire açık) veya private (imzalı/süreli URL / proxy). Firma izolasyonu her iki modelde korunur (Firma A, Firma B dosyasına erişemez).
 
-### 1.9 Şifreleme
-- Modüle göre; manifest hangi alanların hassas/şifreli olduğunu ilan eder. İşlevsel/aranan alanlar (menü, duyuru) şifrelenmez; yalnız gerçek PII (envelope encryption).
+### 1.9 Şifreleme (PII — SECURITY.md §13 kanonik)
+- Modül, şifrelenecek gerçek PII alanlarını manifest `hassasAlanlar: HassasAlan[]` ile ilan eder
+  (`{tablo, kolonSifreli, kolonHmac?}`). İşlevsel/aranan alanlar (menü, duyuru metni) şifrelenmez.
+- **Bu ilan dekoratif DEĞİLDİR:** boot'ta `information_schema`'ya karşı doğrulanır (kolon var mı,
+  `text` mi, `_sifreli`/`_hmac` konvansiyonuna uyuyor mu). İhlal → uygulama açılmaz (fail-fast,
+  hub kuralıyla aynı disiplin). "Telefon şifreli" deyip kolonu yanlış adlandırmak/oluşturmamak,
+  prod'da bir PII sızıntısıyla değil boot'ta bir hatayla öğrenilir.
+- **Şifreleme ŞEFFAF DEĞİLDİR:** modülün servisi `CryptoService.sifrele(tenantId, {tablo, kolon,
+  satirId}, duzMetin)` / `.coz(...)`'ü **açıkça** çağırır. Prisma extension'ına gömülmedi çünkü
+  rastgele IV'li AES-GCM ile şifreli kolonda `where` eşitliği ve `orderBy` çalışmaz (sessizce
+  bozulur). Eşitlik gereken PII için `CryptoService.hmacHesapla(tenantId, amaç, duzMetin)` → `_hmac`
+  blind index.
+- **Satır id'si INSERT'ten önce `CryptoService.yeniSatirId()` ile üretilir** (AAD ona bağlı);
+  bu id hem `sifrele()`'ye hem `create({data:{id}})`'ye verilir.
+- Yeni modül geliştirirken referans implementasyon: ilk PII-şifreleyen modül (Randevu). Tüm kural
+  ve gerekçe SECURITY.md §13'te.
 
 ### 1.10 Tasarım & frontend
 - Tüm panel ekranları **DESIGN.md** token'larını kullanır (renk/font **uydurma** — CLAUDE.md). Misafir yüzeyleri Katman 2 (tenant-branded).
@@ -533,7 +547,11 @@ interface ModulNabizProvider {
 ### 2.7 Dosya & Şifreleme
 - [ ] Dosya görünürlük kararı (public/private) manifestte ve uygulamada uyumlu.
 - [ ] Firma izolasyonu dosyada korunuyor.
-- [ ] Hassas alan/şifreleme kararı verildi (yoksa "yok" diye ilan edildi).
+- [ ] Hassas alan/şifreleme kararı verildi (yoksa `hassasAlanlar: []` — açıkça yok).
+- [ ] İlan edilen her `hassasAlan` için `<alan>_sifreli text` kolonu migration'da var; eşitlik gerekiyorsa `<alan>_hmac text` de var (SECURITY.md §13).
+- [ ] Servis, PII yazarken `CryptoService.sifrele()` / okurken `.coz()` çağırıyor; satır id'si `yeniSatirId()` ile INSERT'ten önce üretiliyor.
+- [ ] Şifreli alanda `where`/`orderBy` KULLANILMIYOR; eşitlik `_hmac` blind index ile (`hmacHesapla`, değer normalize edilmiş).
+- [ ] PII, `audit_log.old_value/new_value`'ya düz metin yazılmıyor.
 
 ### 2.8 Frontend & Tasarım
 - [ ] Hub sayfası (§1.18) jenerik `ModulNabizSayfasi` ile kuruldu — modüle özel iskelet **yazılmadı**; nabız kartları ve kısayollar capability'ye göre süzülüyor (yetkisiz kart/kısayol DOM'da yok).
@@ -606,7 +624,7 @@ export const manifest = {
   },
   tablolar: [/* "<modul>_<tablo>" — her biri fail-closed RLS */],
   realtimeEventler: [/* "<modul>.<kaynak>.<olay>" */],
-  hassasAlanlar: [/* yoksa: [] (açıkça yok) */],
+  hassasAlanlar: [/* yoksa: [] (açıkça yok). Örn: { tablo, kolonSifreli: "*_sifreli", kolonHmac?: "*_hmac" } — SECURITY.md §13, boot'ta şemaya karşı doğrulanır */],
   dosyaGorunurluk: "public" | "private" | "yok",
   misafirYuzey: null /* veya { yolOneki, publicVeri, yazmaEylemleri } */,
   kapi: [/* "<fonksiyonAdi>(tenantId, …)" — dışa açılan */],

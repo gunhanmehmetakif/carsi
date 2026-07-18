@@ -86,5 +86,96 @@ Endpoint-bazlı (Redis sayaç). Aşımda `429 RATE_LIMITED`.
 
 ## 12. KVKK
 - Veri AB/TR bölgesi (Postgres + R2). Erişim izolasyonu birincil mekanizma RLS + politikalar.
-- Şifreleme modüle göre (manifest); yalnız gerçek PII (envelope); aranan işlevsel alanlar değil.
+- Şifreleme modüle göre (manifest `hassasAlanlar`); yalnız gerçek PII (§13 envelope encryption);
+  aranan işlevsel alanlar şifrelenmez (eşitlik gereken PII'de `_hmac` blind index kullanılır).
 - Audit append-only (denetlenebilirlik); soft-delete ile "kim yaptı" bağı korunur.
+- **Veri işleyen–veri sorumlusu ilişkisi (AÇIK BORÇ):** Modül, bir firmanın kendi
+  müşterisinin PII'sini işlediğinde (örn. randevu alan hasta), KVKK'da **veri sorumlusu
+  firmadır, KodBox veri işleyendir**. §13'teki mimari platform operatörünün PII'yi teknik
+  olarak çözebildiğini kabul eder; KVKK bunun için firmayla **yazılı veri işleme sözleşmesi
+  (DPA)** ve aydınlatma metninde bu işlemenin açıklanmasını gerektirir. Şifreleme tek başına
+  bu hukuki yükümlülüğü karşılamaz — PII işleyen ilk modül canlıya çıkmadan kapatılmalı
+  (kurucu + hukukçu kararı).
+
+## 13. Kripto Mimarisi (envelope encryption — firma bazlı PII)
+
+> Bu bölüm, `hassasAlanlar` ilan eden modüllerin PII'sini nasıl şifrelediğini tanımlar.
+> Kanonik kaynak burasıdır; `MODULE-STANDARD.md §1.9` buna atıf yapar.
+
+### 13.1 Tehdit modeli ve sınırı
+- **Karşılanan:** *DB'ye erişen okuyamaz.* Anahtar (KEK) env'de/secret yöneticisinde durur,
+  **DB'de asla bulunmaz**. Dump, yedek, read-replica ve kötü niyetli DBA yalnız ciphertext ile
+  KEK-ile-sarılı DEK'i görür — KEK olmadan çözemez.
+- **Karşılanmayan (kabul edilen):** Çalışan uygulama sunucusu + KEK'e sahip olan (platform
+  operatörü) PII'yi çözebilir — firma paneli tam telefonu gösterecekse bu zorunludur. Uçtan
+  uca şifreleme (anahtar tenant'ta) bilinçli olarak seçilmedi: paneli, public yazımı, aramayı
+  ve anahtar kurtarmayı kırardı. Hukuki tarafı §12'de (DPA/aydınlatma).
+
+### 13.2 Anahtar hiyerarşisi
+```
+KEK (env: KODBOX_KEK_V<n>, 64 hex)              — DB'de YOK; firma DEK'lerini sarar
+  └─ AES-256-GCM(KEK, DEK) → tenant_dek.dek_sifreli
+       DEK (firma başına rastgele 32 byte)      — cache'te düz, DB'de sarılı
+         ├─ AES-256-GCM(DEK, PII) → *_sifreli   — kolon başına AAD ile
+         └─ HKDF(DEK, "kodbox:hmac:<amaç>") → HMAC-SHA256 → *_hmac  — blind index
+```
+- `tenant_dek.tenant_id = NULL` → **platform kapsamı** (firmaya ait olmayan sırlar; TOTP).
+  Partial unique index ile en fazla bir platform satırı (yarış durumunda ikilenmez).
+- Ciphertext formatı: `v1:<iv>:<authTag>:<ciphertext>` (hex). `v` öneki ileride DEK
+  rotasyonu için kuşak taşır (bugün yalnız `v1`).
+
+### 13.3 AAD (Additional Authenticated Data)
+Her PII değeri `tenant_id:tablo:kolon:satir_id`'ye kriptografik olarak bağlanır. DB'ye YAZMA
+erişimi olan biri bir ciphertext'i başka satıra/kolona/firmaya kopyalarsa GCM doğrulaması
+çözmeyi **reddeder** (örn. iki müşterinin telefonunu takas etmek imkânsız).
+- **Satır id'si INSERT'ten önce üretilir** (`CryptoService.yeniSatirId()` → `randomUUID()`),
+  çünkü AAD ona bağlıdır. SCHEMA.md §0.1'in `gen_random_uuid()` default'u yerinde kalır (yalnız
+  id verilmediğinde devreye girer) — bu bir sapma değil, `sifrele()`'nin id'yi zorunlu
+  parametre alması bu disiplini tip sisteminde zorlar.
+
+### 13.4 Blind index (firmalar arası korelasyon yok)
+Eşitlik araması gereken PII (örn. "bu telefon son 7 günde kullanıldı mı?") için `_hmac`
+kolonu. Anahtarı firmanın **kendi DEK'inden** HKDF ile türetilir → aynı değer farklı firmalarda
+**farklı** hmac üretir. Tek global pepper kullanılsaydı DB'yi ele geçiren biri "bu telefon hem
+X kliniğinde hem Y merkezinde" korelasyonunu kurabilirdi; bu tasarımda kuramaz. Normalizasyon
+(telefon boşluk/tire) hmac'ten ÖNCE çağıranın sorumluluğudur.
+
+### 13.5 Crypto-shredding (KVKK silme hakkı)
+Firma hard-delete (`TrashProcessor.purgeFirma`) → firmanın DEK'i imha edilir → tüm PII **O(1)**
+işlemle kalıcı olarak okunamaz hale gelir. Satır satır silmeye gerek yoktur.
+- Soft-delete DEK'e dokunmaz (30 gün çöp kutusu içinde geri yükleme tam çözülebilir kalır).
+- `tenant_dek` FK'si `ON DELETE CASCADE` (anahtar, koruduğu firmadan uzun yaşamaz) + purge'da
+  açık silme (audit + niyet netliği).
+- **Hijyen:** PII asla `audit_log.old_value/new_value`'ya düz metin yazılmaz (append-only tablo;
+  aksi halde crypto-shred'i boşa çıkarır).
+
+### 13.6 DEK erişimi ve audit
+DEK okuma/yazma `RlsBypassService` (bypass'ın tek loglu kapısı) üzerinden gider → her DEK
+**fetch / oluşturma / imha** `audit_log`'a (`is_rls_bypass=true`) yazılır. Bu sıcak yol değildir:
+DEK process başına firma başına bir kez cache'lenir (yalnız bellek, Redis'e/diske düz DEK asla
+yazılmaz); asıl sık çağrılan `coz()` DB'ye hiç gitmez. Böylece audit hem ucuz hem de
+insider/adli senaryoda "hangi firmanın DEK'i ne zaman açıldı" sinyalini verir.
+
+### 13.7 KEK rotasyonu
+Yeni `KODBOX_KEK_V<n+1>` eklenir, `KODBOX_KEK_AKTIF_VERSIYON` kaydırılır. Yalnız `tenant_dek`
+satırları yeniden sarılır (PII verisine **hiç** dokunulmaz; DEK'in ham baytları değişmez → cache
+invalidation gerekmez). Geçiş penceresinde her iki KEK env'de bulunur; **eski KEK, tüm DEK'ler
+yeni KEK ile sarılana kadar imha edilmez** (aksi halde o DEK'ler ve dolayısıyla PII okunamaz olur).
+DEK rotasyonu v1 kapsamı dışıdır (maliyeti O(tenant PII satırı); backlog).
+
+### 13.8 KEK yedekleme & kurtarma (PROD ÇIKIŞ KAPISI)
+**KEK kaybı = tüm PII'nin kalıcı kaybıdır.** Normal veri kaybından farkı: ciphertext "veri gibi"
+durduğu için fark edilmesi gecikir.
+- Üretim: `openssl rand -hex 32` (güvenilir makine; sonuç Git/Slack/e-postaya girmez).
+- **Üç kopya, farklı hata modları için:** (1) operasyonel — Coolify env; (2) dijital yedek —
+  şifre yöneticisi; (3) offline — kasada basılı kağıt.
+- **Ayrım kuralı:** KEK, Postgres yedeğiyle **aynı yerde/hesapta tutulmaz** — yoksa o hesabı ele
+  geçiren ikisini birden alır ve şifrelemenin amacı kendini geçersiz kılar.
+- **Kurtarma tatbikatı (prod öncesi ZORUNLU, fiilen bir kez):** yedek → scratch DB'ye geri yükle
+  → **yalnız kağıt kopyadaki KEK ile** (env'den değil, elle) bilinen bir PII'yi çöz. Çözülmüyorsa
+  prod'a çıkılmaz. Her KEK rotasyonunda (kağıt kopya güncellenir!) + yılda bir tekrarlanır.
+
+### 13.9 Fail-fast
+`KODBOX_KEK_V1` yoksa veya 64 hex değilse `EnvKekProvider` **boot'ta throw eder — dev dahil**.
+Eski `TOTP_ENC_KEY`'in "dev'de sessizce sıfır anahtara düş" davranışı bilinçli olarak
+tekrarlanmaz: sessiz zayıf anahtar, şifreli sanılan veriyi fiilen korumasız bırakır.
