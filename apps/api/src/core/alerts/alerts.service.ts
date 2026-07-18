@@ -75,6 +75,10 @@ export class AlertsService {
 
   /** 'uyari_eposta' kanalı aktifse MailService üzerinden e-posta gönderir. */
   private async tryEmail(a: RaiseParams): Promise<void> {
+    // Mail kanalının KENDİ arızasını yine mail ile bildirmeye çalışma: sonsuz
+    // döngü olur (teslim hatası → alarm → mail → yine hata → alarm → ...).
+    // Mail-kaynaklı uyarı DB + realtime + Telegram ile zaten görünür.
+    if (a.kaynak === "mail") return;
     try {
       // integration_setting GLOBAL (RLS yok) → base client ile oku.
       const setting = await this.prisma.base.integrationSetting.findUnique({

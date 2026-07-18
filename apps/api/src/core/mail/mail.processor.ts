@@ -30,7 +30,14 @@ export class MailProcessor implements OnModuleInit, OnModuleDestroy {
       connection: this.connection as unknown as ConnectionOptions,
     });
     this.worker.on("failed", (job, err) => {
-      const exhausted = !job || job.attemptsMade >= (job.opts.attempts ?? 1);
+      const deneme = job?.attemptsMade ?? 0;
+      const toplam = job?.opts.attempts ?? 1;
+      const exhausted = !job || deneme >= toplam;
+      // Sebep görünür olsun (webhook URL, HTTP status, ETIMEDOUT/ENOTFOUND vb.).
+      this.logger.warn(
+        `Mail teslim denemesi başarısız (${deneme}/${toplam})` +
+          `${exhausted ? " — DEAD LETTER" : ""}: ${err.message}`,
+      );
       if (exhausted) void this.markDeadLetter(job?.data.emailLogId, err.message);
     });
   }
@@ -46,16 +53,34 @@ export class MailProcessor implements OnModuleInit, OnModuleDestroy {
     if (!url) {
       throw new Error("MAIL_WEBHOOK_URL tanımlı değil");
     }
-    const body = JSON.stringify({ to: data.to, subject: data.subject, html: data.html });
+    // Alıcı hem `to` hem `email` olarak gönderilir: bazı webhook alıcıları (n8n)
+    // `body.email` okuyor. {to,subject,html} sözleşmesi korunur (yalnız alan eklenir).
+    const body = JSON.stringify({
+      to: data.to,
+      email: data.to,
+      subject: data.subject,
+      html: data.html,
+    });
     const signature = createHmac("sha256", secret).update(body).digest("hex");
 
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-kodbox-signature": signature },
-      body,
-    });
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-kodbox-signature": signature },
+        body,
+      });
+    } catch (e) {
+      // Node fetch bağlantı hatalarında message yalnız "fetch failed" der; asıl
+      // sebep (ETIMEDOUT/ENOTFOUND/ECONNREFUSED) `cause.code`'ta gizli.
+      const cause = (e as { cause?: { code?: string } }).cause;
+      const kod = cause?.code ? ` [${cause.code}]` : "";
+      throw new Error(
+        `Webhook'a ulaşılamadı${kod}: ${(e as Error).message} (url=${url})`,
+      );
+    }
     if (!res.ok) {
-      throw new Error(`Webhook ${res.status}`);
+      throw new Error(`Webhook HTTP ${res.status} (url=${url})`);
     }
     await this.prisma.admin.emailLog.update({
       where: { id: data.emailLogId },
