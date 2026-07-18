@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * TwoFADialog — ad-yazma + TOTP 2FA onay modalı (FRONTEND.md §7.5, DESIGN §8.8).
- * Yıkıcı işlemlerde: firma/modül adı elle yazılır + 6 haneli TOTP girilir.
- * İkisi de geçerliyse onay butonu aktif olur.
+ * TwoFADialog — ad-yazma + ikinci-faktör onay modalı (FRONTEND.md §7.5, DESIGN §8.8).
+ * Yıkıcı işlemlerde: firma/modül adı elle yazılır + ikinci faktör (TOTP / kurtarma
+ * kodu / e-posta kodu + şifre) girilir. İkisi de geçerliyse onay butonu aktif olur.
  */
 import * as React from 'react';
 import { AlertTriangle } from 'lucide-react';
@@ -17,13 +17,13 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { OtpInput } from '@/components/ui/otp-input';
+import {
+  IkinciFaktorAlani,
+  type IkinciFaktorDeger,
+} from '@/components/core/IkinciFaktorAlani';
 import { cn } from '@/lib/utils';
 
-export interface TwoFADialogConfirmPayload {
-  onayAdi: string;
-  totpKodu: string;
-}
+export type TwoFADialogConfirmPayload = { onayAdi: string } & IkinciFaktorDeger;
 
 export interface TwoFADialogProps {
   open: boolean;
@@ -53,36 +53,36 @@ export function TwoFADialog({
   onConfirm,
 }: TwoFADialogProps) {
   const [yazilan, setYazilan] = React.useState('');
-  const [totpKodu, setTotpKodu] = React.useState('');
-  const [totpHata, setTotpHata] = React.useState(false);
+  const [faktor, setFaktor] = React.useState<IkinciFaktorDeger | null>(null);
+  const [hata, setHata] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
 
   const adEslesti = yazilan.trim() === onayAdi.trim();
-  const totpTamam = totpKodu.length === 6;
-  const disabled = islem || loading || !adEslesti || !totpTamam;
+  const disabled = islem || loading || !adEslesti || !faktor;
 
   React.useEffect(() => {
     if (!open) {
       setYazilan('');
-      setTotpKodu('');
-      setTotpHata(false);
+      setFaktor(null);
+      setHata(null);
     }
   }, [open]);
 
-  function handleTotpChange(v: string) {
-    setTotpKodu(v);
-    if (totpHata) setTotpHata(false);
-  }
+  const handleFaktor = React.useCallback((d: IkinciFaktorDeger | null) => {
+    setFaktor(d);
+    setHata((h) => (h ? null : h));
+  }, []);
 
   async function handleConfirm() {
-    if (disabled) return;
+    if (disabled || !faktor) return;
     setLoading(true);
+    setHata(null);
     try {
-      await onConfirm({ onayAdi: yazilan.trim(), totpKodu });
+      await onConfirm({ onayAdi: yazilan.trim(), ...faktor });
       onOpenChange(false);
-    } catch {
-      // TOTP kodu hatalı/reddedildi — kullanıcıya OtpInput üzerinde göster
-      setTotpHata(true);
+    } catch (e) {
+      // Faktör reddedildi (yanlış kod/şifre) — kullanıcıya alan üzerinde göster.
+      setHata(e instanceof Error ? e.message : 'Doğrulama başarısız');
     } finally {
       setLoading(false);
     }
@@ -121,18 +121,8 @@ export function TwoFADialog({
             />
           </div>
 
-          {/* TOTP kodu */}
-          <div className="flex flex-col gap-2">
-            <p className="text-sm text-core-muted">
-              Kimlik doğrulayıcı uygulamanızdaki 6 haneli kodu girin:
-            </p>
-            <OtpInput
-              value={totpKodu}
-              onChange={handleTotpChange}
-              disabled={loading}
-              hasError={totpHata}
-            />
-          </div>
+          {/* İkinci faktör (TOTP / kurtarma kodu / e-posta kodu + şifre) */}
+          <IkinciFaktorAlani onChange={handleFaktor} disabled={loading} hata={hata} />
         </div>
 
         <DialogFooter>

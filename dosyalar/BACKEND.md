@@ -176,8 +176,11 @@ pnpm --filter api create-admin --email=ben@kodbox.com.tr --ad="Mehmet Akif"
 | POST | `/me/sifre` | girişli | Şifre değiştir |
 | GET | `/me/oturumlar` | girişli | Aktif session'lar |
 | DELETE | `/me/oturumlar/:id` | girişli | Uzak kapat |
-| POST | `/me/2fa/enroll` · `/verify` · `/recovery` | girişli | 2FA kurulum (TOTP). `enroll` zaten aktif 2FA'yı ezmez (önce kaldırılmalı). `verify` yanıtı kurtarma kodlarını döndürür. `recovery` gövde `{ kod }` (güncel TOTP) ister |
-| DELETE | `/me/2fa` | girişli | 2FA kaldır. Gövde `{ kod }` (güncel TOTP) **veya** `{ kurtarmaKodu }` (kurtarma kodu); en az biri zorunlu |
+| POST | `/me/2fa/enroll` · `/verify` · `/recovery` | girişli | 2FA kurulum (TOTP). `enroll` zaten aktif 2FA'yı ezmez (önce kaldırılmalı). `verify` yanıtı kurtarma kodlarını döndürür. `recovery` **ikinci faktör** ister (aşağıya bkz.) |
+| POST | `/me/2fa/email-code` | girişli | TOTP alternatifi: hesabın e-postasına 6 haneli doğrulama kodu gönderir (10 dk, tek kullanım). Hassas işlemlerde **hesap şifresiyle birlikte** kullanılır |
+| DELETE | `/me/2fa` | girişli | 2FA kaldır (ikinci faktör zorunlu) |
+
+**İkinci faktör (ortak sözleşme):** Hassas işlemler (`DELETE /me/2fa`, `POST /me/2fa/recovery`, `DELETE /firmalar/:id`, modül tam silme) kimliği şu üç yoldan biriyle doğrular; gövdede en az biri: `{ totpKodu }` (güncel TOTP) **veya** `{ kurtarmaKodu }` (10 hex) **veya** `{ epostaKodu, sifre }` (e-posta kodu + hesap şifresi birlikte). Tümü Redis rate-limit + tek-kullanıma tabidir.
 
 **Bildirim (core, girişli — ek capability gerekmez)**
 | Method | Path | Cap/Erişim | Açıklama |

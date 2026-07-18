@@ -9,6 +9,11 @@
  */
 
 import { z } from "zod";
+import {
+  ikinciFaktorShape,
+  ikinciFaktorGecerli,
+  IKINCI_FAKTOR_MESAJ,
+} from "../../../auth/dto/me.dto";
 
 // ---------------------------------------------------------------------------
 // Sabitler
@@ -81,13 +86,15 @@ export type UpdateFirmaDto = z.infer<typeof UpdateFirmaSchema>;
 // DELETE /firmalar/:id — yıkıcı: ad yazma + TOTP (BACKEND.md §5.7)
 // ---------------------------------------------------------------------------
 
-export const FirmaSilSchema = z.object({
-  onayAdi: z.string().min(1, "Onay için firma adını giriniz"),
-  totpKodu: z
-    .string()
-    .length(6, "TOTP kodu 6 haneli olmalıdır")
-    .regex(/^\d{6}$/, "TOTP kodu yalnızca rakam içermelidir"),
-});
+export const FirmaSilSchema = z
+  .object({
+    onayAdi: z.string().min(1, "Onay için firma adını giriniz"),
+    ...ikinciFaktorShape,
+  })
+  .refine(ikinciFaktorGecerli, {
+    message: IKINCI_FAKTOR_MESAJ,
+    path: ["totpKodu"],
+  });
 
 export type FirmaSilDto = z.infer<typeof FirmaSilSchema>;
 
@@ -119,8 +126,12 @@ export const ModulKaldirSchema = z.object({
   mod: z.enum(["silindi", "donduruldu", "gizli"], "mod değeri 'silindi', 'donduruldu' veya 'gizli' olmalıdır"),
   /** Yalnız mod='silindi' için zorunlu — modül adıyla eşleşmeli. */
   onayAdi: z.string().optional(),
-  /** Yalnız mod='silindi' için zorunlu — TOTP kodu. */
-  totpKodu: z.string().optional(),
+  /**
+   * Yalnız mod='silindi' için zorunlu — ikinci faktör (TOTP / kurtarma kodu /
+   * e-posta kodu + şifre). "En az biri" kontrolü servis katmanında yapılır
+   * (yalnız purge modunda zorunlu olduğu için burada refine kullanılmaz).
+   */
+  ...ikinciFaktorShape,
 });
 
 export type ModulKaldirDto = z.infer<typeof ModulKaldirSchema>;

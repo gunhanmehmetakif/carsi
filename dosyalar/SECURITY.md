@@ -29,7 +29,9 @@
 - **Kurtarma kodu kullanımı:** kurtarma kodları TOTP yerine geçer (cihaz kaybı) ve **tek-kullanımlık** işaretlenir (`recovery_code.used_at`); kullanılan kod bir daha kabul edilmez.
 - **Replay koruması:** başarılı bir TOTP kodu tolerans penceresi (~90 sn) içinde tekrar kabul edilmez (Redis).
 - **Rate-limit:** 2FA doğrulama uçları (`/me/2fa/verify`, `/me/2fa/recovery`, `DELETE /me/2fa`, yıkıcı işlem TOTP geçitleri) per-kullanıcı brute-force tavanına tabidir (Redis sayaç → `429`).
-- **Kaldırma:** `DELETE /me/2fa` güncel TOTP **veya** bir kurtarma kodu ile doğrulanır; secret temizlenir, kurtarma kodları silinir, audit yazılır. `enroll` zaten aktif 2FA'yı sessizce ezmez.
+- **İkinci faktör (ortak):** Hassas işlemler (2FA kaldır/yenile, firma/modül tam silme) üç yoldan biriyle doğrulanır: güncel TOTP kodu **veya** kurtarma kodu **veya** (e-postaya gönderilen 6 haneli kod + hesap şifresi birlikte). E-posta kodu = TOTP alternatifi/kurtarma yolu (cihaz kaybı); **login 2FA kanalı değildir** — prd.md §Kapsam Dışı'nın "e-posta 2FA kanalı" istisnası bu kullanım için güncellendi (2026-07-18). E-posta kodu tek başına yetmez, şifre şarttır.
+- **E-posta doğrulama kodu:** `POST /me/2fa/email-code` 6 haneli kod üretir, Redis'te hash'li + 10 dk TTL saklar, `2fa_dogrulama_kodu` şablonuyla kuyruğa atar; tek kullanım. Gönderim rate-limitli (3/10 dk).
+- **Kaldırma:** `DELETE /me/2fa` yukarıdaki ikinci faktörle doğrulanır; secret temizlenir, kurtarma kodları silinir, audit yazılır. `enroll` zaten aktif 2FA'yı sessizce ezmez.
 
 ## 4. Kaba Kuvvet & Rate Limit
 Endpoint-bazlı (Redis sayaç). Aşımda `429 RATE_LIMITED`.

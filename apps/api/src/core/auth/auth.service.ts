@@ -28,7 +28,7 @@ import {
 } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import type { JwtSignOptions } from "@nestjs/jwt";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomInt } from "node:crypto";
 import * as bcrypt from "bcryptjs";
 import { generateSecret as otpGenerateSecret, generateURI as otpGenerateURI, verifySync as otpVerifySync } from "otplib";
 import * as QRCode from "qrcode";
@@ -69,6 +69,18 @@ export interface LoginResult {
   };
 }
 
+/**
+ * İkinci faktör doğrulama girdisi. Hassas işlemlerde (2FA kaldır/yenile, firma/
+ * modül silme) kimliği yeniden doğrulamak için: TOTP kodu **veya** kurtarma kodu
+ * **veya** (e-posta doğrulama kodu + hesap şifresi).
+ */
+export interface IkinciFaktor {
+  totpKodu?: string;
+  kurtarmaKodu?: string;
+  epostaKodu?: string;
+  sifre?: string;
+}
+
 /* ------------------------------------------------------------------ */
 
 /** Ardışık başarısız login sayısı bu eşiği geçince hesap kilitlenir. */
@@ -102,6 +114,12 @@ const TWOFA_RL_WINDOW_SEC = 60;
 const TWOFA_RL_LIMIT = 5;
 /** Başarılı TOTP kodunun tekrar kullanımını engelleme penceresi (saniye). */
 const TOTP_REPLAY_TTL_SEC = 90;
+/** E-posta doğrulama kodu geçerlilik süresi (saniye). */
+const EMAIL_CODE_TTL_SEC = 600; // 10 dakika
+/** E-posta kodu gönderme rate limit: pencere (saniye). */
+const EMAIL_CODE_RL_WINDOW_SEC = 600;
+/** E-posta kodu gönderme rate limit: maksimum istek (per kullanıcı). */
+const EMAIL_CODE_RL_LIMIT = 3;
 
 @Injectable()
 export class AuthService implements OnModuleInit, OnModuleDestroy {
@@ -820,15 +838,17 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
   async regenerateRecoveryCodes(
     userId: string,
     tenantId: string | null,
-    kod: string,
+    faktor: IkinciFaktor,
   ): Promise<{ kodlar: string[] }> {
     const user = await this.prisma.admin.user.findUnique({ where: { id: userId } });
     if (!user) throw notFound("Kullanıcı bulunamadı");
     if (!user.ikiFaAktif) throw forbidden("2FA aktif değil");
 
-    const totpValid = await this.verifyTotp(userId, kod);
-    if (!totpValid) {
-      throw validation({ kod: "Geçersiz doğrulama kodu" });
+    const gecerli = await this.dogrulaIkinciFaktor(userId, faktor);
+    if (!gecerli) {
+      throw twoFaRequired(
+        "Geçersiz doğrulama. TOTP kodu, kurtarma kodu veya e-posta kodu + şifre girin.",
+      );
     }
 
     const kodlar = await this.generateRecoveryCodes(userId);
@@ -928,25 +948,23 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
 
   /**
    * DELETE /me/2fa
-   * Güncel TOTP kodu VEYA bir kurtarma kodu ile kimliği doğrulayıp 2FA'yı kaldırır.
-   * Secret temizlenir, tüm kurtarma kodları silinir (F3).
+   * İkinci faktör (TOTP / kurtarma kodu / e-posta kodu + şifre) ile kimliği
+   * doğrulayıp 2FA'yı kaldırır. Secret temizlenir, tüm kurtarma kodları silinir (F3).
    */
   async disable2FA(
     userId: string,
     tenantId: string | null,
-    dto: { kod?: string; kurtarmaKodu?: string },
+    faktor: IkinciFaktor,
   ): Promise<void> {
     const user = await this.prisma.admin.user.findUnique({ where: { id: userId } });
     if (!user) throw notFound("Kullanıcı bulunamadı");
     if (!user.ikiFaAktif) throw forbidden("2FA aktif değil");
 
-    const gecerli = dto.kod
-      ? await this.verifyTotp(userId, dto.kod)
-      : dto.kurtarmaKodu
-        ? await this.verifyRecoveryCode(userId, dto.kurtarmaKodu)
-        : false;
+    const gecerli = await this.dogrulaIkinciFaktor(userId, faktor);
     if (!gecerli) {
-      throw twoFaRequired("Geçersiz TOTP kodu veya kurtarma kodu.");
+      throw twoFaRequired(
+        "Geçersiz doğrulama. TOTP kodu, kurtarma kodu veya e-posta kodu + şifre girin.",
+      );
     }
 
     // Atomik: 2FA kapat + secret temizle + kurtarma kodlarını sil.
@@ -965,6 +983,106 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
       resourceType: "user",
       resourceId: userId,
     });
+  }
+
+  /**
+   * Hassas işlemler için ortak ikinci-faktör doğrulayıcı. Sağlanan girdiye göre:
+   * TOTP → kurtarma kodu → (e-posta kodu + şifre) sırasıyla dener.
+   * Firma/modül silme ve 2FA kaldır/yenile akışları bunu kullanır.
+   */
+  async dogrulaIkinciFaktor(
+    userId: string,
+    faktor: IkinciFaktor,
+  ): Promise<boolean> {
+    if (faktor.totpKodu) {
+      return this.verifyTotp(userId, faktor.totpKodu);
+    }
+    if (faktor.kurtarmaKodu) {
+      return this.verifyRecoveryCode(userId, faktor.kurtarmaKodu);
+    }
+    if (faktor.epostaKodu && faktor.sifre) {
+      return this.verifyEmail2FaCode(userId, faktor.epostaKodu, faktor.sifre);
+    }
+    return false;
+  }
+
+  /**
+   * POST /me/2fa/email-code
+   * Kullanıcının e-postasına 6 haneli doğrulama kodu gönderir (TOTP alternatifi).
+   * Kod Redis'te hash'li + TTL ile saklanır; `verifyEmail2FaCode` ile tüketilir.
+   */
+  async sendEmail2FaCode(userId: string, tenantId: string | null): Promise<void> {
+    await this.checkRateLimit(
+      `2fa:email:send:${userId}`,
+      EMAIL_CODE_RL_LIMIT,
+      EMAIL_CODE_RL_WINDOW_SEC,
+    );
+
+    const user = await this.prisma.admin.user.findUnique({
+      where: { id: userId },
+      select: { eposta: true, ad: true },
+    });
+    if (!user) throw notFound("Kullanıcı bulunamadı");
+
+    // Kriptografik 6 haneli kod (000000–999999).
+    const kod = randomInt(0, 1_000_000).toString().padStart(6, "0");
+    const codeHash = createHash("sha256").update(kod).digest("hex");
+    await this.redis.set(`2fa:email:${userId}`, codeHash, "EX", EMAIL_CODE_TTL_SEC);
+
+    await this.mailService.enqueue({
+      to: user.eposta,
+      templateAnahtar: "2fa_dogrulama_kodu",
+      variables: {
+        ad: user.ad,
+        kod,
+        dakika: String(Math.round(EMAIL_CODE_TTL_SEC / 60)),
+      },
+      tenantId: null, // platform kullanıcısı (super_admin) — tenant'a bağlı değil
+    });
+
+    await this.auditService.log({
+      action: "core.kullanici.2fa_eposta_kod_gonder",
+      actorUserId: userId,
+      tenantId,
+      resourceType: "user",
+      resourceId: userId,
+    });
+  }
+
+  /**
+   * E-posta doğrulama kodunu **hesap şifresiyle birlikte** doğrular (tek-kullanım).
+   * İkisi de doğruysa true; kod Redis'ten silinir.
+   */
+  async verifyEmail2FaCode(
+    userId: string,
+    kod: string,
+    sifre: string,
+  ): Promise<boolean> {
+    // Brute-force koruması — TOTP ile aynı per-kullanıcı tavana tabi (F4).
+    await this.checkRateLimit(
+      `2fa:verify:${userId}`,
+      TWOFA_RL_LIMIT,
+      TWOFA_RL_WINDOW_SEC,
+    );
+
+    const user = await this.prisma.admin.user.findUnique({
+      where: { id: userId },
+      select: { sifreHash: true },
+    });
+    if (!user?.sifreHash) return false;
+
+    // Faktör 1: hesap şifresi
+    const sifreOk = await bcrypt.compare(sifre, user.sifreHash);
+    if (!sifreOk) return false;
+
+    // Faktör 2: e-postaya gönderilen kod
+    const stored = await this.redis.get(`2fa:email:${userId}`);
+    if (!stored) return false;
+    const codeHash = createHash("sha256").update(kod).digest("hex");
+    if (stored !== codeHash) return false;
+
+    await this.redis.del(`2fa:email:${userId}`); // tek kullanım
+    return true;
   }
 
   /* ================================================================ */

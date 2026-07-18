@@ -28,6 +28,7 @@ import type {
   TwoFaVerifyResponseDto,
   TwoFaRecoveryRequestDto,
   TwoFaRecoveryResponseDto,
+  TwoFaEmailCodeResponseDto,
   Disable2FaRequestDto,
   // Firmalar (platform)
   FirmaListeDto,
@@ -129,6 +130,9 @@ export const meApi = {
 
   twoFaRecovery: (body: TwoFaRecoveryRequestDto) =>
     apiFetch<TwoFaRecoveryResponseDto>('/me/2fa/recovery', { method: 'POST', body }),
+
+  twoFaEmailCode: () =>
+    apiFetch<TwoFaEmailCodeResponseDto>('/me/2fa/email-code', { method: 'POST' }),
 
   twoFaRemove: (body: Disable2FaRequestDto) =>
     apiFetch<unknown>('/me/2fa', { method: 'DELETE', body }),

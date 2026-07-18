@@ -14,7 +14,10 @@ import { toast } from 'sonner';
 
 import { PageHeader } from '@/components/core/PageHeader';
 import { DataTable, type ColumnDef } from '@/components/core/DataTable';
-import { TwoFADialog } from '@/components/core/TwoFADialog';
+import {
+  TwoFADialog,
+  type TwoFADialogConfirmPayload,
+} from '@/components/core/TwoFADialog';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -135,7 +138,7 @@ export default function FirmalarPage() {
   }
 
   const silMutation = useMutation({
-    mutationFn: ({ id, payload }: { id: string; payload: { onayAdi: string; totpKodu: string } }) =>
+    mutationFn: ({ id, payload }: { id: string; payload: TwoFADialogConfirmPayload }) =>
       firmalarApi.sil(id, payload),
     onSuccess: () => {
       toast.success('Firma silindi', { description: '30 gün çöp kutusunda bekleyecek.' });

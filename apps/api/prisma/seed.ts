@@ -3,7 +3,7 @@
  *
  * Üretilen:
  *   - module upsert: 'qr' (QR Menü), 'duyuru' (Duyurular)
- *   - email_template upsert: 'sifre_sifirlama', 'yeni_cihaz', 'sistem_uyarisi'
+ *   - email_template upsert: 'sifre_sifirlama', 'yeni_cihaz', 'sistem_uyarisi', '2fa_dogrulama_kodu'
  *   - 3 demo firma (tenant) + her birine 1 tenant_admin + 1 tenant_user
  *   - platform_admin kullanıcı (admin@kodbox.local, giriş hazır)
  *   - Köşe Kafe: entitlements + tenant_modules + grants + QR/duyuru demo verisi
@@ -148,8 +148,31 @@ async function main(): Promise<void> {
     },
   });
 
+  await prisma.emailTemplate.upsert({
+    where: { anahtar: "2fa_dogrulama_kodu" },
+    update: {},
+    create: {
+      anahtar: "2fa_dogrulama_kodu",
+      ad: "2FA Doğrulama Kodu",
+      subject: "Kodbox — Doğrulama Kodunuz",
+      html: `<!DOCTYPE html>
+<html lang="tr">
+<head><meta charset="UTF-8"><title>Doğrulama Kodu</title></head>
+<body style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px">
+  <h2 style="color:#1e293b">Merhaba {{ad}},</h2>
+  <p>Hassas bir işlemi (2FA kaldırma, kurtarma kodu yenileme veya firma/modül silme) doğrulamak için istediğiniz kod:</p>
+  <p style="margin:24px 0;text-align:center">
+    <span style="display:inline-block;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:8px;padding:16px 28px;font-size:28px;font-weight:700;letter-spacing:8px;color:#1e293b;font-family:monospace">{{kod}}</span>
+  </p>
+  <p style="color:#64748b;font-size:14px">Bu kod {{dakika}} dakika geçerlidir ve yalnız bir kez kullanılabilir. Kodu kimseyle paylaşmayın. Bu talebi siz yapmadıysanız hesabınızın şifresini değiştirin.</p>
+</body>
+</html>`,
+      placeholders: ["{{ad}}", "{{kod}}", "{{dakika}}"],
+    },
+  });
+
   console.log(
-    "  ✓ E-posta şablonları upsert edildi (sifre_sifirlama, yeni_cihaz, sistem_uyarisi)"
+    "  ✓ E-posta şablonları upsert edildi (sifre_sifirlama, yeni_cihaz, sistem_uyarisi, 2fa_dogrulama_kodu)"
   );
 
   // ---------------------------------------------------------------------------

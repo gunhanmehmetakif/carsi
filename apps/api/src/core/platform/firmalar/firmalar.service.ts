@@ -305,10 +305,10 @@ export class FirmalarService {
       throw validation({ onayAdi: "Firma adı eşleşmiyor. Lütfen firma adını tam olarak giriniz." });
     }
 
-    // 2. TOTP doğrulaması
-    const totpGecerli = await this.authService.verifyTotp(actorId, dto.totpKodu);
-    if (!totpGecerli) {
-      throw twoFaRequired("Geçersiz veya eksik 2FA kodu. Lütfen authenticator uygulamanızı kontrol edin.");
+    // 2. İkinci faktör doğrulaması (TOTP / kurtarma kodu / e-posta kodu + şifre)
+    const faktorGecerli = await this.authService.dogrulaIkinciFaktor(actorId, dto);
+    if (!faktorGecerli) {
+      throw twoFaRequired("Geçersiz veya eksik 2FA doğrulaması. TOTP kodu, kurtarma kodu veya e-posta kodu + şifre girin.");
     }
 
     const now = new Date();
@@ -451,9 +451,13 @@ export class FirmalarService {
 
     // Purge için 2FA doğrulaması
     if (dto.mod === "silindi") {
-      if (!dto.onayAdi || !dto.totpKodu) {
+      const faktorVar =
+        !!dto.totpKodu ||
+        !!dto.kurtarmaKodu ||
+        (!!dto.epostaKodu && !!dto.sifre);
+      if (!dto.onayAdi || !faktorVar) {
         throw twoFaRequired(
-          "Tam silme için modül adı onayı ve 2FA kodu zorunludur.",
+          "Tam silme için modül adı onayı ve 2FA doğrulaması (TOTP / kurtarma kodu / e-posta kodu + şifre) zorunludur.",
         );
       }
       // Modül adı eşleşme
@@ -462,11 +466,11 @@ export class FirmalarService {
           onayAdi: "Modül adı eşleşmiyor. Lütfen modül adını tam olarak giriniz.",
         });
       }
-      // TOTP
-      const totpGecerli = await this.authService.verifyTotp(actorId, dto.totpKodu);
-      if (!totpGecerli) {
+      // İkinci faktör
+      const faktorGecerli = await this.authService.dogrulaIkinciFaktor(actorId, dto);
+      if (!faktorGecerli) {
         throw twoFaRequired(
-          "Geçersiz 2FA kodu. Lütfen authenticator uygulamanızı kontrol edin.",
+          "Geçersiz 2FA doğrulaması. TOTP kodu, kurtarma kodu veya e-posta kodu + şifre girin.",
         );
       }
     }

@@ -6,6 +6,7 @@
  */
 import type { FirmaOzetDto, DavetLinkiDto, TenantModuleDto } from "./common.js";
 import type { TenantModuleDurum } from "../enums.js";
+import type { IkinciFaktorDto } from "./me.js";
 
 /** GET /firmalar → liste (meta: sayfalama). */
 export type FirmaListeDto = FirmaOzetDto[];
@@ -40,12 +41,13 @@ export interface UpdateFirmaRequestDto {
   kullaniciLimiti?: number;
 }
 
-/** DELETE /firmalar/:id — yıkıcı; ad-yazma + TOTP zorunlu (BACKEND.md §5.7). */
-export interface FirmaSilRequestDto {
+/**
+ * DELETE /firmalar/:id — yıkıcı; ad-yazma + ikinci faktör zorunlu (BACKEND.md §5.7).
+ * Faktör: TOTP / kurtarma kodu / (e-posta kodu + şifre).
+ */
+export interface FirmaSilRequestDto extends IkinciFaktorDto {
   /** Onay için elle yazılan firma adı (eşleşmezse reddedilir). */
   onayAdi: string;
-  /** 6 haneli TOTP kodu. */
-  totpKodu: string;
 }
 
 /** GET /firmalar/:id/entitlements → capability_key listesi. */
@@ -60,12 +62,11 @@ export interface UpdateEntitlementsRequestDto {
 }
 
 /** POST /firmalar/:id/moduller/:mid/kaldir — 3 mod. */
-export interface ModulKaldirRequestDto {
+export interface ModulKaldirRequestDto extends IkinciFaktorDto {
   /** silindi=Tam Silme(purge) · donduruldu=Dondurma · gizli=Gizleme. */
   mod: Extract<TenantModuleDurum, "silindi" | "donduruldu" | "gizli">;
-  /** Yalnız Tam Silme (purge) için zorunlu (ad-yazma + TOTP). */
+  /** Yalnız Tam Silme (purge) için zorunlu (ad-yazma + ikinci faktör). */
   onayAdi?: string;
-  totpKodu?: string;
 }
 
 /**

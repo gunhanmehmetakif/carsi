@@ -13,7 +13,10 @@ import { Snowflake, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { StatCard } from '@/components/core/StatCard';
-import { TwoFADialog } from '@/components/core/TwoFADialog';
+import {
+  TwoFADialog,
+  type TwoFADialogConfirmPayload,
+} from '@/components/core/TwoFADialog';
 import { ConfirmDialog } from '@/components/core/ConfirmDialog';
 
 import { Button } from '@/components/ui/button';
@@ -119,7 +122,7 @@ export default function FirmaDetayPage() {
   const sonOlaylar: AuditOlay[] = ((auditData as any)?.items ?? []) as AuditOlay[];
 
   const silMutation = useMutation({
-    mutationFn: (payload: { onayAdi: string; totpKodu: string }) =>
+    mutationFn: (payload: TwoFADialogConfirmPayload) =>
       firmalarApi.sil(firmaId, payload),
     onSuccess: () => {
       toast.success('Firma silindi', { description: '30 gün çöp kutusunda bekleyecek.' });

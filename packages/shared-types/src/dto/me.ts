@@ -76,21 +76,35 @@ export interface TwoFaVerifyResponseDto {
   kodlar: string[];
 }
 
-/** POST /me/2fa/recovery isteği — kurtarma kodu yenilemek için güncel TOTP kodu. */
-export interface TwoFaRecoveryRequestDto {
-  kod: string;
+/**
+ * İkinci faktör doğrulama girdisi — hassas işlemlerde ortak (2FA kaldır/yenile,
+ * firma/modül silme). Doğrulama: TOTP kodu **veya** kurtarma kodu **veya**
+ * (e-posta doğrulama kodu + hesap şifresi). En az biri sağlanmalıdır (sunucu
+ * doğrular).
+ */
+export interface IkinciFaktorDto {
+  /** 6 haneli TOTP kodu. */
+  totpKodu?: string;
+  /** 10 karakterlik kurtarma kodu. */
+  kurtarmaKodu?: string;
+  /** E-postaya gönderilen 6 haneli doğrulama kodu (şifre ile birlikte). */
+  epostaKodu?: string;
+  /** E-posta kodu ile birlikte gönderilen hesap şifresi. */
+  sifre?: string;
 }
+
+/** POST /me/2fa/recovery isteği — ikinci faktör ile kurtarma kodu yenileme. */
+export type TwoFaRecoveryRequestDto = IkinciFaktorDto;
 
 /** POST /me/2fa/recovery yanıtı — kurtarma kodları (bir kez gösterilir). */
 export interface TwoFaRecoveryResponseDto {
   kodlar: string[];
 }
 
-/**
- * DELETE /me/2fa isteği — 2FA kaldırma.
- * Güncel TOTP kodu (`kod`) VEYA bir kurtarma kodu (`kurtarmaKodu`); en az biri.
- */
-export interface Disable2FaRequestDto {
-  kod?: string;
-  kurtarmaKodu?: string;
+/** DELETE /me/2fa isteği — 2FA kaldırma (ikinci faktör). */
+export type Disable2FaRequestDto = IkinciFaktorDto;
+
+/** POST /me/2fa/email-code yanıtı — kod e-postaya kuyruğa alındı. */
+export interface TwoFaEmailCodeResponseDto {
+  gonderildi: boolean;
 }

@@ -16,7 +16,10 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 
 import { PageHeader } from '@/components/core/PageHeader';
-import { TwoFADialog } from '@/components/core/TwoFADialog';
+import {
+  TwoFADialog,
+  type TwoFADialogConfirmPayload,
+} from '@/components/core/TwoFADialog';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -189,7 +192,7 @@ export default function FirmaAyarlarPage() {
   // ── Silme ─────────────────────────────────────────────────────────────────
 
   const silMutation = useMutation({
-    mutationFn: (payload: { onayAdi: string; totpKodu: string }) =>
+    mutationFn: (payload: TwoFADialogConfirmPayload) =>
       firmalarApi.sil(firmaId, payload),
     onSuccess: () => {
       toast.success('Firma silindi', {

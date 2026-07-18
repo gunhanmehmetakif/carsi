@@ -50,14 +50,8 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Separator } from '@/components/ui/separator';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from '@/components/ui/dialog';
+import { IkinciFaktorDialog } from '@/components/core/IkinciFaktorDialog';
+import type { IkinciFaktorDeger } from '@/components/core/IkinciFaktorAlani';
 import { meApi } from '@/lib/api/endpoints';
 import { queryKeys } from '@/lib/query/keys';
 
@@ -181,224 +175,6 @@ function KurtarmaKodlari({
   );
 }
 
-// ── TOTP onay modalı (kurtarma kodu yenileme) ─────────────────────────────────
-
-function TotpOnayDialog({
-  open,
-  onOpenChange,
-  baslik,
-  aciklama,
-  onayButonu = 'Onayla',
-  onConfirm,
-}: {
-  open: boolean;
-  onOpenChange(open: boolean): void;
-  baslik: string;
-  aciklama?: string;
-  onayButonu?: string;
-  onConfirm(kod: string): Promise<void>;
-}) {
-  const [kod, setKod] = React.useState('');
-  const [hata, setHata] = React.useState<string | null>(null);
-  const [loading, setLoading] = React.useState(false);
-
-  React.useEffect(() => {
-    if (!open) {
-      setKod('');
-      setHata(null);
-    }
-  }, [open]);
-
-  async function handleConfirm() {
-    if (kod.length !== 6 || loading) return;
-    setLoading(true);
-    setHata(null);
-    try {
-      await onConfirm(kod);
-      onOpenChange(false);
-    } catch (e) {
-      setHata(e instanceof Error ? e.message : 'Kod doğrulanamadı');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={(o) => !loading && onOpenChange(o)}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>{baslik}</DialogTitle>
-          {aciklama && <DialogDescription>{aciklama}</DialogDescription>}
-        </DialogHeader>
-        <div className="flex flex-col gap-2 py-1">
-          <p className="text-sm text-core-muted">
-            Kimlik doğrulayıcı uygulamanızdaki 6 haneli kodu girin:
-          </p>
-          <OtpInput
-            value={kod}
-            onChange={(v) => {
-              setKod(v);
-              if (hata) setHata(null);
-            }}
-            disabled={loading}
-            hasError={!!hata}
-          />
-          {hata && <p className="text-sm text-core-danger">{hata}</p>}
-        </div>
-        <DialogFooter>
-          <Button
-            variant="secondary"
-            size="md"
-            onClick={() => onOpenChange(false)}
-            disabled={loading}
-          >
-            Vazgeç
-          </Button>
-          <Button
-            size="md"
-            onClick={handleConfirm}
-            disabled={kod.length !== 6 || loading}
-          >
-            {loading ? 'İşleniyor…' : onayButonu}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-// ── 2FA kaldırma modalı (TOTP veya kurtarma kodu) ─────────────────────────────
-
-function Kaldir2FADialog({
-  open,
-  onOpenChange,
-  onConfirm,
-}: {
-  open: boolean;
-  onOpenChange(open: boolean): void;
-  onConfirm(body: { kod?: string; kurtarmaKodu?: string }): Promise<void>;
-}) {
-  const [mod, setMod] = React.useState<'totp' | 'kurtarma'>('totp');
-  const [kod, setKod] = React.useState('');
-  const [kurtarma, setKurtarma] = React.useState('');
-  const [hata, setHata] = React.useState<string | null>(null);
-  const [loading, setLoading] = React.useState(false);
-
-  React.useEffect(() => {
-    if (!open) {
-      setMod('totp');
-      setKod('');
-      setKurtarma('');
-      setHata(null);
-    }
-  }, [open]);
-
-  const kurtarmaTemiz = kurtarma.trim().toUpperCase().replace(/\s+/g, '');
-  const gecerli =
-    mod === 'totp' ? kod.length === 6 : /^[0-9A-F]{10}$/.test(kurtarmaTemiz);
-
-  async function handleConfirm() {
-    if (!gecerli || loading) return;
-    setLoading(true);
-    setHata(null);
-    try {
-      await onConfirm(
-        mod === 'totp' ? { kod } : { kurtarmaKodu: kurtarmaTemiz },
-      );
-      onOpenChange(false);
-    } catch (e) {
-      setHata(e instanceof Error ? e.message : 'Doğrulanamadı');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={(o) => !loading && onOpenChange(o)}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <div className="flex items-center gap-2">
-            <ShieldOff className="h-5 w-5 shrink-0 text-core-danger" aria-hidden />
-            <DialogTitle className="text-core-danger">
-              İki Adımlı Doğrulamayı Kaldır
-            </DialogTitle>
-          </div>
-          <DialogDescription>
-            Kaldırmak için güncel doğrulama kodunuzu veya bir kurtarma kodunuzu
-            girin.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-3 py-1">
-          {mod === 'totp' ? (
-            <>
-              <p className="text-sm text-core-muted">
-                Authenticator uygulamanızdaki 6 haneli kod:
-              </p>
-              <OtpInput
-                value={kod}
-                onChange={(v) => {
-                  setKod(v);
-                  if (hata) setHata(null);
-                }}
-                disabled={loading}
-                hasError={!!hata}
-              />
-            </>
-          ) : (
-            <>
-              <p className="text-sm text-core-muted">
-                Kurtarma kodunuz (10 karakter):
-              </p>
-              <Input
-                value={kurtarma}
-                onChange={(e) => {
-                  setKurtarma(e.target.value);
-                  if (hata) setHata(null);
-                }}
-                placeholder="A1B2C3D4E5"
-                autoComplete="off"
-                disabled={loading}
-                className="font-mono uppercase tracking-widest"
-              />
-            </>
-          )}
-          {hata && <p className="text-sm text-core-danger">{hata}</p>}
-          <button
-            type="button"
-            className="self-start text-xs text-core-muted underline hover:text-core-fg"
-            onClick={() => {
-              setMod((m) => (m === 'totp' ? 'kurtarma' : 'totp'));
-              setHata(null);
-            }}
-          >
-            {mod === 'totp'
-              ? 'Kodunuz yok mu? Kurtarma kodu kullanın'
-              : 'Authenticator kodu ile devam et'}
-          </button>
-        </div>
-        <DialogFooter>
-          <Button
-            variant="secondary"
-            size="md"
-            onClick={() => onOpenChange(false)}
-            disabled={loading}
-          >
-            Vazgeç
-          </Button>
-          <Button
-            variant="destructive"
-            size="md"
-            onClick={handleConfirm}
-            disabled={!gecerli || loading}
-          >
-            {loading ? 'İşleniyor…' : 'Kaldır'}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 // ── Ana bileşen ───────────────────────────────────────────────────────────────
 
 export default function AdminAyarlarGuvenlikPage() {
@@ -452,9 +228,9 @@ export default function AdminAyarlarGuvenlikPage() {
     },
   });
 
-  // Kurtarma kodları yenile — güncel TOTP kodu ile (modal üzerinden toplanır).
+  // Kurtarma kodları yenile — ikinci faktör ile (modal üzerinden toplanır).
   const yenileMut = useMutation({
-    mutationFn: (kod: string) => meApi.twoFaRecovery({ kod }),
+    mutationFn: (faktor: IkinciFaktorDeger) => meApi.twoFaRecovery(faktor),
     onSuccess: (data) => {
       setKurtarmaKodlari(data.kodlar);
       setKurtarmaKodlariniGoster(true);
@@ -462,10 +238,9 @@ export default function AdminAyarlarGuvenlikPage() {
     },
   });
 
-  // 2FA kaldır — güncel TOTP veya kurtarma kodu ile (modal üzerinden toplanır).
+  // 2FA kaldır — ikinci faktör ile (modal üzerinden toplanır).
   const kaldirMut = useMutation({
-    mutationFn: (body: { kod?: string; kurtarmaKodu?: string }) =>
-      meApi.twoFaRemove(body),
+    mutationFn: (faktor: IkinciFaktorDeger) => meApi.twoFaRemove(faktor),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.me() });
       setAdim('baslangic');
@@ -817,22 +592,26 @@ export default function AdminAyarlarGuvenlikPage() {
         </CardContent>
       </Card>
 
-      {/* ── 2FA onay modalları ─────────────────────────────────────────── */}
-      <TotpOnayDialog
+      {/* ── 2FA onay modalları (ikinci faktör: TOTP / kurtarma / e-posta) ── */}
+      <IkinciFaktorDialog
         open={yenileDialogAcik}
         onOpenChange={setYenileDialogAcik}
         baslik="Kurtarma Kodlarını Yenile"
-        aciklama="Yeni kodlar üretmek için güncel doğrulama kodunuzu girin. Eski kodlar geçersiz olur."
+        aciklama="Yeni kodlar üretmek için kimliğinizi doğrulayın. Eski kodlar geçersiz olur."
         onayButonu="Yenile"
-        onConfirm={async (kod) => {
-          await yenileMut.mutateAsync(kod);
+        onConfirm={async (faktor) => {
+          await yenileMut.mutateAsync(faktor);
         }}
       />
-      <Kaldir2FADialog
+      <IkinciFaktorDialog
         open={kaldirDialogAcik}
         onOpenChange={setKaldirDialogAcik}
-        onConfirm={async (body) => {
-          await kaldirMut.mutateAsync(body);
+        baslik="İki Adımlı Doğrulamayı Kaldır"
+        aciklama="Kaldırmak için kimliğinizi doğrulayın."
+        onayButonu="Kaldır"
+        tehlike
+        onConfirm={async (faktor) => {
+          await kaldirMut.mutateAsync(faktor);
         }}
       />
     </div>

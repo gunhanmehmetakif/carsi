@@ -29,12 +29,14 @@ import {
   UpdateProfilSchema,
   ChangeSifreSchema,
   TwoFaVerifySchema,
+  RecoveryRegenerateSchema,
   Disable2FaSchema,
 } from "./dto/me.dto";
 import type {
   UpdateProfilDto,
   ChangeSifreDto,
   TwoFaVerifyDto,
+  RecoveryRegenerateDto,
   Disable2FaDto,
 } from "./dto/me.dto";
 
@@ -161,26 +163,38 @@ export class MeController {
 
   /**
    * POST /api/v1/me/2fa/recovery
-   * Mevcut TOTP kodunu doğrulayarak kurtarma kodlarını yeniler.
-   * Yanıt olarak yeni kodlar döner (bir kez gösterilir).
+   * İkinci faktör (TOTP / kurtarma kodu / e-posta kodu + şifre) ile kurtarma
+   * kodlarını yeniler. Yanıt olarak yeni kodlar döner (bir kez gösterilir).
    */
   @Post("2fa/recovery")
   @HttpCode(HttpStatus.OK)
   async recovery2FA(
     @CurrentUser() user: CurrentUserType,
-    @Body(new ZodValidationPipe(TwoFaVerifySchema)) dto: TwoFaVerifyDto,
+    @Body(new ZodValidationPipe(RecoveryRegenerateSchema)) dto: RecoveryRegenerateDto,
   ) {
     const data = await this.authService.regenerateRecoveryCodes(
       user.userId,
       user.tenantId,
-      dto.kod,
+      dto,
     );
     return { data };
   }
 
   /**
+   * POST /api/v1/me/2fa/email-code
+   * TOTP alternatifi: kullanıcının e-postasına 6 haneli doğrulama kodu gönderir.
+   * Kod, hesap şifresiyle birlikte hassas işlemlerde kullanılır.
+   */
+  @Post("2fa/email-code")
+  @HttpCode(HttpStatus.OK)
+  async sendEmail2FaCode(@CurrentUser() user: CurrentUserType) {
+    await this.authService.sendEmail2FaCode(user.userId, user.tenantId);
+    return { data: { gonderildi: true } };
+  }
+
+  /**
    * DELETE /api/v1/me/2fa
-   * Güncel TOTP kodu VEYA bir kurtarma kodu ile 2FA'yı kaldırır.
+   * İkinci faktör (TOTP / kurtarma kodu / e-posta kodu + şifre) ile 2FA'yı kaldırır.
    */
   @Delete("2fa")
   @HttpCode(HttpStatus.OK)

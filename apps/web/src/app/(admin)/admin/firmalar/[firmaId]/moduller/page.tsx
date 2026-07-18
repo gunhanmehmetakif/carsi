@@ -26,6 +26,7 @@ import { toast } from 'sonner';
 
 import { PageHeader } from '@/components/core/PageHeader';
 import { TwoFADialog } from '@/components/core/TwoFADialog';
+import type { IkinciFaktorDeger } from '@/components/core/IkinciFaktorAlani';
 import { ConfirmDialog } from '@/components/core/ConfirmDialog';
 
 import { Button } from '@/components/ui/button';
@@ -203,13 +204,13 @@ export default function FirmaModullerPage() {
       moduleId: string;
       mod: ModulKaldirMod;
       onayAdi?: string;
-      totpKodu?: string;
+      faktor?: IkinciFaktorDeger;
     }) =>
       firmalarApi.modulKaldir(firmaId, vars.moduleId, {
         mod: vars.mod === 'tam-silme' ? 'silindi' : vars.mod === 'dondur' ? 'donduruldu' : 'gizli',
         ...(vars.onayAdi ? { onayAdi: vars.onayAdi } : {}),
-        ...(vars.totpKodu ? { totpKodu: vars.totpKodu } : {}),
-      } as never),
+        ...(vars.faktor ?? {}),
+      }),
     onSuccess: (_data, vars) => {
       const mesajlar: Record<ModulKaldirMod, string> = {
         'tam-silme': 'Modül tamamen kaldırıldı. Verisi 30 gün çöp kutusunda bekleyecek.',
@@ -438,11 +439,12 @@ export default function FirmaModullerPage() {
           onayButonu="Tamamen Kaldır"
           islem={kaldirMutation.isPending}
           onConfirm={async (payload) => {
+            const { onayAdi, ...faktor } = payload;
             await kaldirMutation.mutateAsync({
               moduleId: tamSilmeDialog.modul.id,
               mod: 'tam-silme',
-              onayAdi: payload.onayAdi,
-              totpKodu: payload.totpKodu,
+              onayAdi,
+              faktor,
             });
           }}
         />
