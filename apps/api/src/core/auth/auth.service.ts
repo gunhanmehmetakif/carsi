@@ -44,6 +44,7 @@ import {
   forbidden,
   notFound,
   rateLimited,
+  twoFaRequired,
   unauthenticated,
   validation,
 } from "../../common/errors";
@@ -88,6 +89,19 @@ const REFRESH_TTL_DEFAULT_SEC = 60 * 60 * 24 * 7;
 const REFRESH_TTL_REMEMBER_SEC = 60 * 60 * 24 * 30;
 /** Sıfırlama token süresi (1 saat). */
 const RESET_TOKEN_TTL_SEC = 3600;
+/**
+ * TOTP doğrulamada kabul edilen saat kayması toleransı (saniye).
+ * otplib varsayılanı 0'dır (sıfır tolerans) → telefon saat kayması + kullanıcının
+ * kodu yazma + ağ gecikmesi yüzünden kod bir sonraki 30sn'lik adıma düşünce
+ * reddedilir. ±30 sn (window:1 muadili) gerçek dünyada standart tolerans.
+ */
+const TOTP_EPOCH_TOLERANCE = 30;
+/** 2FA doğrulama rate limit: pencere (saniye). */
+const TWOFA_RL_WINDOW_SEC = 60;
+/** 2FA doğrulama rate limit: maksimum deneme sayısı (per kullanıcı). */
+const TWOFA_RL_LIMIT = 5;
+/** Başarılı TOTP kodunun tekrar kullanımını engelleme penceresi (saniye). */
+const TOTP_REPLAY_TTL_SEC = 90;
 
 @Injectable()
 export class AuthService implements OnModuleInit, OnModuleDestroy {
@@ -700,6 +714,12 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     const user = await this.prisma.admin.user.findUnique({ where: { id: userId } });
     if (!user) throw notFound("Kullanıcı bulunamadı");
 
+    // Zaten aktif 2FA'nın secret'ı sessizce ezilmesin (ikiFaAktif=false'a düşme
+    // backdoor'u kapatılır). Yeniden kurmak için önce kaldırma akışı gerekir.
+    if (user.ikiFaAktif) {
+      throw forbidden("2FA zaten aktif. Yeniden kurmak için önce kaldırın.");
+    }
+
     const secret = otpGenerateSecret();
     // otplib v13 generateURI: label = hesap, issuer = uygulama adı
     const otpauthUri = otpGenerateURI({ label: user.eposta, issuer: "Kodbox", secret });
@@ -743,6 +763,12 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     tenantId: string | null,
     kod: string,
   ): Promise<{ kodlar: string[] }> {
+    await this.checkRateLimit(
+      `2fa:verify:${userId}`,
+      TWOFA_RL_LIMIT,
+      TWOFA_RL_WINDOW_SEC,
+    );
+
     const user = await this.prisma.admin.user.findUnique({ where: { id: userId } });
     if (!user) throw notFound("Kullanıcı bulunamadı");
 
@@ -755,10 +781,17 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
       { tablo: "user", kolon: "totp_secret", satirId: userId },
       user.totpSecret,
     );
-    const result = otpVerifySync({ token: kod, secret });
+    // epochTolerance: saat kayması payı (F1). Aksi halde kod sık reddedilir.
+    const result = otpVerifySync({
+      token: kod,
+      secret,
+      epochTolerance: TOTP_EPOCH_TOLERANCE,
+    });
     if (!result.valid) {
       throw validation({ kod: "Geçersiz doğrulama kodu" });
     }
+    // Kod tek kullanımlık — tolerans penceresi içinde tekrar kabul edilmez (F5).
+    await this.markTotpKullanildi(userId, kod);
 
     // 2FA'yı etkinleştir
     await this.prisma.admin.user.update({
@@ -813,12 +846,22 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
 
   /**
    * TOTP kodunu doğrular — diğer servisler (firmalar, trash) kullanır.
+   * ±30 sn saat-kayması toleransı (F1); geçerli kod tek-kullanımlık (F5).
    *
    * @param userId - Doğrulama yapılacak kullanıcının ID'si
    * @param kod    - 6 haneli TOTP kodu
    * @returns true = geçerli kod; false = geçersiz veya 2FA aktif değil
+   * @throws RATE_LIMITED (429) tavan aşılırsa; TWO_FA_REQUIRED (403) kod replay ise
    */
   async verifyTotp(userId: string, kod: string): Promise<boolean> {
+    // Brute-force koruması: 6 haneli kod yalnız 10^6 olasılık; oturumu çalınmış
+    // saldırgan denemesin diye per-kullanıcı tavan (F4).
+    await this.checkRateLimit(
+      `2fa:verify:${userId}`,
+      TWOFA_RL_LIMIT,
+      TWOFA_RL_WINDOW_SEC,
+    );
+
     const user = await this.prisma.admin.user.findUnique({
       where: { id: userId },
       select: { totpSecret: true, ikiFaAktif: true },
@@ -828,22 +871,118 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
       return false;
     }
 
+    let secret: string;
     try {
-      const secret = await this.crypto.coz(
+      secret = await this.crypto.coz(
         null,
         { tablo: "user", kolon: "totp_secret", satirId: userId },
         user.totpSecret,
       );
-      return otpVerifySync({ token: kod, secret }).valid;
     } catch {
       this.logger.warn(`TOTP doğrulama şifre çözme hatası: userId=${userId}`);
       return false;
     }
+
+    // epochTolerance: saat kayması payı (F1).
+    const valid = otpVerifySync({
+      token: kod,
+      secret,
+      epochTolerance: TOTP_EPOCH_TOLERANCE,
+    }).valid;
+    if (!valid) return false;
+
+    // Geçerli kod tek kullanımlık — aynı kod ikinci sensitif işlemde kabul edilmez (F5).
+    await this.markTotpKullanildi(userId, kod);
+    return true;
+  }
+
+  /**
+   * Kurtarma kodunu tek-kullanımlık doğrular (F2). Cihaz kaybında TOTP yerine
+   * geçer. Geçerliyse `usedAt` işaretlenir; aynı kod bir daha kullanılamaz.
+   *
+   * @param userId - Kullanıcı ID'si
+   * @param ham    - Kullanıcının girdiği ham kurtarma kodu (10 hex karakter)
+   * @returns true = geçerli ve tüketildi; false = geçersiz/kullanılmış
+   */
+  async verifyRecoveryCode(userId: string, ham: string): Promise<boolean> {
+    // Brute-force koruması — TOTP ile aynı per-kullanıcı tavana tabi (F4).
+    await this.checkRateLimit(
+      `2fa:verify:${userId}`,
+      TWOFA_RL_LIMIT,
+      TWOFA_RL_WINDOW_SEC,
+    );
+
+    const kod = ham.trim().toUpperCase().replace(/\s+/g, "");
+    if (!/^[0-9A-F]{10}$/.test(kod)) return false;
+
+    // generateRecoveryCodes ile aynı hash (SHA-256, upper-hex).
+    const codeHash = createHash("sha256").update(kod).digest("hex");
+
+    // Yarış-güvenli tek kullanım: yalnız henüz kullanılmamış eşleşen satırı işaretle.
+    const res = await this.prisma.admin.recoveryCode.updateMany({
+      where: { userId, codeHash, usedAt: null },
+      data: { usedAt: new Date() },
+    });
+    return res.count === 1;
+  }
+
+  /**
+   * DELETE /me/2fa
+   * Güncel TOTP kodu VEYA bir kurtarma kodu ile kimliği doğrulayıp 2FA'yı kaldırır.
+   * Secret temizlenir, tüm kurtarma kodları silinir (F3).
+   */
+  async disable2FA(
+    userId: string,
+    tenantId: string | null,
+    dto: { kod?: string; kurtarmaKodu?: string },
+  ): Promise<void> {
+    const user = await this.prisma.admin.user.findUnique({ where: { id: userId } });
+    if (!user) throw notFound("Kullanıcı bulunamadı");
+    if (!user.ikiFaAktif) throw forbidden("2FA aktif değil");
+
+    const gecerli = dto.kod
+      ? await this.verifyTotp(userId, dto.kod)
+      : dto.kurtarmaKodu
+        ? await this.verifyRecoveryCode(userId, dto.kurtarmaKodu)
+        : false;
+    if (!gecerli) {
+      throw twoFaRequired("Geçersiz TOTP kodu veya kurtarma kodu.");
+    }
+
+    // Atomik: 2FA kapat + secret temizle + kurtarma kodlarını sil.
+    await this.prisma.admin.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: userId },
+        data: { ikiFaAktif: false, totpSecret: null, updatedAt: new Date() },
+      });
+      await tx.recoveryCode.deleteMany({ where: { userId } });
+    });
+
+    await this.auditService.log({
+      action: "core.kullanici.2fa_kaldir",
+      actorUserId: userId,
+      tenantId,
+      resourceType: "user",
+      resourceId: userId,
+    });
   }
 
   /* ================================================================ */
   /* Özel yardımcı metodlar                                            */
   /* ================================================================ */
+
+  /**
+   * Başarılı bir TOTP kodunun tolerans penceresi içinde tekrar kullanımını
+   * engeller (replay koruması, F5). Redis'e atomik SET NX ile yazar; kod zaten
+   * işaretliyse TWO_FA_REQUIRED fırlatır.
+   */
+  private async markTotpKullanildi(userId: string, kod: string): Promise<void> {
+    const key = `2fa:used:${userId}:${createHash("sha256").update(kod).digest("hex")}`;
+    const ok = await this.redis.set(key, "1", "EX", TOTP_REPLAY_TTL_SEC, "NX");
+    if (ok === null) {
+      throw twoFaRequired("Bu kod zaten kullanıldı. Lütfen yeni kodu bekleyin.");
+    }
+  }
 
   /** Güvenli rastgele token üretir (64 hex karakter = 32 byte). */
   private generateSecureToken(): string {

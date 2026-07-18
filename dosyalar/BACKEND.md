@@ -176,7 +176,8 @@ pnpm --filter api create-admin --email=ben@kodbox.com.tr --ad="Mehmet Akif"
 | POST | `/me/sifre` | girişli | Şifre değiştir |
 | GET | `/me/oturumlar` | girişli | Aktif session'lar |
 | DELETE | `/me/oturumlar/:id` | girişli | Uzak kapat |
-| POST | `/me/2fa/enroll` · `/verify` · `/recovery` | girişli | 2FA kurulum (TOTP) |
+| POST | `/me/2fa/enroll` · `/verify` · `/recovery` | girişli | 2FA kurulum (TOTP). `enroll` zaten aktif 2FA'yı ezmez (önce kaldırılmalı). `verify` yanıtı kurtarma kodlarını döndürür. `recovery` gövde `{ kod }` (güncel TOTP) ister |
+| DELETE | `/me/2fa` | girişli | 2FA kaldır. Gövde `{ kod }` (güncel TOTP) **veya** `{ kurtarmaKodu }` (kurtarma kodu); en az biri zorunlu |
 
 **Bildirim (core, girişli — ek capability gerekmez)**
 | Method | Path | Cap/Erişim | Açıklama |

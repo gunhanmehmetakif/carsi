@@ -25,7 +25,10 @@ import type {
   OturumDto,
   TwoFaEnrollResponseDto,
   TwoFaVerifyRequestDto,
+  TwoFaVerifyResponseDto,
+  TwoFaRecoveryRequestDto,
   TwoFaRecoveryResponseDto,
+  Disable2FaRequestDto,
   // Firmalar (platform)
   FirmaListeDto,
   FirmaDetayDto,
@@ -122,10 +125,13 @@ export const meApi = {
     apiFetch<TwoFaEnrollResponseDto>('/me/2fa/enroll', { method: 'POST' }),
 
   twoFaVerify: (body: TwoFaVerifyRequestDto) =>
-    apiFetch<unknown>('/me/2fa/verify', { method: 'POST', body }),
+    apiFetch<TwoFaVerifyResponseDto>('/me/2fa/verify', { method: 'POST', body }),
 
-  twoFaRecovery: () =>
-    apiFetch<TwoFaRecoveryResponseDto>('/me/2fa/recovery', { method: 'POST' }),
+  twoFaRecovery: (body: TwoFaRecoveryRequestDto) =>
+    apiFetch<TwoFaRecoveryResponseDto>('/me/2fa/recovery', { method: 'POST', body }),
+
+  twoFaRemove: (body: Disable2FaRequestDto) =>
+    apiFetch<unknown>('/me/2fa', { method: 'DELETE', body }),
 };
 
 // ── Firmalar (platform_admin) ────────────────────────────────────────────────

@@ -25,6 +25,11 @@
 - Authenticator/TOTP; enrollment (QR + doğrulama) + **kurtarma kodları** (hash'li, tek kullanım).
 - `totp_secret` **şifreli** saklanır (envelope, `TOTP_ENC_KEY`).
 - v1 zorunlu kapsam: **super_admin yıkıcı işlemleri** (firma/modül tam silme): ad-yazma **+** TOTP birlikte.
+- **Doğrulama toleransı:** TOTP doğrulamada ±30 sn saat-kayması toleransı (telefon drift + ağ gecikmesi). Sıfır tolerans kodların sürekli reddine yol açar.
+- **Kurtarma kodu kullanımı:** kurtarma kodları TOTP yerine geçer (cihaz kaybı) ve **tek-kullanımlık** işaretlenir (`recovery_code.used_at`); kullanılan kod bir daha kabul edilmez.
+- **Replay koruması:** başarılı bir TOTP kodu tolerans penceresi (~90 sn) içinde tekrar kabul edilmez (Redis).
+- **Rate-limit:** 2FA doğrulama uçları (`/me/2fa/verify`, `/me/2fa/recovery`, `DELETE /me/2fa`, yıkıcı işlem TOTP geçitleri) per-kullanıcı brute-force tavanına tabidir (Redis sayaç → `429`).
+- **Kaldırma:** `DELETE /me/2fa` güncel TOTP **veya** bir kurtarma kodu ile doğrulanır; secret temizlenir, kurtarma kodları silinir, audit yazılır. `enroll` zaten aktif 2FA'yı sessizce ezmez.
 
 ## 4. Kaba Kuvvet & Rate Limit
 Endpoint-bazlı (Redis sayaç). Aşımda `429 RATE_LIMITED`.

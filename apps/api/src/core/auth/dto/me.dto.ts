@@ -30,3 +30,25 @@ export const TwoFaVerifySchema = z.object({
     .regex(/^\d{6}$/, "Doğrulama kodu yalnızca rakamdan oluşmalıdır"),
 });
 export type TwoFaVerifyDto = z.infer<typeof TwoFaVerifySchema>;
+
+/**
+ * DELETE /me/2fa — 2FA kaldırma.
+ * Güncel TOTP kodu VEYA bir kurtarma kodu (10 hex karakter) gerekir; ikisinden
+ * en az biri gönderilmelidir.
+ */
+export const Disable2FaSchema = z
+  .object({
+    kod: z
+      .string()
+      .regex(/^\d{6}$/, "Doğrulama kodu 6 haneli olmalıdır")
+      .optional(),
+    kurtarmaKodu: z
+      .string()
+      .regex(/^[0-9A-Fa-f]{10}$/, "Geçersiz kurtarma kodu")
+      .optional(),
+  })
+  .refine((d) => !!d.kod || !!d.kurtarmaKodu, {
+    message: "TOTP kodu veya kurtarma kodu gerekli",
+    path: ["kod"],
+  });
+export type Disable2FaDto = z.infer<typeof Disable2FaSchema>;

@@ -71,7 +71,26 @@ export interface TwoFaVerifyRequestDto {
   kod: string;
 }
 
+/** POST /me/2fa/verify yanıtı — etkinleştirme sonrası kurtarma kodları (bir kez gösterilir). */
+export interface TwoFaVerifyResponseDto {
+  kodlar: string[];
+}
+
+/** POST /me/2fa/recovery isteği — kurtarma kodu yenilemek için güncel TOTP kodu. */
+export interface TwoFaRecoveryRequestDto {
+  kod: string;
+}
+
 /** POST /me/2fa/recovery yanıtı — kurtarma kodları (bir kez gösterilir). */
 export interface TwoFaRecoveryResponseDto {
   kodlar: string[];
+}
+
+/**
+ * DELETE /me/2fa isteği — 2FA kaldırma.
+ * Güncel TOTP kodu (`kod`) VEYA bir kurtarma kodu (`kurtarmaKodu`); en az biri.
+ */
+export interface Disable2FaRequestDto {
+  kod?: string;
+  kurtarmaKodu?: string;
 }

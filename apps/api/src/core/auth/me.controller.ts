@@ -2,6 +2,7 @@
  * MeController — kimlik doğrulanmış kullanıcı endpoint'leri.
  * GET/PATCH /me | GET /me/abilities | POST /me/sifre
  * GET/DELETE /me/oturumlar/:id | POST /me/2fa/enroll|verify|recovery
+ * DELETE /me/2fa (TOTP veya kurtarma kodu ile kaldırma)
  *
  * Tüm route'larda JwtAuthGuard zorunlu (sınıf düzeyinde).
  */
@@ -28,11 +29,13 @@ import {
   UpdateProfilSchema,
   ChangeSifreSchema,
   TwoFaVerifySchema,
+  Disable2FaSchema,
 } from "./dto/me.dto";
 import type {
   UpdateProfilDto,
   ChangeSifreDto,
   TwoFaVerifyDto,
+  Disable2FaDto,
 } from "./dto/me.dto";
 
 const COOKIE_NAME = "kodbox_rt";
@@ -173,5 +176,19 @@ export class MeController {
       dto.kod,
     );
     return { data };
+  }
+
+  /**
+   * DELETE /api/v1/me/2fa
+   * Güncel TOTP kodu VEYA bir kurtarma kodu ile 2FA'yı kaldırır.
+   */
+  @Delete("2fa")
+  @HttpCode(HttpStatus.OK)
+  async disable2FA(
+    @CurrentUser() user: CurrentUserType,
+    @Body(new ZodValidationPipe(Disable2FaSchema)) dto: Disable2FaDto,
+  ) {
+    await this.authService.disable2FA(user.userId, user.tenantId, dto);
+    return { data: { basarili: true } };
   }
 }
