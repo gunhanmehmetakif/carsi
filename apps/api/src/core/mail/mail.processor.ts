@@ -65,11 +65,21 @@ export class MailProcessor implements OnModuleInit, OnModuleDestroy {
 
     let res: Response;
     try {
-      res = await fetch(url, {
-        method: "POST",
-        headers: { "content-type": "application/json", "x-kodbox-signature": signature },
-        body,
-      });
+      const headers: Record<string, string> = {
+        "content-type": "application/json",
+        "x-kodbox-signature": signature,
+        // Ayırt edici UA — log'da tanımayı ve gerekiyorsa WAF allowlist'i kolaylaştırır.
+        "user-agent": "Kodbox-Mailer/1.0",
+      };
+      // n8n "Header Auth" gibi statik header kimlik doğrulaması için: kanal
+      // header adı+değeri env'den gelir (n8n credential ile birebir aynı olmalı).
+      const authName = process.env.MAIL_WEBHOOK_AUTH_HEADER;
+      const authValue = process.env.MAIL_WEBHOOK_AUTH_VALUE;
+      if (authName && authValue) {
+        headers[authName] = authValue;
+      }
+
+      res = await fetch(url, { method: "POST", headers, body });
     } catch (e) {
       // Node fetch bağlantı hatalarında message yalnız "fetch failed" der; asıl
       // sebep (ETIMEDOUT/ENOTFOUND/ECONNREFUSED) `cause.code`'ta gizli.
@@ -80,7 +90,10 @@ export class MailProcessor implements OnModuleInit, OnModuleDestroy {
       );
     }
     if (!res.ok) {
-      throw new Error(`Webhook HTTP ${res.status} (url=${url})`);
+      // Yanıt gövdesi 403/401'in KAYNAĞINI ayırt eder: Cloudflare (HTML "cloudflare"
+      // + cf-ray) mı, yoksa n8n ("Authorization data is wrong!" gibi JSON) mı.
+      const govde = (await res.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 300);
+      throw new Error(`Webhook HTTP ${res.status} (url=${url}) — ${govde}`);
     }
     await this.prisma.admin.emailLog.update({
       where: { id: data.emailLogId },

@@ -61,7 +61,8 @@ pnpm dev                        # turbo: api + web + worker watch
 | `ACCESS_TOKEN_TTL` (15m) / `REFRESH_TOKEN_TTL` (30d) | api | |
 | `TOTP_ENC_KEY` | api | 2FA secret şifreleme (envelope) |
 | `R2_*` (account, bucket, key, secret, public_base) | api/worker | Cloudflare R2 |
-| `MAIL_WEBHOOK_URL` / `MAIL_WEBHOOK_SECRET` | worker | `{to,subject,html}` POST + imza |
+| `MAIL_WEBHOOK_URL` / `MAIL_WEBHOOK_SECRET` | worker | `{to,email,subject,html}` POST + HMAC imza (`x-kodbox-signature`) |
+| `MAIL_WEBHOOK_AUTH_HEADER` / `MAIL_WEBHOOK_AUTH_VALUE` | worker | Opsiyonel: alıcı webhook statik header auth (ör. n8n "Header Auth") istiyorsa header adı+değeri; ikisi de set ise isteğe eklenir |
 | `TELEGRAM_*` (opsiyonel) | worker | DB'deki `integration_setting` öncelikli |
 | `VAPID_PUBLIC_KEY` | api/worker | Web Push VAPID public anahtar |
 | `VAPID_PRIVATE_KEY` | api/worker | Web Push VAPID private anahtar (**secret**, koda gömülmez) |
