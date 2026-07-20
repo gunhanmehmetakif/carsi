@@ -28,6 +28,7 @@ import { TenantModullerModule } from "./core/tenant-app/moduller/moduller.module
 import { QrMenuModule } from "./modules/qr-menu/qr-menu.module";
 import { DuyuruModule } from "./modules/duyuru/duyuru.module";
 import { MusteriBulmaModule } from "./modules/musteri-bulma/musteri-bulma.module";
+import { RandevuModule } from "./modules/randevu/randevu.module";
 
 /**
  * AppModule — Kodbox API kök modülü.
@@ -71,6 +72,7 @@ import { MusteriBulmaModule } from "./modules/musteri-bulma/musteri-bulma.module
     QrMenuModule,
     DuyuruModule,
     MusteriBulmaModule,
+    RandevuModule,
   ],
 })
 export class AppModule implements NestModule {

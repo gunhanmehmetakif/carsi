@@ -80,10 +80,17 @@ describe("hassasAlanlar sözleşmesi (SECURITY.md §13)", () => {
     ).toBeNull();
   });
 
-  it("bugün kayıtlı modüllerin hiçbiri hassas alan ilan etmiyor (şema kontrolü tetiklenmez)", () => {
+  it("Randevu dışındaki modüllerin hiçbiri hassas alan ilan etmiyor (şema kontrolü tetiklenmez)", () => {
     // Bu bir GERÇEK durum kaydı: musteri_bulma bile [] ilan ediyor (kamuya açık
-    // SerpAPI verisi). İlk gerçek tüketici Randevu olacak (Faz 4).
-    const toplam = registeredModules.reduce((n, m) => n + m.hassasAlanlar.length, 0);
+    // SerpAPI verisi). Randevu, ilk gerçek tüketicidir (R0, SECURITY.md §13) —
+    // 6 hassas alan ilan eder (bkz. randevu.manifest.ts). Diğer modüllerde hâlâ yok.
+    const digerModuller = registeredModules.filter((m) => m.id !== "randevu");
+    const toplam = digerModuller.reduce((n, m) => n + m.hassasAlanlar.length, 0);
     expect(toplam).toBe(0);
+  });
+
+  it("Randevu tam olarak 6 hassas alan ilan ediyor (SECURITY.md §13 ilk tüketici)", () => {
+    const randevu = registeredModules.find((m) => m.id === "randevu");
+    expect(randevu?.hassasAlanlar.length).toBe(6);
   });
 });

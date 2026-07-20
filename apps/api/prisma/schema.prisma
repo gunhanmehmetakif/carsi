@@ -676,3 +676,321 @@ model MusteriBulmaSonuc {
   @@index([aramaId])
   @@map("musteri_bulma_sonuc")
 }
+
+// ----------------------------------------------------------------------------
+// 7. Modül: Randevu (dosyalar/prd-randevu.md, SCHEMA.md §6) — tenant-bağlı +
+// fail-closed RLS. tenantId scalar (Tenant modelini şişirmemek için, mevcut modül
+// konvansiyonu); FK'ler migration'da (0014_randevu). Randevu, `hassasAlanlar` ilan
+// eden İLK modül — PII (ad/soyad/telefon/diğer-sebep/not/tamamlama-notu)
+// CryptoService ile şifreli (SECURITY.md §13).
+// ----------------------------------------------------------------------------
+
+enum RandevuDurum {
+  beklemede
+  aktif
+  tamamlandi
+  gelmedi
+  iptal
+
+  @@map("randevu_durum")
+}
+
+enum RandevuKaynak {
+  panel
+  api
+
+  @@map("randevu_kaynak")
+}
+
+enum RandevuKvkkTur {
+  aydinlatma
+  acik_riza
+
+  @@map("randevu_kvkk_tur")
+}
+
+enum RandevuOnayModu {
+  otomatik
+  manuel
+
+  @@map("randevu_onay_modu")
+}
+
+/** Firma başına tek satır — randevu genel ayarları (v1.7/v1.9 kolonları dahil). */
+model RandevuAyar {
+  id                   String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId             String          @unique @map("tenant_id") @db.Uuid
+  randevuSuresiDk      Int             @default(30) @map("randevu_suresi_dk")
+  cokluCalisanAcik     Boolean         @default(false) @map("coklu_calisan_acik")
+  onayModu             RandevuOnayModu @default(otomatik) @map("onay_modu")
+  varsayilanDil        String          @default("tr") @map("varsayilan_dil")
+  spamPenceresiGun     Int             @default(7) @map("spam_penceresi_gun")
+  randevuOncedenAlmaDk Int             @default(0) @map("randevu_onceden_alma_dk")
+  createdAt            DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime        @default(now()) @map("updated_at") @db.Timestamptz(6)
+  updatedBy            String?         @map("updated_by") @db.Uuid
+
+  @@map("randevu_ayar")
+}
+
+/** Gün bazlı çalışma saatleri — gün başına ÇOK aralık (öğle arası). UNIQUE(tenant,gun) YOK. */
+model RandevuCalismaSaati {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  /// 0=Pazar … 6=Cumartesi (JS getDay)
+  gun       Int
+  baslangic DateTime @db.Time(6)
+  bitis     DateTime @db.Time(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@index([tenantId, gun])
+  @@map("randevu_calisma_saati")
+}
+
+model RandevuTatil {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  tarih     DateTime @db.Date
+  aciklama  String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy String?  @map("created_by") @db.Uuid
+
+  @@unique([tenantId, tarih])
+  @@index([tenantId])
+  @@map("randevu_tatil")
+}
+
+model RandevuSebep {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  ad            String
+  sira          Int       @default(0)
+  aktif         Boolean   @default(true)
+  /// KVKK özel nitelikli (sağlık) veri — bu sebep seçilirse randevuda açık rıza zorunlu.
+  ozelNitelikli Boolean   @default(false) @map("ozel_nitelikli")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  createdBy     String?   @map("created_by") @db.Uuid
+  updatedBy     String?   @map("updated_by") @db.Uuid
+  /// Soft delete — geçmiş randevular bozulmasın (sebepAd randevuya snapshot'lanır).
+  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  ceviriler RandevuSebepCeviri[]
+
+  @@index([tenantId])
+  @@index([tenantId, aktif])
+  @@map("randevu_sebep")
+}
+
+/**
+ * Sebep çevirileri (v1.7 i18n). `tenantId` burada DENORMALİZE edildi — PRD tablo
+ * tanımında yalnız `sebepId` vardı, ama MODULE-STANDARD §1.3/§2.2 ("her tablo
+ * tenant_id taşır ve fail-closed RLS ile korunur") istisnasızdır; PRD'nin kendisi
+ * v1.9'da `randevu_etiket_iliskisi` için birebir aynı gerekçeyle bu düzeltmeyi
+ * yaptı (Revizyon 1.9 not #2) ama bu tabloda unutmuş görünüyor. Aynı düzeltme
+ * (denormalize tenantId + RLS) burada da uygulandı — R0 checkpoint'te sapma
+ * olarak raporlanacak.
+ */
+model RandevuSebepCeviri {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  sebepId   String   @map("sebep_id") @db.Uuid
+  dilKodu   String   @map("dil_kodu")
+  ad        String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  sebep RandevuSebep @relation(fields: [sebepId], references: [id], onDelete: Cascade)
+
+  @@unique([sebepId, dilKodu])
+  @@index([tenantId])
+  @@map("randevu_sebep_ceviri")
+}
+
+/** v1.7: Çoklu çalışan/hizmet sağlayıcı. */
+model RandevuCalisan {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String    @map("tenant_id") @db.Uuid
+  ad        String
+  sira      Int       @default(0)
+  aktif     Boolean   @default(true)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@index([tenantId, aktif])
+  @@map("randevu_calisan")
+}
+
+/** v1.7: Firma çoklu dil desteği — `(tenantId)` başına tek `varsayilan` (partial unique, migration'da). */
+model RandevuDil {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  /// ISO 639-1: tr, en, ar, de...
+  dilKodu    String   @map("dil_kodu")
+  ad         String
+  aktif      Boolean  @default(true)
+  varsayilan Boolean  @default(false)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([tenantId, dilKodu])
+  @@index([tenantId])
+  @@map("randevu_dil")
+}
+
+/** v1.8: Randevu etiketleri (VIP, Acil, Kronik...). */
+model RandevuEtiket {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String    @map("tenant_id") @db.Uuid
+  ad        String
+  /// Badge rengi (hex, opsiyonel) — preset paletten veya #RRGGBB.
+  renk      String?
+  sira      Int       @default(0)
+  aktif     Boolean   @default(true)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  iliskiler RandevuEtiketIliskisi[]
+
+  @@index([tenantId, aktif])
+  @@map("randevu_etiket")
+}
+
+/**
+ * v1.8: Randevu-etiket çoka-çok. Composite PK aynı zamanda benzersizliği sağlar.
+ * `tenantId` join tablosunda da zorunlu (MODULE-STANDARD §1.3/§2.2 — join tablosu
+ * istisna değildir; PRD Revizyon 1.9 not #2).
+ */
+model RandevuEtiketIliskisi {
+  tenantId  String @map("tenant_id") @db.Uuid
+  randevuId String @map("randevu_id") @db.Uuid
+  etiketId  String @map("etiket_id") @db.Uuid
+
+  randevu Randevu       @relation(fields: [randevuId], references: [id], onDelete: Cascade)
+  etiket  RandevuEtiket @relation(fields: [etiketId], references: [id], onDelete: Cascade)
+
+  @@id([randevuId, etiketId])
+  @@index([tenantId, etiketId])
+  @@map("randevu_etiket_iliskisi")
+}
+
+/**
+ * KVKK metni — insert-only sürüm geçmişi (aydınlatma/açık rıza). İçerik kolonları
+ * (`icerik`/`icerikHash`/`versiyonNo`/`tur`) hiç UPDATE edilmez (yalnız `yayinda`
+ * toggle olur — migration'da BEFORE UPDATE trigger ile kilitlenir); DELETE
+ * politikası yoktur. `tenantId` NULL = platform varsayılanı (TenantDek ile aynı
+ * NULL=platform konvansiyonu; `prisma.admin` ile yönetilir).
+ */
+model RandevuKvkkMetin {
+  id         String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String?        @map("tenant_id") @db.Uuid
+  tur        RandevuKvkkTur
+  /// (tenantId, tur, dilKodu) başına artan — yeni = mevcut max + 1.
+  versiyonNo Int            @map("versiyon_no")
+  /// Düz metin (satır sonları korunur; XSS yok). PII değil → şifrelenmez.
+  icerik     String
+  /// sha256(icerik) — tamper kanıtı.
+  icerikHash String         @map("icerik_hash")
+  /// (tenantId, tur, dilKodu) başına tek yayında sürüm.
+  yayinda    Boolean        @default(false)
+  dilKodu    String         @default("tr") @map("dil_kodu")
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy  String?        @map("created_by") @db.Uuid
+
+  @@index([tenantId, tur, dilKodu, yayinda])
+  @@index([tenantId, tur, dilKodu, versiyonNo])
+  @@map("randevu_kvkk_metin")
+}
+
+/** Firma public API key — yalnız super_admin yönetir; tenant panelinde uç/UI yok. */
+model RandevuApiKey {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String    @unique @map("tenant_id") @db.Uuid
+  /// SHA-256(ham key); ham key yalnız üretimde bir kez gösterilir.
+  apiKeyHash      String    @map("api_key_hash")
+  /// İzinli web sitesi origin'leri (boş = tümü; Turnstile yine korur).
+  izinliOriginler String[]  @default([]) @map("izinli_originler")
+  aktif           Boolean   @default(true)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy       String?   @map("created_by") @db.Uuid
+  revokedAt       DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  @@map("randevu_api_key")
+}
+
+/**
+ * Randevu kaydı — PII CryptoService ile şifreli (SECURITY.md §13). `id` uygulamada
+ * INSERT'ten önce üretilir (`CryptoService.yeniSatirId()` — AAD ona bağlıdır); DB
+ * default'u yalnız id verilmediğinde devreye girer (SCHEMA.md §0.1 konvansiyonu).
+ *
+ * `sebepId`/`calisanId`/`aydinlatmaMetinId`/`acikRizaMetinId`/`takipRandevuId`/
+ * `createdBy`/`iptalEden`/`tamamlayanId`: kod tabanının `user`-işaretçi
+ * konvansiyonuyla (created_by vb.) aynı — scalar, Prisma relation YOK (FK
+ * migration'da); bu kadar çok çapraz-tablo/self işaretçi için ilişki modellemek
+ * gereksiz karmaşıklık katardı. Servis katmanı gereken alanları ayrı sorgularla okur.
+ *
+ * Çakışma önleme (`EXCLUDE USING gist`, `btree_gist`) ve slot müsaitlik semantiği
+ * (beklemede+aktif = dolu) migration'dadır — Prisma şeması EXCLUDE constraint'i
+ * ifade edemez.
+ */
+model Randevu {
+  id                   String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId             String        @map("tenant_id") @db.Uuid
+  kisiAdSifreli        String        @map("kisi_ad_sifreli")
+  kisiSoyadSifreli     String        @map("kisi_soyad_sifreli")
+  kisiTelefonSifreli   String        @map("kisi_telefon_sifreli")
+  /// Blind index (spam sorgusu) — CryptoService.hmacHesapla(tenantId, "randevu.kisi_telefon", ...).
+  kisiTelefonHmac      String        @map("kisi_telefon_hmac")
+  /// Istanbul yerel.
+  randevuTarih         DateTime      @map("randevu_tarih") @db.Date
+  randevuSaat          DateTime      @map("randevu_saat") @db.Time(6)
+  /// randevuSaat + randevuSuresiDk (snapshot).
+  randevuBitisSaat     DateTime      @map("randevu_bitis_saat") @db.Time(6)
+  sebepId              String?       @map("sebep_id") @db.Uuid
+  /// Snapshot — sebep silinse/yeniden adlandırılsa da geçmiş korunur.
+  sebepAd              String?       @map("sebep_ad")
+  digerSebepSifreli    String?       @map("diger_sebep_sifreli")
+  durum                RandevuDurum  @default(beklemede)
+  kaynak               RandevuKaynak
+  /// true = panelde bilinçli çakışma; EXCLUDE constraint'ten muaf (yazma düzeyinde).
+  cakismayaIzin        Boolean       @default(false) @map("cakismaya_izin")
+  /// Public randevularda müşteri iptali için — ≥128-bit entropi, UNIQUE(tenantId,teyitKodu).
+  teyitKodu            String?       @map("teyit_kodu")
+  aydinlatmaOnay       Boolean       @default(false) @map("aydinlatma_onay")
+  aydinlatmaOnayTarihi DateTime?     @map("aydinlatma_onay_tarihi") @db.Timestamptz(6)
+  aydinlatmaMetinId    String?       @map("aydinlatma_metin_id") @db.Uuid
+  /// NULL = gerekmedi (sebep özel nitelikli değil).
+  acikRizaOnay         Boolean?      @map("acik_riza_onay")
+  acikRizaOnayTarihi   DateTime?     @map("acik_riza_onay_tarihi") @db.Timestamptz(6)
+  acikRizaMetinId      String?       @map("acik_riza_metin_id") @db.Uuid
+  /// NULL = API (web sitesi); dolu = panel kullanıcısı.
+  createdBy            String?       @map("created_by") @db.Uuid
+  /// Panel iptali; NULL + durum=iptal = müşteri (teyit kodu) iptali.
+  iptalEden            String?       @map("iptal_eden") @db.Uuid
+  /// v1.7: cokluCalisanAcik kapalıysa NULL (genel).
+  calisanId            String?       @map("calisan_id") @db.Uuid
+  notSifreli           String?       @map("not_sifreli")
+  /// v1.8: Kim tamamladı/gelmedi işaretledi.
+  tamamlayanId         String?       @map("tamamlayan_id") @db.Uuid
+  tamamlamaTarihi      DateTime?     @map("tamamlama_tarihi") @db.Timestamptz(6)
+  tamamlamaNotuSifreli String?       @map("tamamlama_notu_sifreli")
+  /// v1.8: Self-ref — bu randevunun takibi olarak açılan randevu.
+  takipRandevuId       String?       @map("takip_randevu_id") @db.Uuid
+  iptalTarihi          DateTime?     @map("iptal_tarihi") @db.Timestamptz(6)
+  createdAt            DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime      @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt            DateTime?     @map("deleted_at") @db.Timestamptz(6)
+
+  etiketIliskileri RandevuEtiketIliskisi[]
+
+  @@index([tenantId])
+  @@index([tenantId, randevuTarih])
+  @@index([tenantId, kisiTelefonHmac])
+  @@index([tenantId, createdBy])
+  @@index([tenantId, durum])
+  @@unique([tenantId, teyitKodu])
+  @@map("randevu")
+}

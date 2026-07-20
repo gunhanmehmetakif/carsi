@@ -14,7 +14,8 @@
     "create-admin": "ts-node -P tsconfig.json src/cli/create-admin.ts",
     "test": "jest --runInBand",
     "typecheck": "tsc --noEmit",
-    "lint": "echo \"(lint placeholder)\""
+    "lint": "echo \"(lint placeholder)\"",
+    "check:hassas-alan": "ts-node -P tsconfig.json scripts/check-hassas-alan-migrations.ts"
   },
   "prisma": {
     "seed": "ts-node -P tsconfig.json prisma/seed.ts"

@@ -1,6 +1,13 @@
 # Kodbox — Güvenlik Detayları (SECURITY.md)
 
-> Sürüm: 1.2 · Tarih: 2026-07-04 · Durum: Onay için taslak
+> Sürüm: 1.4 · Tarih: 2026-07-19 · Durum: Onay için taslak
+>
+> Revizyon 1.4: **Randevu v1.9 senkronu** — telefon spam penceresi ayarı `randevu_ayar.spam_penceresi_gun`
+> kolonuna taşındı ve **beklemede+aktif** kayıtları sayar (§4); Idempotency-Key auth zincirinden
+> önce (§4). §13 kripto mimarisi değişmez (jenerik); hassas alan sayısı 4→6 (`not_sifreli`,
+> `tamamlama_notu_sifreli`) — kolonlar `_sifreli` soneki taşımalı, aksi halde boot durur (§13 / §1.9).
+>
+> Revizyon 1.3: **Randevu Modülü** (prd-randevu.md v1.6) senkronu — `/public/randevu/*` için rate-limit satırları (§4) + **CORS `*` istisnası** (§5, cookie'siz Bearer auth) + **`TURNSTILE_SECRET_KEY`** sırlar listesine (§11) eklendi. `ThrottlerGuard`'ın bugün bağlı olmadığı ve randevu için çalışan bir guard kurulması gerektiği not düşüldü (§4).
 >
 > Revizyon 1.2: **Bildirim Çekirdek Servisi** kapsamında Web Push (VAPID) gizli anahtar politikası + abonelik sahiplik doğrulaması eklendi (§10.1); `/bildirimler*` ve `/push/*` uçları rate-limit tablosuna eklendi (§4); realtime `user:{userId}` oda izolasyonunun `userId`'yi istemciden değil JWT'den alması notu eklendi (§8).
 >
@@ -45,12 +52,17 @@ Endpoint-bazlı (Redis sayaç). Aşımda `429 RATE_LIMITED`.
 | `POST /public/garson-cagri/:masa` | masa: cooldown ~60sn + IP limit | Spam engeli |
 | `POST /push/abone` · `/push/abonelik-iptal` | kullanıcı/IP: genel API tavanı | Ek özel limit gerekmez; abonelik sayısı doğal olarak düşük hacimli |
 | `GET /bildirimler*` | kullanıcı/IP: genel API tavanı | Salt-okunur, düşük risk |
+| `GET /public/randevu/*` | IP: makul tavan | Müsait gün/saat/sebep/kvkk-metin — scraping'e karşı GET'ler de limitli |
+| `POST /public/randevu` | IP: sliding-window (platform ayarı) + telefon blind-index (`randevu_ayar.spam_penceresi_gun`, beklemede+aktif sayar) | + Turnstile + Origin (yumuşak) + slot geçerlilik; API key JS'de görünür → çok katman. Idempotency-Key auth zincirinden önce (v1.9) |
 | Genel API | kullanıcı/IP: makul tavan | prd.md "tüm API'larda hız sınırı" |
+
+> **Randevu — altyapı notu:** Mevcut `@nestjs/throttler` `ThrottlerGuard` bugün hiçbir yere bağlı değildir (dekoratörler işlevsiz). Randevu public uçları için ya guard global bağlanmalı + Redis storage eklenmeli ya da modül-özel Redis sliding-window sayaç yazılmalıdır — "hazır" varsayılmamalı (prd-randevu.md v1.9 Not #14).
 
 ## 5. CORS
 - **Panel/API:** `Access-Control-Allow-Origin` = `my.kodbox.com.tr` (+ dev `*.localhost`). `credentials: true` (cookie). Yalnız bilinen origin'ler.
 - **Misafir (v1):** Yalnız `*.kodbox.com.tr` wildcard origin'leri. Misafir public endpoint'leri **cookie'siz** olduğundan joker origin + credentials çelişkisi yaşanmaz.
 - **Özel domain CORS (v1 dışı — ileri-dönük):** Firma kendi domainini bağladığında (CNAME) onaylı domainler bir `firma_domain` allowlist'inden **dinamik** doğrulanacaktır. Bu tablo ve akış **v1 kapsamında değildir** (bkz. prd.md Kapsam Dışı; `SCHEMA.md`'de `firma_domain` tablosu v1'de tanımlı değildir) — mimari host→tenant çözümlemesiyle buna hazırdır, ancak v1'de uygulanmaz.
+- **Randevu Public API (`/public/randevu/*`) — her origin'e açık (prd-randevu.md v1.9):** Bu uçlar firmanın **kendi (3. taraf) web sitesinden** tarayıcıyla çağrılır ve **cookie/credential taşımaz** (kimlik `Authorization: Bearer <api_key>` ile). Bu yüzden `Access-Control-Allow-Origin: *` verilir — yukarıdaki `*.kodbox.com.tr` kısıtı bu rota ailesine uygulanmaz. Güvenlik CORS'a değil **Turnstile + DB constraint + rate-limit** katmanlarına dayanır; `randevu_api_key.izinli_originler` yalnız **sunucu-tarafı yumuşak kontroldür** (CORS'u zorlamaz, Origin/Referer spoof edilebilir → güvenlik sınırı sayılmaz). Bu, "özel domain CORS v1 dışı" kuralına bilinçli bir istisnadır: allowlist değil, tam açık `*`.
 - Preflight cache makul; izinli method/header sınırlı.
 
 ## 6. CSRF
@@ -87,7 +99,7 @@ Endpoint-bazlı (Redis sayaç). Aşımda `429 RATE_LIMITED`.
 - Yalnız `{to, subject, html}` gönderilir; PII minimumda; teslim hatası → retry + dead-letter + super admin uyarısı.
 
 ## 11. Sırlar & Denetim
-- Sırlar (DB, R2, JWT, TOTP key, webhook secret) ortam/secret yöneticisinde; koda **gömülmez** (prd.md NFR).
+- Sırlar (DB, R2, JWT, TOTP key, webhook secret, **`TURNSTILE_SECRET_KEY`** — Randevu public bot koruması) ortam/secret yöneticisinde; koda **gömülmez** (prd.md NFR). Turnstile **site key** (widget) sır değildir, firma web sitesine gömülür. Platform geneli tek site/secret çifti; yeni tenant domaini widget'ın izinli hostname listesine eklenmeli (veya hostname doğrulaması bilinçli gevşek bırakılmalı — bkz. prd-randevu.md Mimari #5). PII şifreleme KEK'i: **`KODBOX_KEK_V{n}`** (§13).
 - Bağımlılık güvenlik taraması (CI: `pnpm audit` / Dependabot).
 - Tüm güvenlik olayları (giriş hatası, kilit, bypass, iptal, yıkıcı işlem) `audit_log` + gerekiyorsa `system_alert`.
 

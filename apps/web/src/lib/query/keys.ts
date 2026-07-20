@@ -93,6 +93,25 @@ export const queryKeys = {
     params ? (['duyurular', params] as const) : (['duyurular'] as const),
   duyuru: (id: string) => ['duyurular', id] as const,
 
+  // Modül: Randevu
+  randevu: {
+    ozet: () => ['randevu', 'ozet'] as const,
+    takvim: (ay: string) => ['randevu', 'takvim', ay] as const,
+    gun: (tarih: string) => ['randevu', 'gun', tarih] as const,
+    ayar: () => ['randevu', 'ayar'] as const,
+    calismaSaatleri: () => ['randevu', 'calisma-saatleri'] as const,
+    tatiller: () => ['randevu', 'tatiller'] as const,
+    sebepler: () => ['randevu', 'sebepler'] as const,
+    sebepCeviriler: (sebepId: string) => ['randevu', 'sebep-ceviriler', sebepId] as const,
+    calisanlar: () => ['randevu', 'calisanlar'] as const,
+    etiketler: () => ['randevu', 'etiketler'] as const,
+    diller: () => ['randevu', 'diller'] as const,
+    kvkk: (dil?: string) => ['randevu', 'kvkk', dil ?? 'tr'] as const,
+    detay: (id: string) => ['randevu', 'detay', id] as const,
+    liste: (params: Record<string, unknown>) => ['randevu', 'liste', params] as const,
+    talepler: (params: Record<string, unknown>) => ['randevu', 'talepler', params] as const,
+  },
+
   // Modül: Müşteri Bulma
   musteriBulmaAramalar: (params?: Record<string, unknown>) =>
     params

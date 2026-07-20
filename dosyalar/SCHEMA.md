@@ -1,8 +1,18 @@
 # Kodbox — Veri Modeli (SCHEMA.md)
 
-> Sürüm: 1.2 · Tarih: 2026-07-04 · Durum: Onay için taslak
+> Sürüm: 1.4 · Tarih: 2026-07-19 · Durum: Onay için taslak
 >
-> Revizyon 1.2: **Bildirim Çekirdek Servisi** için 3 yeni tablo eklendi — `notification`, `notification_receipt`, `push_subscription` (§3.7–3.9), tümü standart fail-closed RLS ile. `notification_onem` enum'u eklendi (§0.3). `system_alert` (§3.6) ile karıştırılmaz — ayrı tablo/servis/hedef kitle (bkz. prd.md).
+> Revizyon 1.4: **Randevu v1.7→v1.9 senkronu** — §6 **7→12 tablo**: `randevu_calisan` (§6.8),
+> `randevu_dil` (§6.9), `randevu_sebep_ceviri` (§6.10), `randevu_etiket` (§6.11),
+> `randevu_etiket_iliskisi` (§6.12, join tablosu da `tenant_id`+RLS taşır). Enum **3→4**
+> (`randevu_durum` 5 değere çıktı: beklemede/aktif/tamamlandi/gelmedi/iptal; `randevu_onay_modu`
+> eklendi — §0.3). `randevu` yeni kolonlar (calisan_id/not_sifreli/tamamlama_*/takip_randevu_id),
+> `durum` default `beklemede`, EXCLUDE `beklemede`'yi kapsar. `randevu_ayar` yeni kolonlar
+> (coklu_calisan/onay_modu/dil + `spam_penceresi_gun`/`randevu_onceden_alma_dk` — jsonb'den
+> taşındı). `hassasAlanlar` **4→6 alan** (`not_sifreli`, `tamamlama_notu_sifreli`). `randevu_kvkk_metin`
+> `dil_kodu` (dil başına sürüm).
+>
+> Revizyon 1.3: **Randevu Modülü** (prd-randevu.md v1.6) — 7 yeni tablo (§6: `randevu_ayar`, `randevu_calisma_saati`, `randevu_tatil`, `randevu_sebep`, `randevu`, `randevu_api_key`, `randevu_kvkk_metin`), 3 enum (§0.3: `randevu_durum`/`randevu_kaynak`/`randevu_kvkk_tur`). İlk PII şifreli iş tablosu (`randevu`, CryptoService), ilk `EXCLUDE`/`btree_gist` constraint, ilk insert-only içerik sürümleme (`randevu_kvkk_metin`). Eski §6/§7 → §7/§8'e kaydı (İlişki Özeti / Migration).
 >
 > Revizyon 1.1 (doküman denetimi düzeltmeleri): `user` ve `audit_log` RLS açıklamaları netleştirildi — **standart fail-closed politika** + platform erişimi **bypass rolüyle** (ayrı/özel politika yok); `audit_log` örnek RLS SQL'i eklendi. **Rezerve sözcük konvansiyonu** (`user`, `grant` → Prisma `@@map` + raw SQL çift tırnak) eklendi (§0.0). `audit_log.action` capability ile aynı **3-segment** biçime hizalandı.
 >
@@ -60,6 +70,10 @@ email_durum:     kuyrukta | gonderildi | basarisiz | dead_letter
 alert_severity:  info | uyari | kritik
 trash_tur:       firma | modul_veri
 notification_onem: info | uyari | kritik
+randevu_durum:     beklemede | aktif | tamamlandi | gelmedi | iptal
+randevu_kaynak:    panel | api
+randevu_kvkk_tur:  aydinlatma | acik_riza
+randevu_onay_modu: otomatik | manuel
 ```
 
 ### 0.4 İndeks kuralı
@@ -561,7 +575,217 @@ Firma izni kapalıyken 2. katman hiç devreye girmez — kullanıcı tercihi DB'
 
 ---
 
-## 6. İlişki Özeti (ER — metinsel)
+## 6. Modül: Randevu (`randevu_*`)
+
+> Kanonik ürün kararı: `prd-randevu.md` (v1.9). Bu bölüm o PRD'nin veri modelini yansıtır.
+> **12 tablo:** `randevu_ayar`, `randevu_calisma_saati`, `randevu_tatil`, `randevu_sebep`,
+> `randevu_sebep_ceviri`, `randevu`, `randevu_api_key`, `randevu_kvkk_metin`, `randevu_calisan`,
+> `randevu_dil`, `randevu_etiket`, `randevu_etiket_iliskisi`. Enum: `randevu_durum` (5 değer),
+> `randevu_kaynak`, `randevu_kvkk_tur`, `randevu_onay_modu` (§0.3).
+> **PII şifreleme:** `randevu` tablosu core `CryptoService`'in (SECURITY.md §13) **ilk gerçek
+> tüketicisi**; ad/soyad/telefon/diğer-sebep/not/tamamlama-notu envelope encryption ile şifreli
+> (6 hassas alan), telefon ayrıca per-tenant blind index (HMAC) ile. Manifest `hassasAlanlar`
+> boot'ta `information_schema`'ya karşı doğrulanır — kolon yoksa/yanlış tipse **veya `_sifreli`/
+> `_hmac` soneki taşımıyorsa** boot durur.
+
+### 6.1 `randevu_ayar` (firma randevu ayarları — tenant başına tek satır)
+| Kolon | Tip | Not |
+|---|---|---|
+| id | uuid PK | |
+| tenant_id | uuid UNIQUE NOT NULL → tenant | Firma başına tek satır |
+| randevu_suresi_dk | int NOT NULL default 30 | 15/30/45/60 |
+| coklu_calisan_acik | bool NOT NULL default false | v1.7: Çoklu çalışan/hizmet özelliği açık/kapalı |
+| onay_modu | randevu_onay_modu NOT NULL default 'otomatik' | v1.7: `otomatik` (direkt aktif) / `manuel` (beklemede → personel onayı) |
+| varsayilan_dil | text NOT NULL default 'tr' | v1.7: Public formda varsayılan dil |
+| spam_penceresi_gun | int NOT NULL default 7 | **v1.9:** Aynı telefon bu kadar günde 1 aktif/beklemede randevu. 0 = kapalı |
+| randevu_onceden_alma_dk | int NOT NULL default 0 | **v1.9:** Minimum önceden alma (dk). 0 = kısıt yok |
+| created/updated_at, updated_by | | standart |
+
+> **v1.9:** `spam_penceresi_gun` ve `randevu_onceden_alma_dk` firma operasyonel tercihidir →
+> `randevu_ayar` **kolonu**dur; firma (tenant_admin) kendi `/randevu/ayarlar` Genel tab'ından
+> yönetir. (Önceki v1.6 sürümünde bunlar `tenant_module.ayarlar` jsonb'sindeydi; taşındı,
+> manifest `ayarSemasi` boşaldı.) Modül `kotaSemasi` ilan etmez (MODULE-STANDARD §1.17 muaf).
+
+### 6.2 `randevu_calisma_saati` (gün bazlı çalışma saatleri — gün başına ÇOK aralık)
+| Kolon | Tip | Not |
+|---|---|---|
+| id | uuid PK | |
+| tenant_id | uuid NOT NULL → tenant | |
+| gun | int NOT NULL | 0=Pazar … 6=Cumartesi (JS getDay) |
+| baslangic | time NOT NULL | |
+| bitis | time NOT NULL | `bitis > baslangic` (CHECK) |
+| created/updated_at | | standart |
+
+**UNIQUE(tenant_id, gun) YOKTUR** — öğle arası için gün başına çok satır (09:00–12:00 + 13:00–18:00). Aynı gün aralıklarının çakışmaması uygulama katmanında doğrulanır. Güne satır yoksa gün kapalı. İndeks: `(tenant_id, gun)`.
+
+### 6.3 `randevu_tatil` (özel tatil/izin günleri)
+| Kolon | Tip | Not |
+|---|---|---|
+| id | uuid PK | |
+| tenant_id | uuid NOT NULL → tenant | |
+| tarih | date NOT NULL | |
+| aciklama | text | |
+| created_at, created_by | | standart |
+
+Benzersiz: `(tenant_id, tarih)`.
+
+### 6.4 `randevu_sebep` (randevu sebepleri listesi)
+| Kolon | Tip | Not |
+|---|---|---|
+| id | uuid PK | |
+| tenant_id | uuid NOT NULL → tenant | |
+| ad | text NOT NULL | |
+| sira | int NOT NULL default 0 | |
+| aktif | bool NOT NULL default true | |
+| ozel_nitelikli | bool NOT NULL default false | **KVKK özel nitelikli (sağlık)** — seçilirse randevuda açık rıza zorunlu |
+| created/updated_at, by | | standart |
+| deleted_at | timestamptz NULL | **Soft delete** — geçmiş randevular bozulmasın |
+
+### 6.5 `randevu` (randevu kaydı — PII şifreli)
+| Kolon | Tip | Not |
+|---|---|---|
+| id | uuid PK | Şifreli tablo → id **uygulamada** `CryptoService.yeniSatirId()` ile üretilir, AAD'ye girer (SECURITY.md §13.3); `gen_random_uuid()` default kalır |
+| tenant_id | uuid NOT NULL → tenant | RLS |
+| kisi_ad_sifreli | text NOT NULL | `sifrele()` PII; `v1:iv:tag:ct` |
+| kisi_soyad_sifreli | text NOT NULL | `sifrele()` PII |
+| kisi_telefon_sifreli | text NOT NULL | `sifrele()` PII — firma tam numarayı çözüp görür/arar |
+| kisi_telefon_hmac | text NOT NULL | `hmacHesapla(tenantId,"randevu.telefon",normalize)` — spam blind index, indeksli, per-tenant (HKDF) |
+| randevu_tarih | date NOT NULL | Istanbul yerel |
+| randevu_saat | time NOT NULL | Istanbul yerel |
+| randevu_bitis_saat | time NOT NULL | `saat` + `randevu_suresi_dk` (snapshot) |
+| sebep_id | uuid NULL → randevu_sebep | Silinirse soft-delete |
+| sebep_ad | text NULL | **Snapshot** — oluşturma anındaki sebep adı |
+| diger_sebep_sifreli | text NULL | "Diğer" açık metni — `sifrele()` PII |
+| durum | randevu_durum NOT NULL default 'beklemede' | beklemede/aktif/tamamlandi/gelmedi/iptal (v1.8). `onay_modu=otomatik` → aktif; `manuel` → beklemede; gün gelince personel tamamlandi/gelmedi işaretler |
+| kaynak | randevu_kaynak NOT NULL | panel/api |
+| cakismaya_izin | bool NOT NULL default false | true = panelde bilinçli çakışma; `EXCLUDE`'dan muaf |
+| teyit_kodu | text NULL | Public randevularda; ≥128-bit entropi. **UNIQUE(tenant_id, teyit_kodu)** |
+| aydinlatma_onay | bool NOT NULL default false | Her randevuda zorunlu true |
+| aydinlatma_onay_tarihi | timestamptz NULL | |
+| aydinlatma_metin_id | uuid NULL → randevu_kvkk_metin | Onaylanan değişmez satır (ispat) |
+| acik_riza_onay | bool NULL | NULL = gerekmedi; true = alındı |
+| acik_riza_onay_tarihi | timestamptz NULL | |
+| acik_riza_metin_id | uuid NULL → randevu_kvkk_metin | `acik_riza_onay=true` ise dolu |
+| created_by | uuid NULL → user | NULL = API; dolu = panel |
+| iptal_eden | uuid NULL → user | NULL + durum=iptal = müşteri iptali |
+| iptal_tarihi | timestamptz NULL | |
+| calisan_id | uuid NULL → randevu_calisan | v1.7: Randevu kime alındı. `coklu_calisan_acik` kapalıysa NULL (genel) |
+| not_sifreli | text NULL | v1.7: Randevu notu — `sifrele()` (serbest metin, PII/hassas olabilir) |
+| tamamlayan_id | uuid NULL → user | v1.8: Kim tamamladı/gelmedi işaretledi |
+| tamamlama_tarihi | timestamptz NULL | v1.8: Tamamlanma/gelmeme anı |
+| tamamlama_notu_sifreli | text NULL | v1.8: Hizmet sonrası not — `sifrele()`. **`_sifreli` soneki zorunlu** — soneksiz kolon boot doğrulamasını düşürür (§13) |
+| takip_randevu_id | uuid NULL → randevu | v1.8: Self-ref — bu randevunun takibi olarak açılan randevu |
+| created/updated_at | | standart |
+| deleted_at | timestamptz NULL | Soft delete (iptal ≠ silme, §0.1) |
+
+**Çakışma önleme — `EXCLUDE` constraint (atomik, `btree_gist` gerekir):**
+```sql
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+ALTER TABLE randevu ADD CONSTRAINT randevu_slot_cakisma
+  EXCLUDE USING gist (
+    tenant_id WITH =,
+    tsrange((randevu_tarih + randevu_saat), (randevu_tarih + randevu_bitis_saat)) WITH &&
+  )
+  WHERE (durum IN ('beklemede','aktif') AND deleted_at IS NULL AND cakismaya_izin = false);
+```
+Gerçek zaman-aralığı çakışmasını DB düzeyinde atomik engeller (süre değişse de doğru). `cakismaya_izin=true` muaf. Public API her zaman `false` → ikinci INSERT 409. **Not (v1.9):** Constraint `beklemede`'yi de kapsar (manuel mod talebi slotu kilitler). Muafiyet yalnız yazma düzeyinde; müsaitlik/okuma hesabı **beklemede + aktif** randevuları "dolu" sayar (okuma=yazma kümesi — prd-randevu.md).
+
+İndeks: `(tenant_id, randevu_tarih)`, `(tenant_id, kisi_telefon_hmac)`, `(tenant_id, created_by)`, `(tenant_id, calisan_id)`, **UNIQUE(tenant_id, teyit_kodu)**, `durum`.
+
+**Manifest `hassasAlanlar` (boot doğrulaması — 6 alan):** `kisi_ad_sifreli`, `kisi_soyad_sifreli`, `kisi_telefon_sifreli`(+`kisi_telefon_hmac`), `diger_sebep_sifreli`, `not_sifreli`, `tamamlama_notu_sifreli`.
+
+### 6.6 `randevu_api_key` (firma public API key — super_admin yönetir)
+| Kolon | Tip | Not |
+|---|---|---|
+| id | uuid PK | |
+| tenant_id | uuid UNIQUE NOT NULL → tenant | Firma başına tek key |
+| api_key_hash | text NOT NULL | SHA-256(ham key); ham key üretimde bir kez gösterilir |
+| izinli_originler | text[] NOT NULL default '{}' | Sunucu-tarafı yumuşak kontrol (CORS değil) |
+| aktif | bool NOT NULL default true | |
+| created_at, created_by | | super_admin |
+| revoked_at | timestamptz NULL | |
+
+### 6.7 `randevu_kvkk_metin` (aydınlatma / açık rıza — insert-only sürüm geçmişi)
+`audit_log`'un append-only mantığını izleyen **içerik sürümleme** tablosu. Her kaydet eskiyi silmeden yeni satır ekler; içerik kolonları asla UPDATE edilmez (yalnız `yayinda` toggle); DELETE yok.
+
+| Kolon | Tip | Not |
+|---|---|---|
+| id | uuid PK | Randevu bu id'ye referans verir (onaylanan tam satır) |
+| tenant_id | uuid **NULL** → tenant | Dolu = firma; **NULL = platform varsayılanı** (super_admin) |
+| tur | randevu_kvkk_tur NOT NULL | aydinlatma / acik_riza |
+| versiyon_no | int NOT NULL | `(tenant_id, tur, dil_kodu)` başına artan |
+| icerik | text NOT NULL | Düz metin (PII değil → şifrelenmez) |
+| icerik_hash | text NOT NULL | `sha256(icerik)` — tamper kanıtı |
+| yayinda | bool NOT NULL default false | `(tenant_id, tur, dil_kodu)` başına tek yayında |
+| dil_kodu | text NOT NULL default 'tr' | **v1.7:** Çoklu dil (`tr`, `en`, `ar`…). Metin dil başına ayrı sürümlenir |
+| created_at, created_by | | firma tenant_admin veya (platform) super_admin |
+
+**Değişmezlik & RLS:** İçerik kolonları hiç UPDATE edilmez (ops. BEFORE UPDATE trigger ile kilitlenir); DELETE politikası yok. Standart `tenant_isolation` RLS (§0.2); `tenant_id IS NULL` platform satırları app rolüne görünmez, `prisma.admin` (audit'li bypass) ile okunur. **Yeni RLS deseni EKLENMEZ.** İndeks: `(tenant_id, tur, dil_kodu, yayinda)`, `(tenant_id, tur, dil_kodu, versiyon_no)`.
+
+### 6.8 `randevu_calisan` (v1.7: çoklu çalışan / hizmet sağlayıcı)
+| Kolon | Tip | Not |
+|---|---|---|
+| id | uuid PK | |
+| tenant_id | uuid NOT NULL → tenant | |
+| ad | text NOT NULL | Çalışan/hizmet adı ("Ahmet Bey", "Saç Kesimi") |
+| sira | int NOT NULL default 0 | |
+| aktif | bool NOT NULL default true | |
+| created/updated_at | | standart |
+| deleted_at | timestamptz NULL | **Soft delete** — geçmiş randevular korunur |
+
+İndeks: `(tenant_id, aktif)`. Standart `tenant_isolation` RLS (§0.2).
+
+### 6.9 `randevu_dil` (v1.7: firma çoklu dil desteği)
+| Kolon | Tip | Not |
+|---|---|---|
+| id | uuid PK | |
+| tenant_id | uuid NOT NULL → tenant | |
+| dil_kodu | text NOT NULL | ISO 639-1: `tr`, `en`, `ar`, `de`… |
+| ad | text NOT NULL | Görünen ad: "Türkçe", "English"… |
+| aktif | bool NOT NULL default true | |
+| varsayilan | bool NOT NULL default false | `(tenant_id)` başına tek varsayılan (uygulama katmanı doğrular) |
+| created/updated_at | | standart |
+
+Benzersiz: `(tenant_id, dil_kodu)`. Standart `tenant_isolation` RLS (§0.2).
+
+### 6.10 `randevu_sebep_ceviri` (v1.7: sebep çoklu dil çevirileri)
+| Kolon | Tip | Not |
+|---|---|---|
+| id | uuid PK | |
+| tenant_id | uuid NOT NULL → tenant | **RLS için zorunlu** (join değil, ama tenant-bağlı — §0.2) |
+| sebep_id | uuid NOT NULL → randevu_sebep | |
+| dil_kodu | text NOT NULL | `tr`, `en`, `ar`… |
+| ad | text NOT NULL | O dilde sebep adı |
+| created/updated_at | | standart |
+
+Benzersiz: `(sebep_id, dil_kodu)`. `randevu_sebep.ad` varsayılan dildeki addır (geriye dönük uyum). İndeks: `(tenant_id, sebep_id)`. Standart `tenant_isolation` RLS (§0.2).
+
+### 6.11 `randevu_etiket` (v1.8: randevu etiketleri)
+| Kolon | Tip | Not |
+|---|---|---|
+| id | uuid PK | |
+| tenant_id | uuid NOT NULL → tenant | |
+| ad | text NOT NULL | "VIP", "Acil", "Kronik" |
+| renk | text NULL | Badge rengi (hex; preset paletten veya `#RRGGBB`) |
+| sira | int NOT NULL default 0 | |
+| aktif | bool NOT NULL default true | |
+| created/updated_at | | standart |
+| deleted_at | timestamptz NULL | **Soft delete** — geçmiş randevu etiketleri korunur |
+
+İndeks: `(tenant_id, aktif)`. Standart `tenant_isolation` RLS (§0.2).
+
+### 6.12 `randevu_etiket_iliskisi` (v1.8: randevu-etiket çoka-çok)
+| Kolon | Tip | Not |
+|---|---|---|
+| tenant_id | uuid NOT NULL → tenant | **v1.9: RLS için zorunlu** — join tablosu da `tenant_id` taşır (MODULE-STANDARD §1.3/§2.2). Uygulama INSERT'te randevunun tenant'ından doldurur |
+| randevu_id | uuid NOT NULL → randevu | |
+| etiket_id | uuid NOT NULL → randevu_etiket | |
+
+**PK:** composite `(randevu_id, etiket_id)` (benzersizliği de sağlar). İndeks: `(tenant_id, etiket_id)`. Standart `tenant_isolation` RLS (§0.2, `USING` + `WITH CHECK`, `ENABLE`+`FORCE`).
+
+---
+
+## 7. İlişki Özeti (ER — metinsel)
 
 ```
 tenant 1───* user
@@ -574,6 +798,12 @@ user   1───* recovery_code
 tenant 1───* qr_kategori 1───* qr_urun
 tenant 1───* qr_masa 1───* qr_garson_cagri
 tenant 1───* duyuru
+tenant 1───* randevu_ayar (1:1) · randevu_calisma_saati · randevu_tatil · randevu_sebep · randevu_calisan · randevu_dil · randevu_etiket
+tenant 1───* randevu ──* randevu_sebep (sebep_id) · randevu_calisan (calisan_id) · randevu_kvkk_metin (aydinlatma/acik_riza_metin_id)
+randevu 1───0/1 randevu (takip_randevu_id, self-ref) · randevu *───* randevu_etiket (randevu_etiket_iliskisi)
+randevu_sebep 1───* randevu_sebep_ceviri (dil başına ad)
+tenant 1───1 randevu_api_key
+tenant 0/1─* randevu_kvkk_metin  (platform varsayılanı tenant_id NULL; dil_kodu başına sürüm)
 tenant 0/1─* audit_log   (platform olayları tenant_id NULL)
 tenant 0/1─* trash_item
 (global) email_template · email_log · integration_setting · system_alert
@@ -584,11 +814,12 @@ tenant 1───* notification 1───* notification_receipt
 
 ---
 
-## 7. Migration & RLS Kuralları (prd.md Riskler #4 ile uyumlu)
+## 8. Migration & RLS Kuralları (prd.md Riskler #4 ile uyumlu)
 
 - Migration dosyaları **zaman damgalı**, tek global sırada. Core, modül-özel mantık bilmez.
 - **RLS politikaları Prisma migration'ıyla otomatik gelmez** → her tenant-bağlı tablo için **raw SQL migration** (ENABLE+FORCE RLS + fail-closed USING/WITH CHECK). Modül şablonunda zorunlu (bkz. `MODULE-STANDARD.md`).
 - **deprecate-then-delete:** bir capability/kolon aynı release'te hem manifest'ten kaldırılıp hem drop edilemez; önce "deprecated", sonraki release'de silinir.
 - Yeni tablo eklemek = **"tablo → fail-closed RLS politikası (USING+WITH CHECK)"** checklist kalemi (atlanırsa modül "bitti" sayılmaz).
 - Public/misafir erişimi gereken tablolarda **ayrı public okuma politikası** (yalnız yayınlanmış/görünür satır) + ayrı DB rolü.
+- **Randevu modülü — Postgres extension:** `randevu` tablosunun `EXCLUDE` constraint'i için migration **`CREATE EXTENSION IF NOT EXISTS btree_gist;`** içermeli (§6.5). `randevu_kvkk_metin` insert-only: içerik kolonları UPDATE edilmez (yalnız `yayinda`), DELETE politikası yok (audit_log gibi).
 - **Prisma model karşılığı (Bildirim Çekirdek Servisi):** `notification`, `notification_receipt`, `push_subscription` rezerve sözcük değildir → düz `model notification { … }` şeklinde (PascalCase zorunluluğu yalnız `user`/`grant` gibi rezerve isimler için — §0.0); Prisma proje kuralı gereği PascalCase model adı tercih edilirse `model Notification { … @@map("notification") }` / `model NotificationReceipt { … @@map("notification_receipt") }` / `model PushSubscription { … @@map("push_subscription") }` biçiminde, `notification_onem` enum'u `enum NotificationOnem { info uyari kritik }` olarak eklenir.

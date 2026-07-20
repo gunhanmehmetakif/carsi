@@ -18,10 +18,16 @@ import { config as loadEnv } from "dotenv";
 loadEnv();
 
 import { PrismaClient } from "@prisma/client";
-import bcrypt from "bcryptjs";
+// import bcrypt from "bcryptjs"; // yalnız demo veri bloğunda kullanılır
 
 const adminUrl = process.env.DATABASE_URL_ADMIN ?? process.env.DATABASE_URL;
 const prisma = new PrismaClient({ datasources: { db: { url: adminUrl } } });
+
+/*
+// ======================================================================
+// DEMO VERİLER — yalnız geliştirme ortamında kullanılır.
+// Ana bloğu açmak için bu yorum bloğunun (satır 26'daki /* ile başlayan) kapanışını kaldır.
+// ======================================================================
 
 interface DemoFirma {
   ad: string;
@@ -40,16 +46,29 @@ interface FirmaState {
   adminUserId: string;
   calisanUserId: string;
 }
+*/
 
 async function main(): Promise<void> {
+  // ---------------------------------------------------------------------------
+  // PRODUCTION GUARD — yanlışlıkla prod DB'ye seed atmayı önler.
+  // Atla: SEED_FORCE=true pnpm seed
+  // ---------------------------------------------------------------------------
+  if (process.env.NODE_ENV !== "development" && process.env.SEED_FORCE !== "true") {
+    console.error(
+      "HATA: Seed yalnız NODE_ENV=development ortamında çalışır.\n" +
+      "      Prod'da zorlamak için: SEED_FORCE=true pnpm seed"
+    );
+    process.exit(1);
+  }
+
   console.log("Seed başlıyor (bypass rolü)…");
 
   // ---------------------------------------------------------------------------
   // 0) Dev şifre hash'leri — bcryptjs (salt rounds=10)
+  //     YALNIZ demo veri bloğu içinde kullanılır (yorum satırında).
   // ---------------------------------------------------------------------------
-
-  const platformAdminPass = await bcrypt.hash("Admin1234!", 10);
-  const tenantDevPass = await bcrypt.hash("Kodbox123!", 10);
+  // const platformAdminPass = await bcrypt.hash("Admin1234!", 10);
+  // const tenantDevPass = await bcrypt.hash("Kodbox123!", 10);
 
   // ---------------------------------------------------------------------------
   // 1) Modül registry (module tablosu) — idempotent upsert
@@ -67,7 +86,13 @@ async function main(): Promise<void> {
     create: { id: "duyuru", ad: "Duyurular", aktif: true },
   });
 
-  console.log("  ✓ Modüller upsert edildi (qr, duyuru)");
+  await prisma.module.upsert({
+    where: { id: "randevu" },
+    update: { ad: "Randevu", aktif: true },
+    create: { id: "randevu", ad: "Randevu", aktif: true },
+  });
+
+  console.log("  ✓ Modüller upsert edildi (qr, duyuru, randevu)");
 
   // ---------------------------------------------------------------------------
   // 2) E-posta şablonları (email_template) — idempotent upsert
@@ -175,6 +200,11 @@ async function main(): Promise<void> {
     "  ✓ E-posta şablonları upsert edildi (sifre_sifirlama, yeni_cihaz, sistem_uyarisi, 2fa_dogrulama_kodu)"
   );
 
+  // ======================================================================
+  // AŞAĞIDAKİ DEMO VERİLER YORUM SATIRINDA — prod DB'ye kaçmasın diye.
+  // Geliştirme ortamında ihtiyaç olursa /* ... */ bloğunu kaldır.
+  // ======================================================================
+  /*
   // ---------------------------------------------------------------------------
   // 3) Demo firmalar + kullanıcılar + audit_log
   // ---------------------------------------------------------------------------
@@ -198,7 +228,7 @@ async function main(): Promise<void> {
 
     const adminUser = await prisma.user.upsert({
       where: {
-        /* partial unique yok → manuel kontrol */
+        // partial unique yok → manuel kontrol
         id: await idForEposta(adminEposta),
       },
       update: {},
@@ -582,6 +612,10 @@ async function main(): Promise<void> {
   console.log("Köşe Kafe Admin: admin@kosekafe.local / Kodbox123!");
   console.log("Köşe Kafe User : calisan@kosekafe.local / Kodbox123!");
   console.log("--------------------------------------------------");
+  */
+  // ======================================================================
+  // DEMO VERİ BLOĞU SONU
+  // ======================================================================
 }
 
 /**
@@ -589,13 +623,16 @@ async function main(): Promise<void> {
  * kullanılamaz; mevcut aktif kaydın id'sini bul, yoksa rastgele yeni uuid döndür
  * (create dalına düşsün).
  */
-async function idForEposta(eposta: string): Promise<string> {
-  const mevcut = await prisma.user.findFirst({
-    where: { eposta, deletedAt: null },
-    select: { id: true },
-  });
-  return mevcut?.id ?? "00000000-0000-0000-0000-000000000000";
-}
+  // DEMO VERİLER yorum satırında olduğu için kullanılmıyor.
+  /*
+  async function idForEposta(eposta: string): Promise<string> {
+    const mevcut = await prisma.user.findFirst({
+      where: { eposta, deletedAt: null },
+      select: { id: true },
+    });
+    return mevcut?.id ?? "00000000-0000-0000-0000-000000000000";
+  }
+  */
 
 main()
   .catch((err) => {

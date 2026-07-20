@@ -1,6 +1,8 @@
 # Kodbox — Altyapı & Dağıtım (DEPLOY.md)
 
-> Sürüm: 1.2 · Tarih: 2026-07-04 · Durum: Onay için taslak
+> Sürüm: 1.3 · Tarih: 2026-07-19 · Durum: Onay için taslak
+>
+> Revizyon 1.3: **Randevu Modülü** (prd-randevu.md v1.6) senkronu — env tablosuna `TURNSTILE_SECRET_KEY` (api, secret) + `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (web, public) eklendi; PII envelope encryption kök anahtarı `KODBOX_KEK_V{n}` (+ `KODBOX_KEK_AKTIF_VERSIYON`) tabloya işlendi (§3). Deploy sırası notu: `hassasAlanlar` boot doğrulaması için `migrate deploy` app boot'undan ÖNCE (mevcut Dockerfile CMD zaten böyle).
 >
 > Revizyon 1.2: **Bildirim Çekirdek Servisi** için Web Push (VAPID) ortam değişkenleri ve `push`/`notification-purge` BullMQ kuyrukları eklendi; çok-instance realtime (Socket.io Redis adapter) için `user:{userId}` odasına dair "gelecek sağlamlaştırma" notu işlendi.
 >
@@ -60,6 +62,10 @@ pnpm dev                        # turbo: api + web + worker watch
 | `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` | api | Kısa access + rotating refresh |
 | `ACCESS_TOKEN_TTL` (15m) / `REFRESH_TOKEN_TTL` (30d) | api | |
 | `TOTP_ENC_KEY` | api | 2FA secret şifreleme (envelope) |
+| `KODBOX_KEK_V{n}` (`KODBOX_KEK_V1`, …) | api/worker | PII envelope encryption kök anahtarı (KEK, 64 hex) — DB'de asla bulunmaz (SECURITY.md §13). Randevu modülü ilk tüketici |
+| `KODBOX_KEK_AKTIF_VERSIYON` (opsiyonel) | api/worker | Aktif KEK sürüm no (rotasyon; yoksa en yüksek `_V{n}`) |
+| `TURNSTILE_SECRET_KEY` | api | Cloudflare Turnstile server doğrulama (siteverify) — Randevu public POST bot koruması (**secret**) |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | web | Turnstile widget site key (public — sır değil; firma web sitesine gömülür) |
 | `R2_*` (account, bucket, key, secret, public_base) | api/worker | Cloudflare R2 |
 | `MAIL_WEBHOOK_URL` / `MAIL_WEBHOOK_SECRET` | worker | `{to,email,subject,html}` POST + HMAC imza (`x-kodbox-signature`) |
 | `MAIL_WEBHOOK_AUTH_HEADER` / `MAIL_WEBHOOK_AUTH_VALUE` | worker | Opsiyonel: alıcı webhook statik header auth (ör. n8n "Header Auth") istiyorsa header adı+değeri; ikisi de set ise isteğe eklenir |

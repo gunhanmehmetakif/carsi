@@ -20,19 +20,22 @@ import { QrMenuModule } from "../../../modules/qr-menu/qr-menu.module";
 import { QrNabizProvider } from "../../../modules/qr-menu/qr-menu.nabiz";
 import { MusteriBulmaModule } from "../../../modules/musteri-bulma/musteri-bulma.module";
 import { MusteriBulmaNabizProvider } from "../../../modules/musteri-bulma/musteri-bulma.nabiz";
+import { RandevuModule } from "../../../modules/randevu/randevu.module";
+import { RandevuNabizProvider } from "../../../modules/randevu/randevu.nabiz";
 
 @Module({
-  imports: [QrMenuModule, MusteriBulmaModule],
+  imports: [QrMenuModule, MusteriBulmaModule, RandevuModule],
   controllers: [TenantModullerController],
   providers: [
     ModulNabizService,
     {
       provide: MODUL_NABIZ_PROVIDERS,
-      useFactory: (qr: QrNabizProvider, musteriBulma: MusteriBulmaNabizProvider) => [
-        qr,
-        musteriBulma,
-      ],
-      inject: [QrNabizProvider, MusteriBulmaNabizProvider],
+      useFactory: (
+        qr: QrNabizProvider,
+        musteriBulma: MusteriBulmaNabizProvider,
+        randevu: RandevuNabizProvider,
+      ) => [qr, musteriBulma, randevu],
+      inject: [QrNabizProvider, MusteriBulmaNabizProvider, RandevuNabizProvider],
     },
   ],
 })

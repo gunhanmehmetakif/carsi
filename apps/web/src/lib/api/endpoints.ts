@@ -472,6 +472,105 @@ export const duyurularApi = {
     apiFetch<unknown>(`/duyurular/${id}`, { method: 'DELETE' }),
 };
 
+// ── Randevu ───────────────────────────────────────────────────────────────────
+
+// DTO'lar modül kendi tanımlar (packages/shared-types'ta yoktur; qrApi deseni).
+export const randevuApi = {
+  ozet: () => apiFetch<unknown>('/randevu/ozet'),
+  takvim: (ay: string) => apiFetch<unknown>(`/randevu/takvim?ay=${encodeURIComponent(ay)}`),
+  gun: (tarih: string) => apiFetch<unknown>(`/randevu/gun?tarih=${encodeURIComponent(tarih)}`),
+
+  ayarlar: {
+    getir: () => apiFetch<unknown>('/randevu/ayarlar'),
+    guncelle: (body: unknown) =>
+      apiFetch<unknown>('/randevu/ayarlar', { method: 'PATCH', body }),
+  },
+
+  calismaSaatleri: {
+    getir: () => apiFetch<unknown[]>('/randevu/ayarlar/calisma-saatleri'),
+    guncelle: (body: unknown) =>
+      apiFetch<unknown>('/randevu/ayarlar/calisma-saatleri', { method: 'PUT', body }),
+  },
+
+  tatiller: {
+    liste: () => apiFetch<unknown[]>('/randevu/ayarlar/tatiller'),
+    olustur: (body: unknown) =>
+      apiFetch<unknown>('/randevu/ayarlar/tatiller', { method: 'POST', body }),
+    sil: (id: string) =>
+      apiFetch<unknown>(`/randevu/ayarlar/tatiller/${id}`, { method: 'DELETE' }),
+  },
+
+  sebepler: {
+    liste: () => apiFetch<unknown[]>('/randevu/sebepler'),
+    olustur: (body: unknown) =>
+      apiFetch<unknown>('/randevu/sebepler', { method: 'POST', body }),
+    guncelle: (id: string, body: unknown) =>
+      apiFetch<unknown>(`/randevu/sebepler/${id}`, { method: 'PATCH', body }),
+    sil: (id: string) =>
+      apiFetch<unknown>(`/randevu/sebepler/${id}`, { method: 'DELETE' }),
+  },
+
+  sebepCeviriler: {
+    liste: (sebepId: string) =>
+      apiFetch<unknown[]>(`/randevu/ayarlar/sebep-ceviriler?sebepId=${encodeURIComponent(sebepId)}`),
+    upsert: (body: unknown) =>
+      apiFetch<unknown>('/randevu/ayarlar/sebep-ceviriler', { method: 'POST', body }),
+  },
+
+  calisanlar: {
+    liste: () => apiFetch<unknown[]>('/randevu/ayarlar/calisanlar'),
+    olustur: (body: unknown) =>
+      apiFetch<unknown>('/randevu/ayarlar/calisanlar', { method: 'POST', body }),
+    guncelle: (id: string, body: unknown) =>
+      apiFetch<unknown>(`/randevu/ayarlar/calisanlar/${id}`, { method: 'PATCH', body }),
+    sil: (id: string) =>
+      apiFetch<unknown>(`/randevu/ayarlar/calisanlar/${id}`, { method: 'DELETE' }),
+  },
+
+  etiketler: {
+    liste: () => apiFetch<unknown[]>('/randevu/ayarlar/etiketler'),
+    olustur: (body: unknown) =>
+      apiFetch<unknown>('/randevu/ayarlar/etiketler', { method: 'POST', body }),
+    guncelle: (id: string, body: unknown) =>
+      apiFetch<unknown>(`/randevu/ayarlar/etiketler/${id}`, { method: 'PATCH', body }),
+    sil: (id: string) =>
+      apiFetch<unknown>(`/randevu/ayarlar/etiketler/${id}`, { method: 'DELETE' }),
+  },
+
+  diller: {
+    liste: () => apiFetch<unknown[]>('/randevu/ayarlar/diller'),
+    olustur: (body: unknown) =>
+      apiFetch<unknown>('/randevu/ayarlar/diller', { method: 'POST', body }),
+    sil: (id: string) =>
+      apiFetch<unknown>(`/randevu/ayarlar/diller/${id}`, { method: 'DELETE' }),
+  },
+
+  kvkk: {
+    getir: (dil?: string) => apiFetch<unknown>(`/randevu/ayarlar/kvkk${dil ? `?dil=${encodeURIComponent(dil)}` : ''}`),
+    yayinla: (body: unknown) => apiFetch<unknown>('/randevu/ayarlar/kvkk', { method: 'POST', body }),
+  },
+
+  // R2 — randevu CRUD + yaşam döngüsü
+  olustur: (body: unknown) => apiFetch<unknown>('/randevu', { method: 'POST', body }),
+  guncelle: (id: string, body: unknown) => apiFetch<unknown>(`/randevu/${id}`, { method: 'PATCH', body }),
+  detay: (id: string) => apiFetch<unknown>(`/randevu/${id}`),
+  iptal: (id: string) => apiFetch<unknown>(`/randevu/${id}/iptal`, { method: 'POST' }),
+  onayla: (id: string) => apiFetch<unknown>(`/randevu/${id}/onayla`, { method: 'POST' }),
+  reddet: (id: string, body?: unknown) => apiFetch<unknown>(`/randevu/${id}/reddet`, { method: 'POST', body: body ?? {} }),
+  tamamla: (id: string, body: unknown) => apiFetch<unknown>(`/randevu/${id}/tamamla`, { method: 'POST', body }),
+  gelmedi: (id: string, body?: unknown) => apiFetch<unknown>(`/randevu/${id}/gelmedi`, { method: 'POST', body: body ?? {} }),
+  liste: (params: Record<string, unknown>) => {
+    const temiz = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== ''));
+    const qs = new URLSearchParams(temiz as Record<string, string>).toString();
+    return apiFetchWithMeta<unknown[]>(`/randevu/liste${qs ? `?${qs}` : ''}`);
+  },
+  talepler: (params: Record<string, unknown>) => {
+    const temiz = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== ''));
+    const qs = new URLSearchParams(temiz as Record<string, string>).toString();
+    return apiFetchWithMeta<unknown[]>(`/randevu/talepler${qs ? `?${qs}` : ''}`);
+  },
+};
+
 // ── Müşteri Bulma ────────────────────────────────────────────────────────────
 
 export const musteriBulmaApi = {

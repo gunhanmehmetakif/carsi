@@ -1,6 +1,15 @@
 # Kodbox — Backend Mimari & API Sözleşmesi (BACKEND.md)
 
-> Sürüm: 1.2 · Tarih: 2026-07-04 · Durum: Onay için taslak
+> Sürüm: 1.4 · Tarih: 2026-07-19 · Durum: Onay için taslak
+>
+> Revizyon 1.4: **Randevu Modülü v1.9 senkronu** — v1.7/v1.8 uçları eklendi: talepler +
+> onayla/reddet (onay akışı), tamamla/gelmedi, rapor (`randevu.rapor.goruntule` — **yeni
+> capability**, takvimden ayrı), çalışan/etiket/dil/sebep-çeviri ayar CRUD'ları, public
+> `calisanlar`/`diller` + `?dil=`. Auth zinciri sırası netleşti (Idempotency-Key önce,
+> beklemede kayıtlar spam sayımına dahil). Ayarlar (`spam_penceresi_gun`,
+> `randevu_onceden_alma_dk`) `randevu_ayar` kolonuna taşındı.
+>
+> Revizyon 1.3: **Randevu Modülü** (prd-randevu.md v1.6) — panel + platform + public `/randevu`·`/public/randevu` rota aileleri (§5.5) ve **modül-özel `error.code` uzantısı** (§5.2: `SLOT_GECERSIZ`, `TELEFON_SPAM`, `API_KEY_GECERSIZ` vb.) eklendi. Public iptal ucu ertelendi; API-key auth/Turnstile/rate-limit guard'ın kod tabanında **emsalsiz** olduğu (ilk kez kurulacağı) not düşüldü.
 >
 > Revizyon 1.1 (doküman denetimi düzeltmeleri): `packages/capability`'nin **CASL kullanmadığı** netleştirildi; bypass dili SCHEMA.md ile birebir hizalandı (`DATABASE_URL_ADMIN`, `is_rls_bypass`); §5.5'e **modül yüzey eşleme** notu eklendi.
 >
@@ -125,6 +134,9 @@ pnpm --filter api create-admin --email=ben@kodbox.com.tr --ad="Mehmet Akif"
 ```
 **Hata kodları:** `UNAUTHENTICATED` (401), `FORBIDDEN` (403), `VALIDATION` (422, alan bazlı `details`), `NOT_FOUND` (404), `CONFLICT` (409, örn. slug/eposta), `RATE_LIMITED` (429), `TWO_FA_REQUIRED` (403, yıkıcı işlem), `INTERNAL` (500).
 
+**Modül-özel kod uzantısı (Randevu — public API):** Aynı HTTP status'un birden çok domain anlamı olduğunda modül kendi `error.code` alt-kümesini ilan edebilir (jenerik kodların özelleşmiş hali). Randevu public uçları (`prd-randevu.md` v1.9):
+`API_KEY_GECERSIZ` (401), `ORIGIN_IZINSIZ`/`TURNSTILE_BASARISIZ` (403), `SLOT_DOLU` (409, EXCLUDE), `RATE_LIMIT` (429), ve **6 farklı 422**: `TELEFON_FORMAT`, `TELEFON_SPAM`, `SLOT_GECERSIZ`, `AYDINLATMA_ONAY_YOK`, `ACIK_RIZA_YOK`, `METIN_REFERANS_GECERSIZ` (+ genel `VALIDATION`).
+
 ### 5.3 Sayfalama / filtre / sıralama
 - `?page=1&limit=20&sort=created_at:desc&q=arama&durum=aktif`.
 - Yanıt `meta`: `{ "page", "limit", "total", "totalPages" }`.
@@ -239,11 +251,59 @@ pnpm --filter api create-admin --email=ben@kodbox.com.tr --ad="Mehmet Akif"
 |---|---|---|
 | GET/POST/PATCH/DELETE | `/duyurular[/:id]` | `duyuru.duyuru.*` |
 
+**Modül: Randevu** (kanonik: `prd-randevu.md` v1.9 · API öneki `/randevu`)
+| Method | Path | Cap |
+|---|---|---|
+| GET | `/randevu/ozet` | `randevu.takvim.goruntule` |
+| GET | `/randevu/liste?sayfa=&adet=&durum=&kaynak=&siralama=` | `randevu.takvim.goruntule` |
+| GET | `/randevu/takvim?ay=` · `/randevu/gun?tarih=` | `randevu.takvim.goruntule` |
+| POST | `/randevu` | `randevu.randevu.olustur` |
+| GET | `/randevu/:id` | `randevu.takvim.goruntule` |
+| PATCH | `/randevu/:id` | `randevu.randevu.duzenle` (tarih/saat dahil tam düzenleme; public'te YOK) |
+| POST | `/randevu/:id/iptal` | `randevu.randevu.iptal` |
+| GET | `/randevu/talepler?sayfa=&adet=&durum=` | `randevu.takvim.goruntule` (v1.7: manuel mod bekleyen talepler) |
+| POST | `/randevu/:id/onayla` · `/randevu/:id/reddet` | onayla → `randevu.randevu.duzenle`; reddet → `randevu.randevu.iptal` (v1.7) |
+| POST | `/randevu/:id/tamamla` | `randevu.randevu.duzenle` (v1.8: tamamlama notu şifreli + ops. takip randevusu) |
+| POST | `/randevu/:id/gelmedi` | `randevu.randevu.duzenle` (v1.8: no-show + ops. not) |
+| GET | `/randevu/rapor/ozet?baslangic=&bitis=` · `/randevu/rapor/detay?...&gruplama=` | `randevu.rapor.goruntule` (**v1.9: takvimden ayrı yetki**) |
+| GET | `/randevu/sebepler` · POST/PATCH/DELETE `/randevu/sebepler[/:id]` | goruntule / `randevu.ayarlar.yonet` |
+| GET/POST | `/randevu/ayarlar/sebep-ceviriler?sebepId=` | `randevu.ayarlar.yonet` (v1.7: sebep dil çevirileri) |
+| GET/POST/PATCH/DELETE | `/randevu/ayarlar/calisanlar[/:id]` | `randevu.ayarlar.yonet` (v1.7) |
+| GET/POST/PATCH/DELETE | `/randevu/ayarlar/etiketler[/:id]` | `randevu.ayarlar.yonet` (v1.8) |
+| GET/POST/DELETE | `/randevu/ayarlar/diller[/:id]` | `randevu.ayarlar.yonet` (v1.7; en az 1 dil zorunlu) |
+| GET/PATCH | `/randevu/ayarlar` · GET/PUT `/randevu/ayarlar/calisma-saatleri` | `randevu.ayarlar.yonet` |
+| GET/POST/DELETE | `/randevu/ayarlar/tatiller[/:id]` | `randevu.ayarlar.yonet` |
+| GET/POST | `/randevu/ayarlar/kvkk[/:id]?dil=` | `randevu.ayarlar.yonet` (insert-only sürüm; POST yeni değişmez sürüm; v1.7 dil başına) |
+
+> **API key + origin uçları tenant panelinde YOKTUR** — yalnız platform katmanında.
+> **v1.9:** `randevu.rapor.goruntule` yeni bir capability'dir (rapor + çalışan performansı;
+> takvimi gören her `tenant_user`'a açık değil). `/randevu/ayarlar/*` ayarları
+> (`spam_penceresi_gun`, `randevu_onceden_alma_dk` dahil) tenant `randevu_ayar` kolonlarındadır.
+
+**Modül: Randevu — Platform (super_admin)**
+| Method | Path | Açıklama |
+|---|---|---|
+| GET/POST/DELETE | `/firmalar/:id/moduller/randevu/api-key[...]` | API key durum/üret/yenile/iptal (ham key bir kez); `.../originler` PUT izinli origin listesi |
+| GET/POST | `/admin/randevu/kvkk-varsayilan` | Platform varsayılan KVKK metni (`tenant_id NULL`, `prisma.admin` audit'li) |
+
 **Public / misafir (auth yok, host'tan tenant)**
 | Method | Path | Açıklama |
 |---|---|---|
 | GET | `/public/menu/:masaKodu` | Yayınlanmış menü (salt-okunur, rate-limit) |
 | POST | `/public/garson-cagri/:masaKodu` | Yalnız entitlement açıksa; cooldown; realtime |
+
+**Public — Randevu** (API key + Turnstile + Origin; CORS `*` — bkz. SECURITY.md §5)
+Tüm GET uçları ops. `?dil=` alır (v1.7); verilmezse firmanın `varsayilan_dil`'i.
+| Method | Path | Açıklama |
+|---|---|---|
+| GET | `/public/randevu/musait-gunler` · `/musait-saatler?tarih=` · `/sebepler` · `/kvkk-metin` | Rate-limitli (scraping'e karşı GET'ler de). Müsaitlik **beklemede+aktif** slotları "dolu" sayar (v1.9) |
+| GET | `/public/randevu/calisanlar` · `/public/randevu/diller` | v1.7: Aktif çalışan (`coklu_calisan_acik` ise) + firma dil listesi |
+| POST | `/public/randevu` | Randevu oluştur (v1.7: `calisanId`+`not`+`dil` alanları). Auth zinciri: **Idempotency-Key (varsa mevcut kaydı döner, altındakiler atlanır)** → API key → Origin (yumuşak) → Turnstile → IP rate-limit → telefon blind-index (beklemede+aktif) → slot geçerlilik. `onay_modu`'na göre yanıt: aktif / "talebiniz alındı" |
+
+> **v1.9 (sıra):** `Idempotency-Key` eşleşirse tek-kullanımlık `turnstileToken` yeniden
+> doğrulanmaz → retry 403'ü önlenir. Telefon spam penceresi `randevu_ayar.spam_penceresi_gun`;
+> **beklemede** kayıtlar da sayılır (manuel modda bot bypass'ı kapalı).
+> **v1.6:** `POST /public/randevu/iptal` (müşteri self-servis iptal) **ertelendi** — public iptal yok; iptal yalnız panelden. `randevu` PII envelope encryption (SECURITY.md §13); API key auth (`ApiKeyGuard` + `randevu_api_key`), Turnstile ve çalışan rate-limit guard **bu modülde ilk kez** kurulur (kod tabanında emsali yok).
 
 ### 5.6 Realtime (Socket.io)
 - Handshake: `auth: { token }` (access JWT). Doğrulanınca `tenant_id` odasına katılır.

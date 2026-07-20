@@ -62,5 +62,11 @@ export function birlesikAyarSemasi(
 import { manifest as qrManifest } from '../../modules/qr-menu/qr-menu.manifest';
 import { manifest as duyuruManifest } from '../../modules/duyuru/duyuru.manifest';
 import { manifest as musteriBulmaManifest } from '../../modules/musteri-bulma/musteri-bulma.manifest';
+import { manifest as randevuManifest } from '../../modules/randevu/randevu.manifest';
 
-export const registeredModules: ModuleManifest[] = [qrManifest, duyuruManifest, musteriBulmaManifest];
+export const registeredModules: ModuleManifest[] = [
+  qrManifest,
+  duyuruManifest,
+  musteriBulmaManifest,
+  randevuManifest,
+];
