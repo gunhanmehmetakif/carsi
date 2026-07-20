@@ -107,6 +107,7 @@ export const queryKeys = {
     etiketler: () => ['randevu', 'etiketler'] as const,
     diller: () => ['randevu', 'diller'] as const,
     kvkk: (dil?: string) => ['randevu', 'kvkk', dil ?? 'tr'] as const,
+    kvkkVarsayilan: (dil?: string) => ['randevu', 'kvkk-varsayilan', dil ?? 'tr'] as const,
     detay: (id: string) => ['randevu', 'detay', id] as const,
     liste: (params: Record<string, unknown>) => ['randevu', 'liste', params] as const,
     talepler: (params: Record<string, unknown>) => ['randevu', 'talepler', params] as const,

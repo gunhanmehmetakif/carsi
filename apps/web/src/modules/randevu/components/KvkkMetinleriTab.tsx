@@ -5,24 +5,23 @@
  *
  * R2/R3 sıralama kararı: randevu oluşturma KVKK onayına bağımlı olduğundan temel
  * "yayında getir / yeni sürüm yayınla" mekaniği R2'de kuruldu (bkz. randevu.service.ts
- * dosya başı notu). Bu sekme o mekaniğin MİNİMAL panel yüzüdür — yalnız tek dil (tr),
- * yayınla + mevcut yayında metni gösterir. R3 kapsamında kalanlar: sürüm geçmişi
- * listesi/karşılaştırma, çoklu dil sekmesi, platform varsayılan süper-admin ekranı,
- * eksik çeviri uyarısı.
+ * dosya başı notu). R3: aktif dillere göre dil seçici — her dil bağımsız sürümlenir
+ * (PRD Not #27); yayında metni olmayan aktif diller için eksik-çeviri uyarısı.
  */
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { FileText } from 'lucide-react';
+import { FileText, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 
 import { randevuApi } from '@/lib/api/endpoints';
 import { queryKeys } from '@/lib/query/keys';
 import { useAbility } from '@/lib/ability';
-import type { RandevuKvkkDto, RandevuKvkkTurBilgisi } from '../types';
+import type { RandevuDil, RandevuKvkkDto, RandevuKvkkTurBilgisi } from '../types';
 
 const TURLER: { key: 'aydinlatma' | 'acikRiza'; tur: 'aydinlatma' | 'acik_riza'; baslik: string; aciklama: string }[] = [
   { key: 'aydinlatma', tur: 'aydinlatma', baslik: 'Aydınlatma Metni', aciklama: 'Her randevuda onaylanması zorunlu metin.' },
@@ -34,16 +33,26 @@ export function KvkkMetinleriTab() {
   const queryClient = useQueryClient();
   const canYonet = ability.can('randevu.ayarlar.yonet');
 
+  const { data: diller } = useQuery({
+    queryKey: queryKeys.randevu.diller(),
+    queryFn: () => randevuApi.diller.liste() as Promise<RandevuDil[]>,
+    enabled: canYonet,
+  });
+  const aktifDiller = (diller ?? []).filter((d) => d.aktif);
+
+  const [dil, setDil] = useState<string>('tr');
+  const dilKodu = aktifDiller.some((d) => d.dilKodu === dil) ? dil : (aktifDiller[0]?.dilKodu ?? 'tr');
+
   const { data, isLoading } = useQuery({
-    queryKey: queryKeys.randevu.kvkk('tr'),
-    queryFn: () => randevuApi.kvkk.getir('tr') as Promise<RandevuKvkkDto>,
+    queryKey: queryKeys.randevu.kvkk(dilKodu),
+    queryFn: () => randevuApi.kvkk.getir(dilKodu) as Promise<RandevuKvkkDto>,
     enabled: canYonet,
   });
 
   const yayinlaMutation = useMutation({
     mutationFn: (body: { tur: 'aydinlatma' | 'acik_riza'; icerik: string; dilKodu: string }) => randevuApi.kvkk.yayinla(body),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.randevu.kvkk('tr') });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.randevu.kvkk(dilKodu) });
       toast.success('Yeni sürüm yayınlandı');
     },
     onError: () => toast.error('Metin yayınlanamadı'),
@@ -51,8 +60,35 @@ export function KvkkMetinleriTab() {
 
   if (isLoading) return <Skeleton className="h-64 rounded-md" />;
 
+  const eksikBaslıklar = TURLER.filter((t) => data?.[t.key]?.yayinda?.kaynak !== 'firma').map((t) => t.baslik);
+
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="max-w-2xl space-y-4">
+      {aktifDiller.length > 1 && (
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-core-muted">Dil</span>
+          <Select value={dilKodu} onValueChange={setDil}>
+            <SelectTrigger className="w-40">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {aktifDiller.map((d) => (
+                <SelectItem key={d.dilKodu} value={d.dilKodu}>
+                  {d.ad} ({d.dilKodu.toUpperCase()})
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+
+      {eksikBaslıklar.length > 0 && (
+        <div className="flex items-center gap-2 rounded-md border border-core-warn-soft bg-core-warn-soft px-3 py-2 text-sm text-core-warn">
+          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
+          <span>Bu dilde firma metni eksik: {eksikBaslıklar.join(', ')} — platform varsayılanından (varsa) gösteriliyor.</span>
+        </div>
+      )}
+
       {TURLER.map(({ key, tur, baslik, aciklama }) => (
         <KvkkMetinKarti
           key={key}
@@ -61,7 +97,7 @@ export function KvkkMetinleriTab() {
           bilgi={data?.[key]}
           canYonet={canYonet}
           gonderiliyor={yayinlaMutation.isPending}
-          onYayinla={(icerik) => yayinlaMutation.mutate({ tur, icerik, dilKodu: 'tr' })}
+          onYayinla={(icerik) => yayinlaMutation.mutate({ tur, icerik, dilKodu })}
         />
       ))}
     </div>

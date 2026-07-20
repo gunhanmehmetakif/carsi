@@ -3,9 +3,10 @@
  * kuralı (silme/pasifleştirme sırasında) servis katmanında uygulanır.
  */
 import { z } from "zod";
+import { DESTEKLENEN_DIL_KODLARI } from "../lib/dil-sabitleri";
 
 export const CreateDilSchema = z.object({
-  dilKodu: z.string().min(2).max(10),
+  dilKodu: z.enum(DESTEKLENEN_DIL_KODLARI),
   ad: z.string().min(1, "Ad zorunludur").max(100),
   aktif: z.boolean().optional().default(true),
   varsayilan: z.boolean().optional().default(false),

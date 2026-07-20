@@ -3,6 +3,7 @@
  * PRD "Ayarlar → Sebepler" + "randevu_sebep" / "randevu_sebep_ceviri" (v1.7 i18n).
  */
 import { z } from "zod";
+import { DESTEKLENEN_DIL_KODLARI } from "../lib/dil-sabitleri";
 
 // ---------------------------------------------------------------------------
 // randevu_sebep — CRUD
@@ -31,7 +32,7 @@ export type UpdateSebepDto = z.infer<typeof UpdateSebepSchema>;
 // ---------------------------------------------------------------------------
 export const UpsertSebepCeviriSchema = z.object({
   sebepId: z.string().uuid("Geçerli bir sebep id'si olmalı"),
-  dilKodu: z.string().min(2).max(10),
+  dilKodu: z.enum(DESTEKLENEN_DIL_KODLARI),
   ad: z.string().min(1).max(200),
 });
 export type UpsertSebepCeviriDto = z.infer<typeof UpsertSebepCeviriSchema>;

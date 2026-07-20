@@ -5,15 +5,16 @@
  * varsayılan süper-admin ekranı ve eksik-çeviri uyarısı R3 kapsamındadır.
  */
 import { z } from "zod";
+import { DESTEKLENEN_DIL_KODLARI } from "../lib/dil-sabitleri";
 
 export const KvkkQuerySchema = z.object({
-  dil: z.string().min(2).max(10).optional(),
+  dil: z.enum(DESTEKLENEN_DIL_KODLARI).optional(),
 });
 export type KvkkQuery = z.infer<typeof KvkkQuerySchema>;
 
 export const CreateKvkkMetinSchema = z.object({
   tur: z.enum(["aydinlatma", "acik_riza"]),
   icerik: z.string().trim().min(1, "İçerik boş olamaz").max(20000),
-  dilKodu: z.string().min(2).max(10).optional().default("tr"),
+  dilKodu: z.enum(DESTEKLENEN_DIL_KODLARI).optional().default("tr"),
 });
 export type CreateKvkkMetinDto = z.infer<typeof CreateKvkkMetinSchema>;

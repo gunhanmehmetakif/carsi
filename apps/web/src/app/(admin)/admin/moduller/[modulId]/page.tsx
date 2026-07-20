@@ -477,6 +477,21 @@ export default function ModulDetayPage() {
         </TabsList>
 
         <TabsContent value="ozet" className="space-y-8">
+      {/* Modüle özel platform ekranları (R3 — PRD §FRONTEND 6b) */}
+      {detay.id === 'randevu' && (
+        <section className="flex items-center justify-between gap-3 rounded-md border border-core-border bg-core-surface p-4">
+          <div>
+            <p className="font-medium text-core-fg">Platform Varsayılan KVKK Metni</p>
+            <p className="text-xs text-core-muted">
+              Firma kendi KVKK metnini yayınlayana kadar servis edilen köprü metin.
+            </p>
+          </div>
+          <Button asChild variant="secondary" size="sm">
+            <Link href="/admin/randevu/kvkk-varsayilan">Yönet</Link>
+          </Button>
+        </section>
+      )}
+
       {/* İstatistikler */}
       <section className="space-y-3">
         <h2 className="font-display text-lg font-semibold text-core-fg">İstatistikler</h2>

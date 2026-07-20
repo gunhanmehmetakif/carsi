@@ -9,7 +9,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Plus, Pencil, Trash2, Languages, ClipboardList } from 'lucide-react';
+import { Plus, Pencil, Trash2, Languages, ClipboardList, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
@@ -21,11 +21,14 @@ import { Spinner } from '@/components/ui/spinner';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from '@/components/ui/form';
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/core/ConfirmDialog';
 
 import { randevuApi } from '@/lib/api/endpoints';
 import { queryKeys } from '@/lib/query/keys';
 import { useAbility } from '@/lib/ability';
+import { useEksikCeviriler } from '../hooks/useEksikCeviriler';
+import { dilAdi, type DesteklenenDilKodu } from '../lib/dil-sabitleri';
 import type { RandevuSebep, RandevuSebepCeviri } from '../types';
 
 const schema = z.object({
@@ -54,6 +57,9 @@ export function SebeplerTab() {
     queryFn: () => randevuApi.sebepler.liste() as Promise<RandevuSebep[]>,
     enabled: canYonet,
   });
+
+  // Eksik çeviri uyarısı (PRD Not #19/§8): her sebep için, çeviri girilmemiş aktif dil var mı.
+  const { eksikDillerBySebep } = useEksikCeviriler();
 
   const olusturMutation = useMutation({
     mutationFn: (body: FormValues) => randevuApi.sebepler.olustur(body),
@@ -116,6 +122,15 @@ export function SebeplerTab() {
                 <span className="font-medium text-core-fg">{s.ad}</span>
                 <Badge variant={s.aktif ? 'aktif' : 'pasif'} dot>{s.aktif ? 'Aktif' : 'Pasif'}</Badge>
                 {s.ozelNitelikli && <Badge variant="beklemede">Özel Nitelikli</Badge>}
+                {eksikDillerBySebep.has(s.id) && (
+                  <Badge
+                    variant="beklemede"
+                    title={`Eksik çeviri: ${eksikDillerBySebep.get(s.id)!.map(dilAdi).join(', ')}`}
+                  >
+                    <AlertTriangle className="mr-1 h-3 w-3" />
+                    Eksik Çeviri
+                  </Badge>
+                )}
               </div>
               {canYonet && (
                 <div className="flex items-center gap-1">
@@ -218,16 +233,17 @@ export function SebeplerTab() {
 // ── Çeviriler dialog'u ───────────────────────────────────────────────────────
 
 const ceviriSchema = z.object({
-  dilKodu: z.string().min(2).max(10),
+  dilKodu: z.enum(['tr', 'en', 'ar'], { message: 'Dil seçmelisiniz' }),
   ad: z.string().min(1, 'Ad zorunludur').max(200),
 });
 type CeviriForm = z.infer<typeof ceviriSchema>;
 
 function SebepCeviriDialog({ sebep, onClose }: { sebep: RandevuSebep; onClose: () => void }) {
   const queryClient = useQueryClient();
+  const { cevrilmesiGerekenDiller } = useEksikCeviriler();
   const form = useForm<CeviriForm>({
     resolver: zodResolver(ceviriSchema) as Resolver<CeviriForm>,
-    defaultValues: { dilKodu: '', ad: '' },
+    defaultValues: { ad: '' },
   });
 
   const { data: ceviriler } = useQuery({
@@ -240,7 +256,7 @@ function SebepCeviriDialog({ sebep, onClose }: { sebep: RandevuSebep; onClose: (
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.randevu.sebepCeviriler(sebep.id) });
       toast.success('Çeviri kaydedildi');
-      form.reset({ dilKodu: '', ad: '' });
+      form.reset({ ad: '' });
     },
     onError: () => toast.error('Çeviri kaydedilemedi'),
   });
@@ -256,41 +272,60 @@ function SebepCeviriDialog({ sebep, onClose }: { sebep: RandevuSebep; onClose: (
           )}
           {(ceviriler ?? []).map((c) => (
             <div key={c.id} className="flex items-center justify-between rounded-md border border-core-border bg-core-surface-2/50 p-2 text-sm">
-              <span className="font-mono uppercase text-core-muted">{c.dilKodu}</span>
+              <span className="text-core-muted">{dilAdi(c.dilKodu)}</span>
               <span className="text-core-fg">{c.ad}</span>
             </div>
           ))}
         </div>
 
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit((v) => upsertMutation.mutate(v))} className="flex items-end gap-2">
-            <FormField
-              control={form.control}
-              name="dilKodu"
-              render={({ field }) => (
-                <FormItem className="w-24">
-                  <FormLabel>Dil</FormLabel>
-                  <FormControl><Input placeholder="en" {...field} /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="ad"
-              render={({ field }) => (
-                <FormItem className="flex-1">
-                  <FormLabel>Ad</FormLabel>
-                  <FormControl><Input placeholder="Examination" {...field} /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <Button type="submit" size="md" disabled={upsertMutation.isPending}>
-              {upsertMutation.isPending ? <Spinner /> : 'Kaydet'}
-            </Button>
-          </form>
-        </Form>
+        {cevrilmesiGerekenDiller.length === 0 ? (
+          <p className="text-sm text-core-muted">
+            Çeviri eklemek için önce Diller sekmesinden ikinci bir dil aktif edin.
+          </p>
+        ) : (
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit((v) => upsertMutation.mutate(v))} className="flex items-end gap-2">
+              <FormField
+                control={form.control}
+                name="dilKodu"
+                render={({ field }) => (
+                  <FormItem className="w-32">
+                    <FormLabel>Dil</FormLabel>
+                    <Select value={field.value} onValueChange={(v) => field.onChange(v as DesteklenenDilKodu)}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Dil seçin" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {cevrilmesiGerekenDiller.map((d) => (
+                          <SelectItem key={d.dilKodu} value={d.dilKodu}>
+                            {dilAdi(d.dilKodu)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="ad"
+                render={({ field }) => (
+                  <FormItem className="flex-1">
+                    <FormLabel>Ad</FormLabel>
+                    <FormControl><Input placeholder="Examination" {...field} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <Button type="submit" size="md" disabled={upsertMutation.isPending}>
+                {upsertMutation.isPending ? <Spinner /> : 'Kaydet'}
+              </Button>
+            </form>
+          </Form>
+        )}
 
         <DialogFooter>
           <Button variant="secondary" onClick={onClose}>Kapat</Button>

@@ -209,3 +209,21 @@ export interface RandevuKvkkDto {
   aydinlatma: RandevuKvkkTurBilgisi;
   acikRiza: RandevuKvkkTurBilgisi;
 }
+
+export interface RandevuKvkkVarsayilanYayinda {
+  id: string;
+  versiyonNo: number;
+  hash: string;
+  dilKodu: string;
+  icerik: string;
+}
+
+export interface RandevuKvkkVarsayilanTurBilgisi {
+  yayinda: RandevuKvkkVarsayilanYayinda | null;
+  gecmis: { id: string; versiyonNo: number; hash: string; dilKodu: string; tarih: string }[];
+}
+
+export interface RandevuKvkkVarsayilanDto {
+  aydinlatma: RandevuKvkkVarsayilanTurBilgisi;
+  acikRiza: RandevuKvkkVarsayilanTurBilgisi;
+}

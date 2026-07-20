@@ -550,6 +550,11 @@ export const randevuApi = {
     yayinla: (body: unknown) => apiFetch<unknown>('/randevu/ayarlar/kvkk', { method: 'POST', body }),
   },
 
+  kvkkVarsayilan: {
+    getir: (dil?: string) => apiFetch<unknown>(`/admin/randevu/kvkk-varsayilan${dil ? `?dil=${encodeURIComponent(dil)}` : ''}`),
+    yayinla: (body: unknown) => apiFetch<unknown>('/admin/randevu/kvkk-varsayilan', { method: 'POST', body }),
+  },
+
   // R2 — randevu CRUD + yaşam döngüsü
   olustur: (body: unknown) => apiFetch<unknown>('/randevu', { method: 'POST', body }),
   guncelle: (id: string, body: unknown) => apiFetch<unknown>(`/randevu/${id}`, { method: 'PATCH', body }),

@@ -1758,4 +1758,79 @@ export class RandevuService {
 
     return { id: metin.id, tur: metin.tur, versiyonNo: metin.versiyonNo, dilKodu: metin.dilKodu };
   }
+
+  // ===========================================================================
+  // R3 — Platform varsayılan KVKK metni (super_admin, `tenant_id NULL`, prisma.admin).
+  // Firma kendi metnini yayınlayana kadar servis edilen geçici köprü (PRD Not #5/§6b).
+  // ===========================================================================
+
+  /** GET /admin/randevu/kvkk-varsayilan?dil= — platform (tenantId NULL) yayında metni + geçmiş. */
+  async kvkkVarsayilanGetir(dil?: string) {
+    const dilKodu = dil ?? "tr";
+    const turler = [
+      { tur: "aydinlatma" as const, anahtar: "aydinlatma" },
+      { tur: "acik_riza" as const, anahtar: "acikRiza" },
+    ];
+
+    const sonuc: Record<string, unknown> = {};
+    for (const { tur, anahtar } of turler) {
+      const yayinda = await this.prisma.admin.randevuKvkkMetin.findFirst({
+        where: { tur, dilKodu, yayinda: true, tenantId: null },
+      });
+      const gecmis = await this.prisma.admin.randevuKvkkMetin.findMany({
+        where: { tur, dilKodu, yayinda: false, tenantId: null },
+        orderBy: { versiyonNo: "desc" },
+        select: { id: true, versiyonNo: true, icerikHash: true, dilKodu: true, createdAt: true },
+      });
+
+      sonuc[anahtar] = {
+        yayinda: yayinda
+          ? { id: yayinda.id, versiyonNo: yayinda.versiyonNo, hash: yayinda.icerikHash, dilKodu: yayinda.dilKodu, icerik: yayinda.icerik }
+          : null,
+        gecmis: gecmis.map((g) => ({ id: g.id, versiyonNo: g.versiyonNo, hash: g.icerikHash, dilKodu: g.dilKodu, tarih: g.createdAt })),
+      };
+    }
+    return sonuc;
+  }
+
+  /** POST /admin/randevu/kvkk-varsayilan — yeni değişmez platform sürümü yayınlar. */
+  async kvkkVarsayilanYayinla(dto: CreateKvkkMetinDto, user: CurrentUser, ip: string | null) {
+    const sonVersiyon = await this.prisma.admin.randevuKvkkMetin.findFirst({
+      where: { tenantId: null, tur: dto.tur, dilKodu: dto.dilKodu },
+      orderBy: { versiyonNo: "desc" },
+    });
+    const versiyonNo = (sonVersiyon?.versiyonNo ?? 0) + 1;
+    const icerikHash = createHash("sha256").update(dto.icerik, "utf8").digest("hex");
+
+    const metin = await this.prisma.admin.$transaction(async (tx) => {
+      await tx.randevuKvkkMetin.updateMany({
+        where: { tenantId: null, tur: dto.tur, dilKodu: dto.dilKodu, yayinda: true },
+        data: { yayinda: false },
+      });
+      return tx.randevuKvkkMetin.create({
+        data: {
+          tenantId: null,
+          tur: dto.tur,
+          versiyonNo,
+          icerik: dto.icerik,
+          icerikHash,
+          yayinda: true,
+          dilKodu: dto.dilKodu,
+          createdBy: user.userId,
+        },
+      });
+    });
+
+    await this.audit.log({
+      action: "randevu.kvkk_varsayilan.yayinla",
+      resourceType: "randevu_kvkk_metin",
+      resourceId: metin.id,
+      newValue: { tur: dto.tur, versiyonNo, dilKodu: dto.dilKodu },
+      actorUserId: user.userId,
+      tenantId: null,
+      isRlsBypass: true,
+    });
+
+    return { id: metin.id, tur: metin.tur, versiyonNo: metin.versiyonNo, dilKodu: metin.dilKodu };
+  }
 }

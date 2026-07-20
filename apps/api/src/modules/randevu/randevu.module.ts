@@ -10,10 +10,11 @@
 import { Module } from "@nestjs/common";
 import { RandevuService } from "./randevu.service";
 import { RandevuController } from "./randevu.controller";
+import { RandevuAdminController } from "./randevu-admin.controller";
 import { RandevuNabizProvider } from "./randevu.nabiz";
 
 @Module({
-  controllers: [RandevuController],
+  controllers: [RandevuController, RandevuAdminController],
   providers: [RandevuService, RandevuNabizProvider],
   // Tenant-app katmanı RandevuNabizProvider'ı (hub nabzı, §1.18) kullanır.
   exports: [RandevuNabizProvider],

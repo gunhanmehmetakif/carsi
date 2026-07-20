@@ -9,11 +9,10 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Plus, Trash2, Globe } from 'lucide-react';
+import { Plus, Trash2, Globe, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -21,21 +20,22 @@ import { Spinner } from '@/components/ui/spinner';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from '@/components/ui/form';
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/core/ConfirmDialog';
 
 import { randevuApi } from '@/lib/api/endpoints';
 import { queryKeys } from '@/lib/query/keys';
 import { useAbility } from '@/lib/ability';
+import { useEksikCeviriler } from '../hooks/useEksikCeviriler';
+import { DESTEKLENEN_DILLER, dilAdi, type DesteklenenDilKodu } from '../lib/dil-sabitleri';
 import type { RandevuDil } from '../types';
 
 const schema = z.object({
-  dilKodu: z.string().min(2).max(10),
-  ad: z.string().min(1, 'Ad zorunludur').max(100),
-  aktif: z.boolean().default(true),
+  dilKodu: z.enum(['tr', 'en', 'ar'], { message: 'Dil seçmelisiniz' }),
   varsayilan: z.boolean().default(false),
 });
 type FormValues = z.infer<typeof schema>;
-const defaultValues: FormValues = { dilKodu: '', ad: '', aktif: true, varsayilan: false };
+const defaultValues: Partial<FormValues> = { varsayilan: false };
 
 export function DillerTab() {
   const ability = useAbility();
@@ -58,7 +58,8 @@ export function DillerTab() {
   }
 
   const olusturMutation = useMutation({
-    mutationFn: (body: FormValues) => randevuApi.diller.olustur(body),
+    mutationFn: (body: FormValues) =>
+      randevuApi.diller.olustur({ dilKodu: body.dilKodu, ad: dilAdi(body.dilKodu), aktif: true, varsayilan: body.varsayilan }),
     onSuccess: () => {
       invalidate();
       toast.success('Dil kaydedildi');
@@ -74,18 +75,34 @@ export function DillerTab() {
     onError: () => toast.error('Son dil silinemez — en az 1 dil tanımlı kalmalı'),
   });
 
+  const { cevrilmesiGerekenDiller, toplamEksikSebepSayisi } = useEksikCeviriler();
+  const eklenebilirDiller = DESTEKLENEN_DILLER.filter((d) => !(diller ?? []).some((x) => x.dilKodu === d.kod));
+
   if (isLoading) return <Skeleton className="h-64 rounded-md" />;
 
   return (
     <div className="max-w-2xl space-y-4">
       <div className="flex justify-end">
         {canYonet && (
-          <Button size="sm" onClick={() => { form.reset(defaultValues); setModalAcik(true); }}>
+          <Button
+            size="sm"
+            disabled={eklenebilirDiller.length === 0}
+            onClick={() => { form.reset(defaultValues); setModalAcik(true); }}
+          >
             <Plus className="h-4 w-4" />
             Dil Ekle
           </Button>
         )}
       </div>
+
+      {cevrilmesiGerekenDiller.length > 0 && toplamEksikSebepSayisi > 0 && (
+        <div className="flex items-center gap-2 rounded-md border border-core-warn-soft bg-core-warn-soft px-3 py-2 text-sm text-core-warn">
+          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
+          <span>
+            {toplamEksikSebepSayisi} sebebin {cevrilmesiGerekenDiller.map((d) => dilAdi(d.dilKodu)).join(', ')} dilinde çevirisi eksik — Sebepler sekmesinden tamamlayın.
+          </span>
+        </div>
+      )}
 
       {(diller ?? []).length === 0 ? (
         <EmptyState ikon={Globe} baslik="Henüz dil tanımlı değil" aciklama="Public API'nin desteklediği dilleri buradan yönetin." />
@@ -119,19 +136,21 @@ export function DillerTab() {
                 name="dilKodu"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Dil Kodu (ISO 639-1)</FormLabel>
-                    <FormControl><Input placeholder="en" {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="ad"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Görünen Ad</FormLabel>
-                    <FormControl><Input placeholder="English" {...field} /></FormControl>
+                    <FormLabel>Dil</FormLabel>
+                    <Select value={field.value} onValueChange={(v) => field.onChange(v as DesteklenenDilKodu)}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Dil seçin" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {eklenebilirDiller.map((d) => (
+                          <SelectItem key={d.kod} value={d.kod}>
+                            {d.ad} ({d.kod.toUpperCase()})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <FormMessage />
                   </FormItem>
                 )}
