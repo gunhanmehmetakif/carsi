@@ -30,13 +30,23 @@ export const randevuManifest: ModuleManifest = {
   sidebar: {
     tip: 'grup',
     anaSayfa: '/randevu',
-    // R1 kapsamında yalnız Ayarlar sayfası GERÇEKTEN var. Talepler (/randevu/talepler,
-    // R2) · Tüm Randevular (/randevu/liste, R2) · Rapor (/randevu/rapor, R5) henüz
-    // yazılmadı — sidebar'a şimdiden eklemek 404'e giden ölü link üretirdi. Her
-    // sayfa kendi fazında burada + backend randevu.manifest.ts'te birlikte eklenir
-    // (iki katman senkron kalır). PRD'nin nihai (v1.9) manifesti bu 4 sayfayı da
-    // içerir — burada eksik olan sıra, kapsam değil.
+    // R2 itibarıyla Talepler + Liste + Ayarlar sayfaları gerçek. Rapor
+    // (/randevu/rapor) R5 kapsamı — sayfası henüz yazılmadı, sidebar'a
+    // eklenmedi (ölü link olmasın diye). Backend randevu.manifest.ts ile
+    // senkron: Rapor eklendiğinde iki katmanda birlikte açılır.
     sayfalar: [
+      {
+        ad: 'Randevu Talepleri',
+        yol: '/randevu/talepler',
+        capability: 'randevu.takvim.goruntule',
+        ikon: 'clock',
+      },
+      {
+        ad: 'Tüm Randevular',
+        yol: '/randevu/liste',
+        capability: 'randevu.takvim.goruntule',
+        ikon: 'list',
+      },
       {
         ad: 'Ayarlar',
         yol: '/randevu/ayarlar',
