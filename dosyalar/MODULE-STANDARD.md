@@ -643,6 +643,9 @@ interface ModulApiProvider {
 - [ ] İlan edilen her `hassasAlan` için `<alan>_sifreli text` kolonu migration'da var; eşitlik gerekiyorsa `<alan>_hmac text` de var (SECURITY.md §13).
 - [ ] Servis, PII yazarken `CryptoService.sifrele()` / okurken `.coz()` çağırıyor; satır id'si `yeniSatirId()` ile INSERT'ten önce üretiliyor.
 - [ ] Şifreli alanda `where`/`orderBy` KULLANILMIYOR; eşitlik `_hmac` blind index ile (`hmacHesapla`, değer normalize edilmiş).
+- [ ] Gerçek üçüncü-taraf PII işleniyorsa (firmanın kendi müşterisine ait veri), `KVKK.md`
+      (platform-geneli retention/purge/veri-sahibi-talebi/DPA açık maddeleri) kontrol edildi —
+      canlıya çıkmadan önce oradaki maddeler yeniden açılmaz, mevcut platform kararına uyulur.
 - [ ] PII, `audit_log.old_value/new_value`'ya düz metin yazılmıyor.
 
 ### 2.8 Frontend & Tasarım

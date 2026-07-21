@@ -30,10 +30,10 @@
   --core-muted: #5b6470;
   --core-border: #e2e5ea;
   --core-border-strong: #cbd1da;
-  --core-accent: #532468;
-  --core-accent-hover: #431d54;
-  --core-accent-bright: #7e3fa0;
-  --core-accent-soft: #f3ebf8;
+  --core-accent: #175ac5;
+  --core-accent-hover: #13499f;
+  --core-accent-bright: #2563eb;
+  --core-accent-soft: #ebf1fa;
   --core-accent-2: #0f766e;
   --core-success: #15803d;
   --core-success-soft: #e7f6ec;
@@ -44,8 +44,8 @@
 
   /* Rail (koyu, yüzen sidebar + mobil bottom-nav) — tasarim-testleri/06-platform-tek-sidebar.html */
   --rail-bg: #1a1420;
-  --rail-active: rgba(126, 63, 160, 0.32);
-  --rail-ico: #c2a3e6;
+  --rail-active: rgba(37, 99, 235, 0.32);
+  --rail-ico: #a0beee;
   --rail-muted: rgba(255, 255, 255, 0.5);
   --rail-sub: rgba(255, 255, 255, 0.42);
   /*
@@ -73,10 +73,10 @@
   --core-muted: #9aa3ae;
   --core-border: #2a2f37;
   --core-border-strong: #3a414b;
-  --core-accent: #c2a3e6;
-  --core-accent-hover: #8e4fb0;
-  --core-accent-bright: #7e3fa0;
-  --core-accent-soft: #251a33;
+  --core-accent: #a0beee;
+  --core-accent-hover: #447aee;
+  --core-accent-bright: #2563eb;
+  --core-accent-soft: #141e34;
   --core-accent-2: #2dd4bf;
   --core-success: #4ade80;
   --core-success-soft: #13251a;

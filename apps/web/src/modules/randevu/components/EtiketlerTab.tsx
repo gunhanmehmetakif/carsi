@@ -29,7 +29,7 @@ import { queryKeys } from '@/lib/query/keys';
 import { useAbility } from '@/lib/ability';
 import type { RandevuEtiket } from '../types';
 
-const PRESET_RENKLER = ['#532468', '#dc2626', '#16a34a', '#2563eb', '#d97706', '#0891b2'];
+const PRESET_RENKLER = ['#175ac5', '#dc2626', '#16a34a', '#7c3aed', '#d97706', '#0891b2'];
 
 const schema = z.object({
   ad: z.string().min(1, 'Ad zorunludur').max(100),

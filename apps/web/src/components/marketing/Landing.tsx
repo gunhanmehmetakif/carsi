@@ -29,7 +29,7 @@ function KodboxLogo({ size = 48 }: { size?: number }) {
       aria-label="Kodbox logosu"
       role="img"
     >
-      <rect width="40" height="40" rx="10" fill="#532468" />
+      <rect width="40" height="40" rx="10" fill="#175ac5" />
       <rect x="9" y="9" width="4" height="22" rx="2" fill="white" />
       <path
         d="M13 20 L22 10"

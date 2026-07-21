@@ -8,6 +8,13 @@ import { cn } from "@/lib/utils";
 /**
  * Sheet — sağdan kayan panel (Radix Dialog üzerine, DESIGN.md §8.8 overlay/radius-lg
  * token'larıyla). Randevu detay drawer'ı ilk tüketicisi; genel amaçlı, modül-özel değil.
+ *
+ * z-index NEDEN 90/95: mobilde `BottomNav` `z-[75]`'te sabit durur (bkz.
+ * `core/BottomNav.tsx`) ve nav pill'i `pointer-events-auto`'dur — Sheet eskiden
+ * z-50 ile ondan DAHA ALÇAKTA açılıyordu, bu yüzden içeriğin alt kısmındaki
+ * butonlar (örn. takvim sheet'inin "Randevu Ekle"si) görsel olarak nav'ın ALTINDA
+ * kalıp tıklamayı nav'a kaptırıyordu. Bir modal HER ZAMAN navigasyonun üstünde
+ * olmalı — Sidebar'ın daraltılmış-tooltip'i (`z-[80]`) dahil her şeyin üstünde.
  */
 export const Sheet = DialogPrimitive.Root;
 export const SheetTrigger = DialogPrimitive.Trigger;
@@ -21,7 +28,7 @@ export const SheetOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      "fixed inset-0 z-50",
+      "fixed inset-0 z-[90]",
       "bg-black/55 dark:bg-black/65 backdrop-blur-[2px]",
       "data-[state=open]:animate-in data-[state=closed]:animate-out",
       "data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
@@ -41,7 +48,7 @@ export const SheetContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed right-0 top-0 z-50 h-full w-full max-w-[440px]",
+        "fixed right-0 top-0 z-[95] h-full w-full max-w-[440px]",
         "flex flex-col gap-4",
         "bg-core-surface border-l border-core-border",
         "shadow-[0_16px_48px_rgba(16,24,40,.18)] dark:shadow-[0_16px_48px_rgba(0,0,0,.5)]",

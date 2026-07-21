@@ -35,7 +35,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
   );
 }
 
-/** KodBox marka logosu — çift-K geometrik monogram, marka moru #532468. */
+/** KodBox marka logosu — çift-K geometrik monogram, marka mavisi #175ac5. */
 function KodboxLogo() {
   return (
     <svg
@@ -48,7 +48,7 @@ function KodboxLogo() {
       role="img"
     >
       {/* Arka plan kutusu */}
-      <rect width="40" height="40" rx="10" fill="#532468" />
+      <rect width="40" height="40" rx="10" fill="#175ac5" />
       {/* Sol K çubuğu */}
       <rect x="9" y="9" width="4" height="22" rx="2" fill="white" />
       {/* Üst çapraz kol */}

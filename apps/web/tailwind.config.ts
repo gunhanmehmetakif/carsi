@@ -63,6 +63,24 @@ const config: Config = {
         rail: "var(--shadow-rail)",
         pop: "var(--shadow-pop)",
       },
+      keyframes: {
+        // Talepler kartı dikkat göstergesi (Hub) — zemin+kenarlık rengi arasında
+        // belirgin bir "yanıp sönme"; opacity/tüm-kart soluklaşması DEĞİL (metin
+        // okunabilirliği bozulmasın diye). `motion-safe:` ile uygulanır —
+        // `prefers-reduced-motion` kullanıcısında sabit soft-zemine düşer.
+        "talep-blink-warn": {
+          "0%, 100%": { backgroundColor: "var(--core-surface)", borderColor: "var(--core-border)" },
+          "50%": { backgroundColor: "var(--core-warn-soft)", borderColor: "var(--core-warn)" },
+        },
+        "talep-blink-danger": {
+          "0%, 100%": { backgroundColor: "var(--core-surface)", borderColor: "var(--core-border)" },
+          "50%": { backgroundColor: "var(--core-danger-soft)", borderColor: "var(--core-danger)" },
+        },
+      },
+      animation: {
+        "talep-blink-warn": "talep-blink-warn 1.4s ease-in-out infinite",
+        "talep-blink-danger": "talep-blink-danger 1.1s ease-in-out infinite",
+      },
       fontFamily: {
         display: ["var(--font-display)"],
         body: ["var(--font-body)"],

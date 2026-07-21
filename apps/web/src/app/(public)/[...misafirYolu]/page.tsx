@@ -368,7 +368,7 @@ export default function MisafirMenuPage() {
 
   // ── Yardımcılar ───────────────────────────────────────────────────────────────
 
-  const brandPrimary = menu.brandPrimary ?? '#532468';
+  const brandPrimary = menu.brandPrimary ?? '#175ac5';
 
   /** Gizli olmayan ürünleri olan kategoriler. */
   const gorunurKategoriler = menu.kategoriler.filter((k) =>
@@ -438,7 +438,7 @@ export default function MisafirMenuPage() {
         <header
           ref={headerRef}
           className="sticky top-0 z-30 border-b bg-white px-4 py-3 shadow-sm"
-          style={{ borderBottomColor: 'var(--brand-primary-soft, #F3EBF8)' }}
+          style={{ borderBottomColor: 'var(--brand-primary-soft, #EBF1FA)' }}
         >
           <div className="mx-auto flex max-w-lg items-center justify-between gap-4">
             {/* Logo + firma adı */}

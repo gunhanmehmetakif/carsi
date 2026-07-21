@@ -2,7 +2,7 @@
 
 Çok-kiracılı (multi-tenant) B2B SaaS platformu için iki katmanlı tasarım sistemi.
 
-Çekirdek vurgu rengi **KodBox logosundan** türetilmiştir: marka moru `#532468` (logodan örneklenmiştir, hafızadan tahmin değil). Nötr/kurumsal zemin korunur; mor yalnızca aksiyon noktalarında (buton, link, aktif durum, grafik) kullanılır.
+Çekirdek vurgu rengi marka mavisi `#175AC5`'tir (kurucu kararı — önceki marka moru `#532468`'in yerini almıştır). Nötr/kurumsal zemin korunur; mavi yalnızca aksiyon noktalarında (buton, link, aktif durum, grafik) kullanılır.
 
 > **İki katman, hiç karışmaz.**
 > **Katman 1 — Core/Chrome:** Tüm panel arayüzü (platform_admin, tenant_admin, tenant_user). Renk/font/bileşen yapısı **sabit**, firma değiştiremez.
@@ -35,7 +35,7 @@ Sistem üç token katmanından oluşur:
 | Token | Örnek değer | Katman | Override edilebilir mi? |
 |---|---|---|---|
 | `--core-bg`, `--core-surface`, `--core-fg` … | Bkz. §2 | Core | ❌ Sabit |
-| `--core-accent` (marka moru — logodan) | `#532468` | Core | ❌ Sabit |
+| `--core-accent` (marka mavisi) | `#175AC5` | Core | ❌ Sabit |
 | `--font-display`, `--font-body` (Core) | Geist / Inter | Core | ❌ Sabit |
 | `--space-*` (boşluk ölçeği) | 4 → 96 | Her ikisi | ❌ Sabit (yapısal) |
 | `--radius-*` (köşe ölçeği) | 6 / 10 / 16 | Her ikisi | ❌ Sabit (yapısal) |
@@ -66,10 +66,10 @@ Tüm renkler kesin hex. Kontrast oranları WCAG 2.1 relative-luminance formülü
 | İkincil / soluk metin | `--core-muted` | `#5B6470` | Açıklama, label, meta |
 | Kenarlık | `--core-border` | `#E2E5EA` | Hairline ayraçlar, input border |
 | Kenarlık-güçlü | `--core-border-strong` | `#CBD1DA` | Hover/focus ayrımı |
-| **Birincil vurgu** | `--core-accent` | `#532468` | Buton, link, aktif durum (KodBox logo moru) |
-| Birincil vurgu hover | `--core-accent-hover` | `#431D54` | |
-| Birincil vurgu (canlı/grafik) | `--core-accent-bright` | `#7E3FA0` | Veri-viz, ikon, mid-ton mor |
-| Birincil vurgu dolgu-zemin | `--core-accent-soft` | `#F3EBF8` | Aktif nav, seçili satır |
+| **Birincil vurgu** | `--core-accent` | `#175AC5` | Buton, link, aktif durum (marka mavisi) |
+| Birincil vurgu hover | `--core-accent-hover` | `#13499F` | |
+| Birincil vurgu (canlı/grafik) | `--core-accent-bright` | `#2563EB` | Veri-viz, ikon, mid-ton mavi |
+| Birincil vurgu dolgu-zemin | `--core-accent-soft` | `#EBF1FA` | Aktif nav, seçili satır |
 | **İkincil vurgu** | `--core-accent-2` | `#0F766E` | Grafik ikinci seri, sekonder sinyal |
 | Başarı | `--core-success` | `#15803D` | |
 | Başarı-soft | `--core-success-soft` | `#E7F6EC` | Badge zemini |
@@ -86,9 +86,9 @@ Tüm renkler kesin hex. Kontrast oranları WCAG 2.1 relative-luminance formülü
 | `--core-fg` `#1A1D21` / `--core-surface` `#FFFFFF` | **16.9:1** | ✅ AAA |
 | `--core-muted` `#5B6470` / `#FFFFFF` | **5.99:1** | ✅ AA |
 | `--core-muted` `#5B6470` / `#F7F8FA` | **5.7:1** | ✅ AA |
-| `--core-accent` `#532468` (metin) / `#FFFFFF` | **11.6:1** | ✅ AAA |
-| Beyaz metin / `--core-accent` `#532468` (buton) | **11.6:1** | ✅ AAA |
-| `--core-accent-bright` `#7E3FA0` (büyük metin/ikon) / `#FFFFFF` | **6.8:1** | ✅ AA |
+| `--core-accent` `#175AC5` (metin) / `#FFFFFF` | **6.36:1** | ✅ AA |
+| Beyaz metin / `--core-accent` `#175AC5` (buton) | **6.36:1** | ✅ AA |
+| `--core-accent-bright` `#2563EB` (büyük metin/ikon) / `#FFFFFF` | **5.17:1** | ✅ AA |
 | `--core-accent-2` `#0F766E` (metin) / `#FFFFFF` | **4.9:1** | ✅ AA |
 | `--core-success` `#15803D` / `#FFFFFF` | **4.9:1** | ✅ AA |
 | `--core-warn` `#B45309` / `#FFFFFF` | **5.0:1** | ✅ AA |
@@ -105,10 +105,10 @@ Tüm renkler kesin hex. Kontrast oranları WCAG 2.1 relative-luminance formülü
 | İkincil / soluk metin | `--core-muted` | `#9AA3AE` | |
 | Kenarlık | `--core-border` | `#2A2F37` | Solid; alternatif `rgba(255,255,255,.08)` |
 | Kenarlık-güçlü | `--core-border-strong` | `#3A414B` | |
-| **Birincil vurgu** | `--core-accent` | `#C2A3E6` | Link/metin & aktif durum (parlatılmış lavanta-mor) |
-| Birincil vurgu (buton dolgu) | `--core-accent-solid` | `#7E3FA0` | Üstüne beyaz metin |
-| Birincil vurgu hover | `--core-accent-hover` | `#8E4FB0` | |
-| Birincil vurgu dolgu-zemin | `--core-accent-soft` | `#251A33` | Aktif nav, seçili satır |
+| **Birincil vurgu** | `--core-accent` | `#A0BEEE` | Link/metin & aktif durum (parlatılmış açık mavi) |
+| Birincil vurgu (buton dolgu) | `--core-accent-solid` | `#2563EB` | Üstüne beyaz metin |
+| Birincil vurgu hover | `--core-accent-hover` | `#447AEE` | |
+| Birincil vurgu dolgu-zemin | `--core-accent-soft` | `#141E34` | Aktif nav, seçili satır |
 | **İkincil vurgu** | `--core-accent-2` | `#2DD4BF` | Grafik ikinci seri |
 | Başarı | `--core-success` | `#4ADE80` | |
 | Başarı-soft | `--core-success-soft` | `#13251A` | |
@@ -125,9 +125,9 @@ Tüm renkler kesin hex. Kontrast oranları WCAG 2.1 relative-luminance formülü
 | `--core-fg` `#E8EAED` / `--core-surface` `#181B21` | **13.1:1** | ✅ AAA |
 | `--core-muted` `#9AA3AE` / `#0F1115` | **7.4:1** | ✅ AA |
 | `--core-muted` `#9AA3AE` / `#181B21` | **6.3:1** | ✅ AA |
-| `--core-accent` `#C2A3E6` (link/metin) / `#0F1115` | **8.6:1** | ✅ AAA |
-| `--core-accent` `#C2A3E6` / `#181B21` | **7.8:1** | ✅ AA |
-| Beyaz metin / `--core-accent-solid` `#7E3FA0` (buton) | **6.8:1** | ✅ AA |
+| `--core-accent` `#A0BEEE` (link/metin) / `#0F1115` | **9.98:1** | ✅ AAA |
+| `--core-accent` `#A0BEEE` / `#181B21` | **9.11:1** | ✅ AAA |
+| Beyaz metin / `--core-accent-solid` `#2563EB` (buton) | **5.17:1** | ✅ AA |
 | `--core-success` `#4ADE80` / `#0F1115` | **11.8:1** | ✅ AAA |
 | `--core-warn` `#FBBF24` / `#0F1115` | **11.5:1** | ✅ AAA |
 | `--core-danger` `#F87171` / `#0F1115` | **7.0:1** | ✅ AA |
@@ -141,8 +141,8 @@ sabit bir kimlik taşısın). Bkz. `apps/web/src/app/globals.css`.
 | Rol | Token | Light | Dark | Notlar |
 |---|---|---|---|---|
 | Rail zemini | `--rail-bg` | `#1A1420` | `#14121A` | Sidebar + BottomNav arka planı |
-| Aktif ikon zemini | `--rail-active` | `rgba(126,63,160,.32)` | (aynı) | İkon-tile arkası, aktif öğe |
-| Aktif ikon rengi | `--rail-ico` | `#C2A3E6` | (aynı) | |
+| Aktif ikon zemini | `--rail-active` | `rgba(37,99,235,.32)` | (aynı) | İkon-tile arkası, aktif öğe |
+| Aktif ikon rengi | `--rail-ico` | `#A0BEEE` | (aynı) | |
 | Pasif metin/ikon | `--rail-muted` | `rgba(255,255,255,.5)` | (aynı) | |
 | Alt-seviye metin | `--rail-sub` | `rgba(255,255,255,.42)` | (aynı) | Akordeon alt link, footer label |
 | Rail gölgesi | `--shadow-rail` | `0 20px 48px -12px rgba(26,20,32,.45)` | `0 20px 48px -12px rgba(0,0,0,.6)` | |
@@ -150,7 +150,7 @@ sabit bir kimlik taşısın). Bkz. `apps/web/src/app/globals.css`.
 | Rail köşe yarıçapı | `--r-rail` | `30px` | (aynı) | Yapısal — §7 ölçeğine ek, yalnız rail'e özel |
 
 BottomNav'ın kayan aktif gösterge dairesi `#fff` (sabit, her iki temada), üzerindeki aktif ikon rengi
-`--core-accent-bright` (`#7E3FA0` — iki temada da aynı, "solid" marka moru).
+`--core-accent-bright` (`#2563EB` — iki temada da aynı, "solid" marka mavisi).
 
 ---
 
@@ -460,7 +460,7 @@ Her iki katman WCAG 2.1 AA hedefler: normal metin ≥4.5:1, büyük metin (≥18
 ## 11. Ton Notu
 
 **Core panel — "kurumsal, güvenilir, gösterişsiz ama modern":**
-KodBox paneli işini sessizce yapan bir araçtır; dikkat kendine değil veriye gider. Nötr zeminler ve logodan gelen tek bir marka moru vurgu, üç kullanıcı tipinin de aynı sakin, öngörülebilir ve profesyonel deneyimi yaşamasını sağlar. Modernlik gradient ya da süslemeyle değil; net tipografi, ölçülü boşluk ve tutarlı bileşenlerle gelir.
+KodBox paneli işini sessizce yapan bir araçtır; dikkat kendine değil veriye gider. Nötr zeminler ve tek bir marka mavisi vurgu, üç kullanıcı tipinin de aynı sakin, öngörülebilir ve profesyonel deneyimi yaşamasını sağlar. Modernlik gradient ya da süslemeyle değil; net tipografi, ölçülü boşluk ve tutarlı bileşenlerle gelir.
 
 **Tenant-branded yüz — "firmanın atmosferi + KodBox'ın standardı":**
 Misafir gördüğü ekranda kafenin, kliniğin ya da mağazanın kendi sıcaklığını hissetmeli — renk ve logo o markaya ait. Ama deneyimin omurgası (okunabilirlik, hizalama, dokunma hedefleri, kontrast) görünmez biçimde KodBox tarafından garanti edilir. Firma markasını giydirir; KodBox ürünün her zaman çalışır, erişilebilir ve net kalmasını sağlar.

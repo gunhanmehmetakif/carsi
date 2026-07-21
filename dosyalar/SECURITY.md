@@ -115,6 +115,10 @@ Endpoint-bazlı (Redis sayaç). Aşımda `429 RATE_LIMITED`.
   (DPA)** ve aydınlatma metninde bu işlemenin açıklanmasını gerektirir. Şifreleme tek başına
   bu hukuki yükümlülüğü karşılamaz — PII işleyen ilk modül canlıya çıkmadan kapatılmalı
   (kurucu + hukukçu kararı).
+- **Kanonik takip:** Bu açık borç (+ retention somut değeri + purge job + tek-müşteri
+  erişim/silme akışı) artık modülden bağımsız, platform-geneli `KVKK.md`'de takip edilir
+  (CLAUDE.md §0). Yeni bir modül PII işlemeye başlarsa bu maddeleri tekrar açmaz, `KVKK.md`'deki
+  platform kararına uyar.
 
 ## 13. Kripto Mimarisi (envelope encryption — firma bazlı PII)
 

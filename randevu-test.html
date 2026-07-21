@@ -1,0 +1,830 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Randevu Al — Test Vitrini</title>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #0b0d10;
+    --panel: #14171c;
+    --panel-2: #1b1f26;
+    --border: #2a2f37;
+    --text: #e6e8eb;
+    --muted: #9aa4af;
+    --accent: #4f8cff;
+    --accent-2: #7c5cff;
+    --ok: #34d399;
+    --err: #f87171;
+    --warn: #fbbf24;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f2f4f7;
+      --panel: #ffffff;
+      --panel-2: #f7f8fa;
+      --border: #e1e5ea;
+      --text: #1a1d21;
+      --muted: #667080;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 32px 16px 80px;
+    line-height: 1.45;
+  }
+  .page {
+    max-width: 620px;
+    margin: 0 auto;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+  }
+  .brand h1 {
+    font-size: 1.15rem;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .brand .test-badge {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--warn);
+    border: 1px solid var(--warn);
+    border-radius: 999px;
+    padding: 3px 9px;
+  }
+  .gear {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 0.78rem;
+    cursor: pointer;
+  }
+
+  .cfg-panel {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 20px;
+    display: none;
+  }
+  .cfg-panel.open { display: block; }
+  .cfg-panel h2 { font-size: 0.85rem; margin: 0 0 10px; color: var(--muted); }
+  .cfg-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+  .cfg-panel label { font-size: 0.75rem; color: var(--muted); display: block; margin-bottom: 3px; }
+  .cfg-panel input, .cfg-panel select {
+    width: 100%; padding: 7px 9px; border-radius: 6px;
+    border: 1px solid var(--border); background: transparent; color: var(--text);
+    font-size: 0.82rem; font-family: ui-monospace, Consolas, monospace;
+  }
+  .cfg-hint { font-size: 0.7rem; color: var(--muted); margin-top: 4px; }
+  .cfg-save { margin-top: 12px; }
+
+  .stepper {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    padding: 0 4px;
+  }
+  .step-dot {
+    flex: 1;
+    text-align: center;
+    font-size: 0.68rem;
+    color: var(--muted);
+    position: relative;
+  }
+  .step-dot .circle {
+    width: 26px; height: 26px; border-radius: 50%;
+    background: var(--panel-2); border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 6px; font-weight: 700; font-size: 0.78rem; color: var(--muted);
+  }
+  .step-dot.active .circle { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .step-dot.done .circle { background: var(--ok); border-color: var(--ok); color: #0b0d10; }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+  }
+  .card h2 {
+    font-size: 1rem;
+    margin: 0 0 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card .step-num {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px; border-radius: 50%;
+    background: var(--accent); color: #fff; font-size: 0.72rem; font-weight: 700; flex: none;
+  }
+
+  label.field-label { display: block; font-size: 0.78rem; color: var(--muted); margin: 12px 0 5px; }
+  label.field-label:first-child { margin-top: 0; }
+  input[type=text], textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--text);
+    font-size: 0.9rem;
+  }
+  textarea { resize: vertical; min-height: 56px; font-family: inherit; }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; }
+
+  button.primary {
+    cursor: pointer;
+    border: none;
+    border-radius: 9px;
+    padding: 11px 18px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #fff;
+    font-size: 0.9rem;
+    font-weight: 600;
+    width: 100%;
+  }
+  button.primary:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.ghost {
+    cursor: pointer;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 0.82rem;
+  }
+
+  .hizmet-list { display: flex; flex-direction: column; gap: 8px; }
+  .hizmet-card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--panel-2);
+    transition: border-color 0.12s;
+  }
+  .hizmet-card:hover { border-color: var(--accent); }
+  .hizmet-card.selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--panel-2)); }
+  .hizmet-ad { font-size: 0.9rem; font-weight: 600; }
+  .hizmet-ozel { font-size: 0.68rem; color: var(--warn); margin-top: 2px; }
+  .radio-dot {
+    width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--border); flex: none;
+  }
+  .hizmet-card.selected .radio-dot { border-color: var(--accent); background: radial-gradient(var(--accent) 42%, transparent 46%); }
+
+  .empty-msg { font-size: 0.85rem; color: var(--muted); padding: 8px 0; }
+
+  .day-scroll { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; }
+  .day-chip {
+    flex: none;
+    width: 64px;
+    padding: 10px 6px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    text-align: center;
+    cursor: pointer;
+  }
+  .day-chip .dow { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; }
+  .day-chip .num { font-size: 1.05rem; font-weight: 700; margin-top: 2px; }
+  .day-chip .mon { font-size: 0.64rem; color: var(--muted); }
+  .day-chip.selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel-2)); }
+
+  .saat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; margin-top: 10px; }
+  .saat-chip {
+    padding: 9px 4px;
+    text-align: center;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    cursor: pointer;
+    font-size: 0.84rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .saat-chip.selected { border-color: var(--accent); background: var(--accent); color: #fff; }
+
+  .kvkk-block { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-top: 10px; background: var(--panel-2); }
+  .kvkk-toggle { font-size: 0.8rem; color: var(--accent); cursor: pointer; background: none; border: none; padding: 0; text-decoration: underline; }
+  .kvkk-body { max-height: 0; overflow: hidden; transition: max-height 0.15s ease; font-size: 0.78rem; color: var(--muted); white-space: pre-wrap; }
+  .kvkk-body.open { max-height: 220px; overflow-y: auto; margin-top: 8px; }
+  .checkbox-row { display: flex; align-items: flex-start; gap: 8px; margin-top: 10px; font-size: 0.85rem; }
+  .checkbox-row input { width: auto; margin-top: 3px; }
+
+  #turnstile-box { margin: 4px 0 2px; }
+
+  .summary-line { display: flex; justify-content: space-between; font-size: 0.85rem; padding: 6px 0; border-bottom: 1px dashed var(--border); }
+  .summary-line:last-child { border-bottom: none; }
+  .summary-line .k { color: var(--muted); }
+
+  .result-success {
+    text-align: center;
+    padding: 28px 16px;
+  }
+  .result-success .check {
+    width: 56px; height: 56px; border-radius: 50%;
+    background: var(--ok); color: #06281c; font-size: 1.6rem;
+    display: flex; align-items: center; justify-content: center; margin: 0 auto 14px;
+  }
+  .result-success .teyit {
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 1rem;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    margin: 12px 0;
+    word-break: break-all;
+  }
+  .durum-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+  .durum-badge.aktif { background: rgba(52,211,153,0.15); color: var(--ok); }
+  .durum-badge.beklemede { background: rgba(251,191,36,0.15); color: var(--warn); }
+
+  .error-box {
+    border: 1px solid var(--err);
+    background: rgba(248,113,113,0.08);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 0.85rem;
+    margin-top: 10px;
+  }
+  .error-box code { background: rgba(127,127,127,0.15); padding: 1px 5px; border-radius: 4px; }
+
+  .dev-toggle {
+    text-align: center;
+    margin-top: 24px;
+  }
+  .dev-toggle button {
+    background: none; border: none; color: var(--muted); font-size: 0.75rem; cursor: pointer;
+    text-decoration: underline;
+  }
+  .dev-log {
+    display: none;
+    margin-top: 12px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 0.72rem;
+    white-space: pre-wrap;
+    word-break: break-all;
+    max-height: 420px;
+    overflow-y: auto;
+  }
+  .dev-log.open { display: block; }
+  .log-entry { border-bottom: 1px dashed var(--border); padding: 8px 0; }
+  .log-entry:last-child { border-bottom: none; }
+  .log-head { display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }
+  .badge { padding: 1px 6px; border-radius: 4px; font-size: 0.68rem; font-weight: 700; }
+  .badge.m-GET { background: #1e3a5f; color: #9cc6ff; }
+  .badge.m-POST { background: #3a1e5f; color: #d1a9ff; }
+  .badge.s-2xx { background: #14361f; color: var(--ok); }
+  .badge.s-4xx { background: #3a1414; color: var(--err); }
+  .badge.s-err { background: #3a2a14; color: var(--warn); }
+  .hint { font-size: 0.72rem; color: var(--muted); margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="brand">
+    <h1>🗓️ Randevu Al <span class="test-badge">TEST VİTRİNİ</span></h1>
+    <button class="gear" onclick="cfgAc()">⚙ Ayarlar</button>
+  </div>
+
+  <div class="cfg-panel" id="cfg-panel">
+    <h2>Bağlantı Ayarları (entegratör tarafında bir kere yapılandırılır)</h2>
+    <div class="cfg-grid">
+      <div>
+        <label>API Base (global prefix dahil, ör. https://api.kodbox.com.tr/api/v1)</label>
+        <input id="cfg-base" type="text" value="http://localhost:3001/api/v1" />
+      </div>
+      <div>
+        <label>X-Api-Key (süper admin → Firma → Modül → "API'ler" sekmesi)</label>
+        <input id="cfg-key" type="text" placeholder="rk_..." />
+      </div>
+      <div>
+        <label>Turnstile Site Key (public — secret zaten sunucu env'inde)</label>
+        <input id="cfg-sitekey" type="text" placeholder="0x4AAAAAAA..." />
+        <div class="cfg-hint">Widget'ın Cloudflare panelinde Hostname Management listesine bu sayfayı açtığın host'u (localhost / staging domaini) eklemen gerekir.</div>
+      </div>
+      <div>
+        <label>Dil</label>
+        <select id="cfg-dil">
+          <option value="tr">Türkçe</option>
+          <option value="en">English</option>
+          <option value="ar">العربية</option>
+        </select>
+      </div>
+    </div>
+    <button class="ghost cfg-save" onclick="cfgKaydetVeKapat()">Kaydet ve kapat</button>
+  </div>
+
+  <div class="stepper" id="stepper">
+    <div class="step-dot active" data-step="1"><div class="circle">1</div>Hizmet</div>
+    <div class="step-dot" data-step="2"><div class="circle">2</div>Zaman</div>
+    <div class="step-dot" data-step="3"><div class="circle">3</div>Bilgiler</div>
+    <div class="step-dot" data-step="4"><div class="circle">4</div>Onay</div>
+  </div>
+
+  <!-- ADIM 1: Hizmet -->
+  <div class="card" id="step-1">
+    <h2><span class="step-num">1</span> Hizmet seçin</h2>
+    <div id="hizmet-list" class="hizmet-list">
+      <div class="empty-msg">Yükleniyor…</div>
+    </div>
+    <button class="primary" style="margin-top:14px" id="btn-step1-next" disabled onclick="gitStep(2)">Devam et</button>
+  </div>
+
+  <!-- ADIM 2: Gün + Saat -->
+  <div class="card" id="step-2" style="display:none">
+    <h2><span class="step-num">2</span> Gün ve saat seçin</h2>
+    <label class="field-label">Müsait günler (önümüzdeki 30 gün)</label>
+    <div id="gun-scroll" class="day-scroll"></div>
+    <label class="field-label">Müsait saatler</label>
+    <div id="saat-grid" class="saat-grid"></div>
+    <div class="row" style="margin-top:16px">
+      <button class="ghost" onclick="gitStep(1)">Geri</button>
+      <button class="primary" id="btn-step2-next" disabled onclick="gitStep(3)">Devam et</button>
+    </div>
+  </div>
+
+  <!-- ADIM 3: Bilgiler + KVKK -->
+  <div class="card" id="step-3" style="display:none">
+    <h2><span class="step-num">3</span> Bilgileriniz</h2>
+    <div class="row">
+      <div><label class="field-label">Ad</label><input id="f-ad" type="text" value="Test" /></div>
+      <div><label class="field-label">Soyad</label><input id="f-soyad" type="text" value="Kullanıcı" /></div>
+    </div>
+    <label class="field-label">Telefon (+90…)</label>
+    <input id="f-telefon" type="text" placeholder="+905XXXXXXXXX" />
+    <label class="field-label">Not (opsiyonel)</label>
+    <textarea id="f-not"></textarea>
+
+    <div class="kvkk-block" id="kvkk-aydinlatma-block" style="display:none">
+      <label class="checkbox-row" style="margin-top:0">
+        <input type="checkbox" id="chk-aydinlatma" onchange="kvkkOnayDegisti()" />
+        <span>Aydınlatma metnini okudum ve kabul ediyorum. <button type="button" class="kvkk-toggle" onclick="toggleKvkkText('aydinlatma')">metni oku</button></span>
+      </label>
+      <div class="kvkk-body" id="kvkk-aydinlatma-text"></div>
+    </div>
+
+    <div class="kvkk-block" id="kvkk-acikriza-block" style="display:none">
+      <label class="checkbox-row" style="margin-top:0">
+        <input type="checkbox" id="chk-acikriza" onchange="kvkkOnayDegisti()" />
+        <span>Bu hizmet özel nitelikli veri içeriyor — açık rıza veriyorum. <button type="button" class="kvkk-toggle" onclick="toggleKvkkText('acikriza')">metni oku</button></span>
+      </label>
+      <div class="kvkk-body" id="kvkk-acikriza-text"></div>
+    </div>
+
+    <div class="row" style="margin-top:16px">
+      <button class="ghost" onclick="gitStep(2)">Geri</button>
+      <button class="primary" id="btn-step3-next" disabled onclick="gitStep(4)">Devam et</button>
+    </div>
+  </div>
+
+  <!-- ADIM 4: Özet + Turnstile + Gönder -->
+  <div class="card" id="step-4" style="display:none">
+    <h2><span class="step-num">4</span> Özet ve onay</h2>
+    <div id="ozet-box"></div>
+
+    <div id="turnstile-box"></div>
+    <div class="hint">Token alınmadan gönderilirse sunucu 403 <code>TURNSTILE_BASARISIZ</code> ile reddeder (prod'da secret set ise).</div>
+
+    <button class="primary" style="margin-top:14px" onclick="randevuOlustur()">Randevuyu Onayla</button>
+    <div id="submit-error"></div>
+
+    <div class="row" style="margin-top:12px">
+      <button class="ghost" onclick="gitStep(3)">Geri</button>
+    </div>
+  </div>
+
+  <!-- BAŞARI EKRANI -->
+  <div class="card" id="step-success" style="display:none">
+    <div class="result-success">
+      <div class="check">✓</div>
+      <h2 style="justify-content:center">Randevu talebiniz alındı</h2>
+      <div id="success-body"></div>
+      <button class="ghost" style="margin-top:16px" onclick="baştanBaşla()">Yeni randevu simüle et</button>
+    </div>
+  </div>
+
+  <div class="dev-toggle">
+    <button onclick="toggleDevLog()">🛠 Geliştirici Günlüğü (İstek/Yanıt) — göster/gizle</button>
+  </div>
+  <div class="dev-log" id="log"></div>
+
+</div>
+
+<script>
+const LS_KEY = 'randevuTestCfg';
+let state = {
+  sebepler: [],
+  sebepId: null,
+  sebepAdi: null,
+  ozelNitelikli: false,
+  gunler: [],
+  gun: null,
+  saat: null,
+  aydinlatma: null,
+  acikRiza: null,
+  turnstileToken: null,
+};
+
+function cfg() {
+  return {
+    base: document.getElementById('cfg-base').value.replace(/\/$/, ''),
+    key: document.getElementById('cfg-key').value.trim(),
+    siteKey: document.getElementById('cfg-sitekey').value.trim(),
+    dil: document.getElementById('cfg-dil').value,
+  };
+}
+
+function cfgYukle() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return;
+    const c = JSON.parse(raw);
+    if (c.base) document.getElementById('cfg-base').value = c.base;
+    if (c.key) document.getElementById('cfg-key').value = c.key;
+    if (c.siteKey) document.getElementById('cfg-sitekey').value = c.siteKey;
+    if (c.dil) document.getElementById('cfg-dil').value = c.dil;
+  } catch {}
+}
+function cfgKaydet() {
+  localStorage.setItem(LS_KEY, JSON.stringify(cfg()));
+}
+function cfgAc() {
+  document.getElementById('cfg-panel').classList.toggle('open');
+}
+function cfgKaydetVeKapat() {
+  cfgKaydet();
+  document.getElementById('cfg-panel').classList.remove('open');
+  adimBasla();
+}
+
+// ---------------------------------------------------------------------------
+// Log / fetch — başarı gövdesi global ResponseInterceptor tarafından
+// { data, meta? } zarfına sarılır (apps/api/src/common/interceptors/response.interceptor.ts);
+// hata gövdesi ise { error: { code, message, details } } (all-exceptions.filter.ts).
+// ---------------------------------------------------------------------------
+function logYaz(method, path, status, wireBody, err) {
+  const el = document.getElementById('log');
+  const entry = document.createElement('div');
+  entry.className = 'log-entry';
+  const sClass = err ? 's-err' : (status >= 200 && status < 300 ? 's-2xx' : 's-4xx');
+  const sText = err ? 'ERR' : status;
+  entry.innerHTML = `
+    <div class="log-head">
+      <span class="badge m-${method}">${method}</span>
+      <span class="badge ${sClass}">${sText}</span>
+      <span>${path}</span>
+    </div>
+    <div>${escapeHtml(typeof wireBody === 'string' ? wireBody : JSON.stringify(wireBody, null, 2))}</div>
+  `;
+  el.prepend(entry);
+}
+function escapeHtml(s) {
+  return s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+}
+function toggleDevLog() {
+  document.getElementById('log').classList.toggle('open');
+}
+
+async function apiFetch(method, path, { query, body, idempotencyKey } = {}) {
+  const c = cfg();
+  let url = c.base + path;
+  if (query) {
+    const qs = new URLSearchParams(Object.entries(query).filter(([,v]) => v !== undefined && v !== null && v !== ''));
+    const qsStr = qs.toString();
+    if (qsStr) url += '?' + qsStr;
+  }
+  const headers = { 'X-Api-Key': c.key };
+  if (body) headers['Content-Type'] = 'application/json';
+  if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
+
+  try {
+    const res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    let wire;
+    try { wire = await res.json(); } catch { wire = await res.text(); }
+    logYaz(method, path, res.status, wire, false);
+
+    if (res.ok) {
+      // Başarı zarfını soy: { data, meta? } -> data
+      const unwrapped = (wire && typeof wire === 'object' && 'data' in wire) ? wire.data : wire;
+      return { ok: true, status: res.status, data: unwrapped };
+    }
+    return { ok: false, status: res.status, data: wire };
+  } catch (e) {
+    logYaz(method, path, 0, String(e), true);
+    return { ok: false, status: 0, data: null, networkError: true };
+  }
+}
+
+function hataMesaji(res) {
+  const errObj = res.data && res.data.error ? res.data.error : null;
+  return {
+    kod: errObj ? errObj.code : (res.networkError ? 'AĞ_HATASI' : '(bilinmeyen)'),
+    mesaj: errObj ? errObj.message : (res.networkError ? 'Sunucuya ulaşılamadı — API Base doğru mu?' : JSON.stringify(res.data)),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Stepper
+// ---------------------------------------------------------------------------
+function gitStep(n) {
+  for (let i = 1; i <= 4; i++) {
+    document.getElementById(`step-${i}`).style.display = i === n ? 'block' : 'none';
+  }
+  document.getElementById('step-success').style.display = 'none';
+  document.querySelectorAll('.step-dot').forEach(d => {
+    const s = Number(d.dataset.step);
+    d.classList.toggle('active', s === n);
+    d.classList.toggle('done', s < n);
+  });
+  if (n === 4) ozetGoster();
+  turnstileRenderDene(); // idempotent — site key hazır olur olmaz bir kez render eder
+}
+
+// ---------------------------------------------------------------------------
+// Adım 1 — Hizmet
+// ---------------------------------------------------------------------------
+async function adimBasla() {
+  const c = cfg();
+  if (!c.key) { cfgAc(); return; }
+
+  const [sebeplerRes, gunlerRes] = await Promise.all([
+    apiFetch('GET', '/public/randevu/sebepler', { query: { dil: c.dil } }),
+    apiFetch('GET', '/public/randevu/musait-gunler'),
+  ]);
+
+  const listEl = document.getElementById('hizmet-list');
+  if (!sebeplerRes.ok) {
+    const { kod, mesaj } = hataMesaji(sebeplerRes);
+    listEl.innerHTML = `<div class="error-box">Hizmetler yüklenemedi — <code>${kod}</code><br/>${escapeHtml(mesaj)}</div>`;
+    return;
+  }
+
+  state.sebepler = sebeplerRes.data;
+  state.gunler = gunlerRes.ok ? gunlerRes.data.gunler : [];
+
+  if (state.sebepler.length === 0) {
+    listEl.innerHTML = `<div class="empty-msg">Firmada tanımlı aktif hizmet yok.</div>`;
+    return;
+  }
+
+  listEl.innerHTML = '';
+  state.sebepler.forEach(s => {
+    const div = document.createElement('div');
+    div.className = 'hizmet-card';
+    div.innerHTML = `
+      <div>
+        <div class="hizmet-ad">${escapeHtml(s.ad)}</div>
+        ${s.ozelNitelikli ? '<div class="hizmet-ozel">Özel nitelikli — açık rıza gerekir</div>' : ''}
+      </div>
+      <div class="radio-dot"></div>
+    `;
+    div.onclick = () => {
+      state.sebepId = s.id;
+      state.sebepAdi = s.ad;
+      state.ozelNitelikli = s.ozelNitelikli;
+      [...listEl.children].forEach(c2 => c2.classList.remove('selected'));
+      div.classList.add('selected');
+      document.getElementById('btn-step1-next').disabled = false;
+    };
+    listEl.appendChild(div);
+  });
+
+  gunleriRender();
+}
+
+const GUN_KISA = ['Paz','Pzt','Sal','Çar','Per','Cum','Cmt'];
+const AY_KISA = ['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
+
+function gunleriRender() {
+  const wrap = document.getElementById('gun-scroll');
+  wrap.innerHTML = '';
+  if (!state.gunler.length) {
+    wrap.innerHTML = `<div class="empty-msg">Önümüzdeki 30 günde müsait gün yok.</div>`;
+    return;
+  }
+  state.gunler.forEach(g => {
+    const d = new Date(g + 'T00:00:00');
+    const chip = document.createElement('div');
+    chip.className = 'day-chip';
+    chip.innerHTML = `<div class="dow">${GUN_KISA[d.getDay()]}</div><div class="num">${d.getDate()}</div><div class="mon">${AY_KISA[d.getMonth()]}</div>`;
+    chip.onclick = async () => {
+      state.gun = g;
+      state.saat = null;
+      document.getElementById('btn-step2-next').disabled = true;
+      [...wrap.children].forEach(c2 => c2.classList.remove('selected'));
+      chip.classList.add('selected');
+      await saatleriYukle(g);
+    };
+    wrap.appendChild(chip);
+  });
+}
+
+async function saatleriYukle(gun) {
+  const grid = document.getElementById('saat-grid');
+  grid.innerHTML = `<div class="empty-msg">Yükleniyor…</div>`;
+  const res = await apiFetch('GET', '/public/randevu/musait-saatler', { query: { tarih: gun } });
+  if (!res.ok) {
+    const { kod, mesaj } = hataMesaji(res);
+    grid.innerHTML = `<div class="error-box">Saatler yüklenemedi — <code>${kod}</code><br/>${escapeHtml(mesaj)}</div>`;
+    return;
+  }
+  grid.innerHTML = '';
+  if (!res.data.saatler.length) {
+    grid.innerHTML = `<div class="empty-msg">Bu günde boş saat yok.</div>`;
+    return;
+  }
+  res.data.saatler.forEach(s => {
+    const chip = document.createElement('div');
+    chip.className = 'saat-chip';
+    chip.textContent = s;
+    chip.onclick = () => {
+      state.saat = s;
+      [...grid.children].forEach(c2 => c2.classList.remove('selected'));
+      chip.classList.add('selected');
+      document.getElementById('btn-step2-next').disabled = false;
+    };
+    grid.appendChild(chip);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Adım 3 — KVKK + kişi bilgileri
+// ---------------------------------------------------------------------------
+let kvkkYuklendi = false;
+async function kvkkYukleGerekirse() {
+  if (kvkkYuklendi) { kvkkGorunumGuncelle(); return; }
+  const c = cfg();
+  const res = await apiFetch('GET', '/public/randevu/kvkk-metin', { query: { dil: c.dil } });
+  if (res.ok) {
+    state.aydinlatma = res.data.aydinlatma;
+    state.acikRiza = res.data.acikRiza;
+    kvkkYuklendi = true;
+  }
+  kvkkGorunumGuncelle();
+}
+function kvkkGorunumGuncelle() {
+  document.getElementById('kvkk-aydinlatma-block').style.display = state.aydinlatma ? 'block' : 'none';
+  if (state.aydinlatma) document.getElementById('kvkk-aydinlatma-text').textContent = state.aydinlatma.icerik ?? '';
+
+  const acikRizaGerekli = state.ozelNitelikli && !!state.acikRiza;
+  document.getElementById('kvkk-acikriza-block').style.display = acikRizaGerekli ? 'block' : 'none';
+  if (state.acikRiza) document.getElementById('kvkk-acikriza-text').textContent = state.acikRiza.icerik ?? '';
+
+  kvkkOnayDegisti();
+}
+function toggleKvkkText(hangi) {
+  document.getElementById(`kvkk-${hangi}-text`).classList.toggle('open');
+}
+function kvkkOnayDegisti() {
+  const aydinlatmaTamam = !state.aydinlatma || document.getElementById('chk-aydinlatma').checked;
+  const acikRizaTamam = !(state.ozelNitelikli && state.acikRiza) || document.getElementById('chk-acikriza').checked;
+  const telefonDolu = document.getElementById('f-telefon').value.trim().length > 0;
+  document.getElementById('btn-step3-next').disabled = !(aydinlatmaTamam && acikRizaTamam && telefonDolu);
+}
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('f-telefon').addEventListener('input', kvkkOnayDegisti);
+});
+
+// ---------------------------------------------------------------------------
+// Adım 4 — özet + Turnstile + gönder
+// ---------------------------------------------------------------------------
+function ozetGoster() {
+  const box = document.getElementById('ozet-box');
+  box.innerHTML = `
+    <div class="summary-line"><span class="k">Hizmet</span><span>${escapeHtml(state.sebepAdi ?? '—')}</span></div>
+    <div class="summary-line"><span class="k">Tarih</span><span>${state.gun ?? '—'}</span></div>
+    <div class="summary-line"><span class="k">Saat</span><span>${state.saat ?? '—'}</span></div>
+    <div class="summary-line"><span class="k">Ad Soyad</span><span>${escapeHtml(document.getElementById('f-ad').value)} ${escapeHtml(document.getElementById('f-soyad').value)}</span></div>
+    <div class="summary-line"><span class="k">Telefon</span><span>${escapeHtml(document.getElementById('f-telefon').value)}</span></div>
+  `;
+}
+
+function turnstileTokenAlindi(token) {
+  state.turnstileToken = token;
+  logYaz('INFO', 'turnstile-callback', 200, { token: token.slice(0, 12) + '…' }, false);
+}
+window.turnstileTokenAlindi = turnstileTokenAlindi;
+
+let turnstileRendered = false;
+let turnstileWidgetId = null;
+function turnstileRenderDene() {
+  const c = cfg();
+  if (turnstileRendered || !c.siteKey || typeof turnstile === 'undefined') return;
+  turnstileWidgetId = turnstile.render('#turnstile-box', { sitekey: c.siteKey, callback: turnstileTokenAlindi });
+  turnstileRendered = true;
+}
+/** Token tek kullanımlıktır (Cloudflare bir kez doğrulanan/denenen token'ı tüketir) —
+ * başarısız denemeden sonra widget'ı sıfırlayıp kullanıcıyı yeniden çözmeye zorlarız. */
+function turnstileSifirla() {
+  state.turnstileToken = null;
+  if (typeof turnstile !== 'undefined' && turnstileWidgetId !== null) {
+    turnstile.reset(turnstileWidgetId);
+  }
+}
+
+async function randevuOlustur() {
+  const errBox = document.getElementById('submit-error');
+  errBox.innerHTML = '';
+
+  const c = cfg();
+  const body = {
+    ad: document.getElementById('f-ad').value,
+    soyad: document.getElementById('f-soyad').value,
+    telefon: document.getElementById('f-telefon').value,
+    sebepId: state.sebepId,
+    tarih: state.gun,
+    saat: state.saat,
+    not: document.getElementById('f-not').value || undefined,
+    dil: c.dil,
+    aydinlatmaOnay: !!state.aydinlatma && document.getElementById('chk-aydinlatma').checked,
+    aydinlatmaMetinId: state.aydinlatma ? state.aydinlatma.id : undefined,
+    acikRizaOnay: state.ozelNitelikli ? document.getElementById('chk-acikriza').checked : undefined,
+    acikRizaMetinId: (state.ozelNitelikli && state.acikRiza) ? state.acikRiza.id : undefined,
+    turnstileToken: state.turnstileToken || undefined,
+  };
+
+  const res = await apiFetch('POST', '/public/randevu', { body, idempotencyKey: 'test-' + Math.random().toString(36).slice(2) });
+
+  if (res.ok) {
+    document.getElementById('step-4').style.display = 'none';
+    document.getElementById('step-success').style.display = 'block';
+    document.getElementById('success-body').innerHTML = `
+      <div class="teyit">Teyit kodu: <b>${res.data.teyitKodu}</b></div>
+      <div>Durum: <span class="durum-badge ${res.data.durum}">${res.data.durum === 'aktif' ? 'Onaylandı' : 'Onay bekliyor'}</span></div>
+    `;
+  } else {
+    const { kod, mesaj } = hataMesaji(res);
+    errBox.innerHTML = `<div class="error-box"><b>HTTP ${res.status}</b> — <code>${kod}</code><br/>${escapeHtml(mesaj)}</div>`;
+    if (kod === 'TURNSTILE_BASARISIZ') {
+      turnstileSifirla();
+      errBox.innerHTML += `<div class="hint">Widget sıfırlandı — tekrar denemeden önce kutuyu yeniden çözün (token tek kullanımlıktır).</div>`;
+    }
+  }
+}
+
+function baştanBaşla() {
+  state = { sebepler: state.sebepler, sebepId: null, sebepAdi: null, ozelNitelikli: false, gunler: state.gunler, gun: null, saat: null, aydinlatma: state.aydinlatma, acikRiza: state.acikRiza, turnstileToken: null };
+  document.getElementById('btn-step1-next').disabled = true;
+  document.getElementById('btn-step2-next').disabled = true;
+  document.getElementById('f-not').value = '';
+  document.getElementById('chk-aydinlatma').checked = false;
+  document.getElementById('chk-acikriza').checked = false;
+  document.querySelectorAll('.hizmet-card, .day-chip, .saat-chip').forEach(el => el.classList.remove('selected'));
+  document.getElementById('step-success').style.display = 'none';
+  gitStep(1);
+}
+
+// Adım geçişlerinde tetiklenmesi gerekenler
+const _origGitStep = gitStep;
+gitStep = function (n) {
+  _origGitStep(n);
+  if (n === 3) kvkkYukleGerekirse();
+};
+
+// ---------------------------------------------------------------------------
+window.addEventListener('load', () => {
+  cfgYukle();
+  const c = cfg();
+  if (!c.key) cfgAc();
+  adimBasla();
+  setTimeout(turnstileRenderDene, 600);
+});
+</script>
+</body>
+</html>

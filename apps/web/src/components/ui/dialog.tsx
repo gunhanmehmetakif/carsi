@@ -7,6 +7,10 @@ import { cn } from "@/lib/utils";
 
 /**
  * Dialog — Radix Dialog. DESIGN.md §8.8: overlay blur, radius-lg, shadow.
+ *
+ * z-index 90/95 — bkz. `ui/sheet.tsx` başı notu: mobilde `BottomNav` `z-[75]`'te
+ * sabit; bir modal her zaman navigasyonun üstünde açılmalı, eskiki z-50 bunu
+ * garanti etmiyordu.
  */
 export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
@@ -20,7 +24,7 @@ export const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      "fixed inset-0 z-50",
+      "fixed inset-0 z-[90]",
       // Overlay: rgba + 2px blur (DESIGN.md §8.8)
       "bg-black/55 dark:bg-black/65 backdrop-blur-[2px]",
       "data-[state=open]:animate-in data-[state=closed]:animate-out",
@@ -41,7 +45,7 @@ export const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed left-[50%] top-[50%] z-50 -translate-x-1/2 -translate-y-1/2",
+        "fixed left-[50%] top-[50%] z-[95] -translate-x-1/2 -translate-y-1/2",
         "w-full max-w-[480px]",
         "bg-core-surface rounded-lg border border-core-border",
         "shadow-[0_16px_48px_rgba(16,24,40,.18)] dark:shadow-[0_16px_48px_rgba(0,0,0,.5)]",

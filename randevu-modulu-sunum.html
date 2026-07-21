@@ -1,0 +1,1177 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kodbox Randevu Modülü — Ortak Sunumu</title>
+<style>
+  :root {
+    --primary: #2563eb;
+    --primary-dark: #1d4ed8;
+    --accent: #f59e0b;
+    --green: #10b981;
+    --red: #ef4444;
+    --purple: #8b5cf6;
+    --gray-50: #f9fafb;
+    --gray-100: #f3f4f6;
+    --gray-200: #e5e7eb;
+    --gray-300: #d1d5db;
+    --gray-600: #4b5563;
+    --gray-700: #374151;
+    --gray-800: #1f2937;
+    --gray-900: #111827;
+    --white: #ffffff;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    color: var(--gray-800);
+    background: var(--gray-100);
+    line-height: 1.6;
+  }
+
+  /* PRINT */
+  @media print {
+    body { background: white; }
+    .slide { break-after: page; margin: 0; box-shadow: none; border-radius: 0; min-height: 100vh; page-break-after: always; }
+    .slide:last-child { break-after: avoid; }
+  }
+
+  .slide {
+    max-width: 1100px;
+    margin: 30px auto;
+    background: var(--white);
+    border-radius: 12px;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+    overflow: hidden;
+    min-height: 90vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* COVER */
+  .cover {
+    background: linear-gradient(135deg, #1e3a5f 0%, #2563eb 50%, #3b82f6 100%);
+    color: white;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 80px 60px;
+  }
+  .cover .logo { font-size: 20px; font-weight: 600; letter-spacing: 2px; opacity: .85; margin-bottom: 48px; text-transform: uppercase; }
+  .cover .tag { display: inline-block; background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.25); padding: 8px 24px; border-radius: 50px; font-size: 14px; letter-spacing: 1px; margin-bottom: 32px; }
+  .cover h1 { font-size: 54px; font-weight: 800; margin-bottom: 16px; line-height: 1.15; }
+  .cover .subtitle { font-size: 22px; opacity: .9; font-weight: 300; margin-bottom: 48px; }
+  .cover .meta { font-size: 14px; opacity: .7; }
+
+  /* SECTION HEADER */
+  .section-header {
+    background: var(--gray-900);
+    color: white;
+    padding: 40px 60px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    min-height: auto;
+    justify-content: flex-start;
+    text-align: left;
+  }
+  .section-header .num { font-size: 72px; font-weight: 800; opacity: .2; line-height: 1; }
+  .section-header h2 { font-size: 36px; font-weight: 700; }
+  .section-header .desc { font-size: 16px; opacity: .7; margin-top: 4px; }
+
+  /* CONTENT */
+  .content { padding: 48px 60px; flex: 1; }
+  .content h3 { font-size: 22px; font-weight: 700; color: var(--primary); margin-bottom: 16px; border-bottom: 2px solid var(--gray-200); padding-bottom: 8px; }
+  .content h4 { font-size: 17px; font-weight: 600; color: var(--gray-700); margin: 20px 0 8px; }
+
+  /* CARDS */
+  .grid { display: grid; gap: 16px; }
+  .grid-2 { grid-template-columns: 1fr 1fr; }
+  .grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .grid-4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
+
+  .card {
+    background: var(--gray-50);
+    border: 1px solid var(--gray-200);
+    border-radius: 10px;
+    padding: 20px;
+  }
+  .card h4 { margin: 0 0 8px; color: var(--gray-800); }
+  .card p, .card li { font-size: 14px; color: var(--gray-600); }
+  .card-icon { font-size: 28px; margin-bottom: 8px; }
+
+  /* STATS */
+  .stat-row { display: flex; gap: 16px; margin-bottom: 24px; }
+  .stat {
+    flex: 1; background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    color: white; padding: 20px; border-radius: 10px; text-align: center;
+  }
+  .stat .num { font-size: 32px; font-weight: 800; }
+  .stat .label { font-size: 13px; opacity: .85; margin-top: 4px; }
+  .stat.green { background: linear-gradient(135deg, #059669, #10b981); }
+  .stat.amber { background: linear-gradient(135deg, #d97706, #f59e0b); }
+  .stat.purple { background: linear-gradient(135deg, #6d28d9, #8b5cf6); }
+  .stat.red { background: linear-gradient(135deg, #dc2626, #ef4444); }
+
+  /* TABLE */
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14px; }
+  th { background: var(--gray-100); padding: 10px 14px; text-align: left; font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: .5px; color: var(--gray-600); }
+  td { padding: 10px 14px; border-bottom: 1px solid var(--gray-200); }
+  tr:last-child td { border-bottom: none; }
+
+  /* BADGES */
+  .badge { display: inline-block; padding: 4px 12px; border-radius: 50px; font-size: 12px; font-weight: 600; }
+  .badge-blue { background: #dbeafe; color: #1d4ed8; }
+  .badge-green { background: #d1fae5; color: #059669; }
+  .badge-red { background: #fee2e2; color: #dc2626; }
+  .badge-amber { background: #fef3c7; color: #d97706; }
+  .badge-purple { background: #ede9fe; color: #6d28d9; }
+
+  /* FLOW */
+  .flow { display: flex; align-items: center; gap: 12px; margin: 20px 0; }
+  .flow-step { flex: 1; background: var(--gray-50); border: 2px solid var(--gray-200); border-radius: 10px; padding: 16px; text-align: center; font-size: 14px; }
+  .flow-step .num { width: 32px; height: 32px; background: var(--primary); color: white; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; margin-bottom: 8px; }
+  .flow-arrow { font-size: 24px; color: var(--gray-300); font-weight: bold; }
+
+  /* PHASE BAR */
+  .phase-bar { display: flex; gap: 4px; margin: 20px 0; }
+  .phase { flex: 1; padding: 16px 12px; border-radius: 8px; text-align: center; }
+  .phase .label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+  .phase .name { font-size: 14px; font-weight: 600; margin: 6px 0 4px; }
+  .phase .detail { font-size: 12px; opacity: .8; }
+  .phase.r0 { background: #dbeafe; color: #1d4ed8; }
+  .phase.r1 { background: #d1fae5; color: #059669; }
+  .phase.r2 { background: #fef3c7; color: #d97706; }
+  .phase.r3 { background: #ede9fe; color: #6d28d9; }
+  .phase.r4 { background: #fee2e2; color: #dc2626; }
+  .phase.r5 { background: #fce7f3; color: #be185d; }
+
+  /* ARROW LIST */
+  .arrow-list { list-style: none; }
+  .arrow-list li { padding: 6px 0; padding-left: 20px; position: relative; font-size: 14px; }
+  .arrow-list li::before { content: '→'; position: absolute; left: 0; color: var(--primary); font-weight: 700; }
+
+  /* CHECK LIST */
+  .check-list { list-style: none; }
+  .check-list li { padding: 4px 0; padding-left: 20px; position: relative; font-size: 14px; }
+  .check-list li::before { content: '✓'; position: absolute; left: 0; color: var(--green); font-weight: 700; }
+
+  /* DIVIDER */
+  .divider { border: none; border-top: 1px solid var(--gray-200); margin: 20px 0; }
+
+  /* COMPACT */
+  .compact { font-size: 14px; }
+  .text-muted { color: var(--gray-600); font-size: 13px; }
+  .text-sm { font-size: 13px; }
+
+  /* HIGHLIGHT BOX */
+  .highlight-box {
+    background: #fffbeb; border: 1px solid #fcd34d; border-left: 4px solid #f59e0b;
+    padding: 16px 20px; border-radius: 8px; margin: 16px 0; font-size: 14px;
+  }
+  .highlight-box strong { color: #b45309; }
+
+  .info-box {
+    background: #eff6ff; border: 1px solid #93c5fd; border-left: 4px solid #2563eb;
+    padding: 16px 20px; border-radius: 8px; margin: 16px 0; font-size: 14px;
+  }
+
+  /* PAGE FOOTER */
+  .slide-footer {
+    padding: 16px 60px; border-top: 1px solid var(--gray-200); font-size: 12px;
+    color: var(--gray-300); display: flex; justify-content: space-between;
+    margin-top: auto;
+  }
+
+  @media (max-width: 768px) {
+    .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+    .flow { flex-direction: column; }
+    .flow-arrow { transform: rotate(90deg); }
+    .phase-bar { flex-direction: column; }
+    .stat-row { flex-wrap: wrap; }
+    .content { padding: 32px 24px; }
+    .cover { padding: 40px 24px; }
+    .cover h1 { font-size: 34px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- SLIDE 1: COVER -->
+<div class="slide cover">
+  <div class="logo">Kodbox</div>
+  <div class="tag">YENİ MODÜL</div>
+  <h1>Randevu Modülü</h1>
+  <p class="subtitle">Kurumsal Randevu Yönetimi & Public API<br>Ürün Gereksinim Belgesi Özeti</p>
+  <div class="meta">
+    PRD v1.8 · 19 Temmuz 2026 · Gizli — Yalnızca Ortak Kullanımı
+  </div>
+</div>
+
+<!-- SLIDE 2: EXECUTIVE SUMMARY -->
+<div class="slide">
+  <div class="section-header">
+    <div class="num">01</div>
+    <div>
+      <h2>Yönetici Özeti</h2>
+      <div class="desc">Bu modül neden yapılıyor, ne getiriyor?</div>
+    </div>
+  </div>
+  <div class="content">
+    <div class="stat-row">
+      <div class="stat">
+        <div class="num">12</div>
+        <div class="label">Veritabanı Tablosu</div>
+      </div>
+      <div class="stat green">
+        <div class="num">~45</div>
+        <div class="label">API Endpoint'i</div>
+      </div>
+      <div class="stat amber">
+        <div class="num">5</div>
+        <div class="label">Build Fazı (R0→R5)</div>
+      </div>
+      <div class="stat purple">
+        <div class="num">7</div>
+        <div class="label">Şifreli PII Alanı</div>
+      </div>
+    </div>
+
+    <div class="grid grid-2" style="margin-top:24px;">
+      <div class="card">
+        <h4>🎯 Ne?</h4>
+        <p>Kodbox platformuna eklenecek <strong>tam kapsamlı</strong> randevu yönetim modülü. Panelden ve web sitesinden (public API) randevu alma, takvim yönetimi, KVKK uyumlu veri saklama.</p>
+      </div>
+      <div class="card">
+        <h4>💰 Neden Değerli?</h4>
+        <p>Hedef kitledeki her işletmenin <strong>ortak ihtiyacı</strong>. Yüksek talep, düşük rekabet. Platformun <strong>ücretli modül</strong> stratejisine uygun, katma değerli ilk dikey çözüm.</p>
+      </div>
+      <div class="card">
+        <h4>👥 Kim Kullanacak?</h4>
+        <p>Doktor muayenehaneleri, danışmanlık ofisleri, kuaför/berber salonları, özel ders verenler — kısacası <strong>randevuyla çalışan tüm KOBİ'ler</strong>.</p>
+      </div>
+      <div class="card">
+        <h4>🔒 KVKK Hazır mı?</h4>
+        <p>Evet. PII şifreleme firma bazlı, aydınlatma+açık rıza metinleri sürümlü ve değişmez, telefonlar per-tenant kör indeksli. Sağlık verisi işleyen muayenehaneler için <strong>hukuki uyum tam</strong>.</p>
+      </div>
+    </div>
+  </div>
+  <div class="slide-footer"><span>Kodbox — Randevu Modülü PRD v1.8</span><span>Gizli</span></div>
+</div>
+
+<!-- SLIDE 3: PROBLEM -->
+<div class="slide">
+  <div class="section-header">
+    <div class="num">02</div>
+    <div>
+      <h2>Problem</h2>
+      <div class="desc">Hangi acıyı çözüyoruz?</div>
+    </div>
+  </div>
+  <div class="content">
+    <div class="grid grid-2">
+      <div class="card" style="border-left: 4px solid var(--red);">
+        <h4>🔴 Çifte Rezervasyon</h4>
+        <p>Farklı kanallardan (telefon, WhatsApp, Instagram, e-posta) gelen talepler aynı saate yığılıyor. Müşteri mağduriyeti, itibar kaybı.</p>
+      </div>
+      <div class="card" style="border-left: 4px solid var(--red);">
+        <h4>📋 Takip Zorluğu</h4>
+        <p>Ajanda/kağıt defter kullanılıyor. Hangi gün kimin randevusu var, hangisi iptal oldu, kim geldi/gelmedi — sistematik takip yok.</p>
+      </div>
+      <div class="card" style="border-left: 4px solid var(--red);">
+        <h4>🌐 Web Sitesinden Randevu Yok</h4>
+        <p>İşletmenin kendi sitesinden randevu alınamıyor. Müşteriler telefonla aramak zorunda; yoğun saatlerde cevapsız kalıyor, müşteri kaybı.</p>
+      </div>
+      <div class="card" style="border-left: 4px solid var(--red);">
+        <h4>🛡️ KVKK Riski</h4>
+        <p>Ad-telefon-sebep kişisel veri; "muayene/aşı" özel nitelikli sağlık verisi. Aydınlatma, açık rıza ve veri şifreleme olmadan yasal risk büyük.</p>
+      </div>
+    </div>
+
+    <div class="highlight-box" style="margin-top: 24px;">
+      <strong>Dağınık kanallar → tek sistem.</strong> WhatsApp'tan gelen "çarşamba 2'de müsait misiniz?" mesajı ile web sitesinden alınan randevu aynı takvimde, aynı kurallarla yönetilsin. Müşteri memnuniyeti ve operasyonel verimlilik aynı anda.
+    </div>
+  </div>
+  <div class="slide-footer"><span>Kodbox — Randevu Modülü PRD v1.8</span><span>Gizli</span></div>
+</div>
+
+<!-- SLIDE 4: SOLUTION -->
+<div class="slide">
+  <div class="section-header">
+    <div class="num">03</div>
+    <div>
+      <h2>Çözüm</h2>
+      <div class="desc">Randevu Modülü nasıl çalışır?</div>
+    </div>
+  </div>
+  <div class="content">
+    <div class="flow">
+      <div class="flow-step">
+        <div class="num">1</div>
+        <strong>Firma Ayarları</strong>
+        <p class="text-sm" style="margin-top:4px;">Çalışma gün/saatleri, randevu süresi, tatiller, sebepler, çalışanlar, diller, etiketler</p>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">
+        <div class="num">2</div>
+        <strong>Panel Randevu</strong>
+        <p class="text-sm" style="margin-top:4px;">Takvimden slot seç, kişi bilgilerini gir, KVKK onayı al → randevu hazır</p>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">
+        <div class="num">3</div>
+        <strong>Public API</strong>
+        <p class="text-sm" style="margin-top:4px;">Firmanın web sitesine gömülü form → ziyaretçi randevu alır</p>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">
+        <div class="num">4</div>
+        <strong>Hub + Takvim</strong>
+        <p class="text-sm" style="margin-top:4px;">KPI kartları + takvim + slot paneli tek sayfada, gerçek zamanlı</p>
+      </div>
+    </div>
+
+    <div class="grid grid-3" style="margin-top: 28px;">
+      <div class="card">
+        <div class="card-icon">📅</div>
+        <h4>Esnek Çalışma Takvimi</h4>
+        <p>Gün başına birden çok aralık (öğle arası), özel tatiller, minimum önceden alma süresi</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">🔐</div>
+        <h4>KVKK Tam Uyum</h4>
+        <p>PII envelope encryption, sürümlü aydınlatma/açık rıza metinleri, per-tenant kör indeks</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">🌍</div>
+        <h4>Çoklu Dil & Kamu API</h4>
+        <p>Firma bazlı dil desteği, public API ile web sitesine gömme, Turnstile anti-bot</p>
+      </div>
+    </div>
+  </div>
+  <div class="slide-footer"><span>Kodbox — Randevu Modülü PRD v1.8</span><span>Gizli</span></div>
+</div>
+
+<!-- SLIDE 5: FEATURE HIGHLIGHTS -->
+<div class="slide">
+  <div class="section-header">
+    <div class="num">04</div>
+    <div>
+      <h2>Öne Çıkan Özellikler</h2>
+      <div class="desc">Rakiplerden ayrışan noktalar</div>
+    </div>
+  </div>
+  <div class="content">
+    <div class="grid grid-2">
+      <div class="card" style="border-top: 3px solid var(--primary);">
+        <h4>🏠 Hub + Takvim Birleşik</h4>
+        <p>Tek sayfada KPI kartları (bugün/kalan/bekleyen/hafta/ay) + aylık takvim + günlük slot paneli. Personel tüm gün bu ekranda.</p>
+      </div>
+      <div class="card" style="border-top: 3px solid var(--green);">
+        <h4>✅ Tam Randevu Yaşam Döngüsü</h4>
+        <p>Beklemede → Aktif → Tamamlandı / Gelmedi / İptal. Tamamlama notu + takip randevusu (aynı kişi bilgileriyle bağlı).</p>
+      </div>
+      <div class="card" style="border-top: 3px solid var(--amber);">
+        <h4>👥 Çoklu Çalışan Ataması</h4>
+        <p>Firma çalışan/hizmet sağlayıcı listesi. Randevu formunda dropdown. Toggle ile aç/kapat. Tabloda her zaman görünür.</p>
+      </div>
+      <div class="card" style="border-top: 3px solid var(--purple);">
+        <h4>🏷️ Etiketleme Sistemi</h4>
+        <p>Firma kendi etiketlerini oluşturur (VIP, Acil, Kronik...). Renk + isim. Randevuya çoklu etiket. Tabloda/detayda badge.</p>
+      </div>
+      <div class="card" style="border-top: 3px solid #ec4899;">
+        <h4>📊 Gömülü Raporlama</h4>
+        <p>KPI'lar + günlük dağılım + sebep pasta + kaynak çubuk + çalışan performansı + saat heatmap. Tarih aralığı filtresi.</p>
+      </div>
+      <div class="card" style="border-top: 3px solid var(--red);">
+        <h4>⏳ Onay Akışı (Manuel Mod)</h4>
+        <p>Otomatik/manuel geçiş. Manuelde randevu "beklemede" başlar, personel onaylar/reddeder. 3 noktada görünürlük.</p>
+      </div>
+      <div class="card" style="border-top: 3px solid #14b8a6;">
+        <h4>📜 CRM Müşteri Geçmişi</h4>
+        <p>Detay drawer'ında aynı telefona ait geçmiş randevular. Ek tablo yok — mevcut HMAC indeksiyle çalışır.</p>
+      </div>
+      <div class="card" style="border-top: 3px solid #f97316;">
+        <h4>⚡ Gerçek Zamanlı (Socket.io)</h4>
+        <p>6 event (yeni/bekleyen/onaylandı/tamamlandı/gelmedi/iptal). PII'siz payload. TanStack Query ile canlı güncelleme.</p>
+      </div>
+    </div>
+  </div>
+  <div class="slide-footer"><span>Kodbox — Randevu Modülü PRD v1.8</span><span>Gizli</span></div>
+</div>
+
+<!-- SLIDE 6: USER PERSONAS & STORIES -->
+<div class="slide">
+  <div class="section-header">
+    <div class="num">05</div>
+    <div>
+      <h2>Kullanıcı Hikayeleri</h2>
+      <div class="desc">Kim, ne yapabilir? (45+ kullanıcı hikayesi, 7 grupta)</div>
+    </div>
+  </div>
+  <div class="content">
+    <table>
+      <tr><th>Grup</th><th>Rol</th><th>Özet</th><th style="width:90px;">Adet</th></tr>
+      <tr>
+        <td><span class="badge badge-blue">A</span></td>
+        <td>tenant_admin / tenant_user</td>
+        <td><strong>Randevu Ana Sayfası:</strong> KPI kartları, bugünkü randevular, hızlı oluşturma, yetki bazlı görünürlük</td>
+        <td>4 hikaye</td>
+      </tr>
+      <tr>
+        <td><span class="badge badge-green">B</span></td>
+        <td>tenant_admin / tenant_user</td>
+        <td><strong>Randevu Oluşturma:</strong> Kişi bilgileri, sebep seçimi, müsait/dolu indikatörü, çakışmada çift-kayıt, düzenleme (tarih/saat dahil)</td>
+        <td>7 hikaye</td>
+      </tr>
+      <tr>
+        <td><span class="badge badge-purple">C</span></td>
+        <td>tenant_admin / tenant_user</td>
+        <td><strong>Hub + Takvim:</strong> Aylık takvim indikatörü, gün slot listesi, slota tıkla → oluştur/detay, yetki bazlı butonlar</td>
+        <td>5 hikaye</td>
+      </tr>
+      <tr>
+        <td><span class="badge badge-amber">D</span></td>
+        <td>tenant_admin</td>
+        <td><strong>Randevu Ayarları:</strong> Süre, çalışma saatleri (çoklu aralık), tatiller, sebepler, çalışanlar, etiketler, diller, KVKK metinleri</td>
+        <td>5 hikaye</td>
+      </tr>
+      <tr>
+        <td><span class="badge badge-red">E</span></td>
+        <td>platform_admin</td>
+        <td><strong>Super Admin:</strong> Firma randevu ayarlarına erişim, API key üret/yenile/iptal, origin yönetimi, audit log</td>
+        <td>4 hikaye</td>
+      </tr>
+      <tr>
+        <td><span class="badge" style="background:#fce7f3;color:#be185d;">F</span></td>
+        <td>Ziyaretçi</td>
+        <td><strong>Public API:</strong> Müsait gün/saat görme, sebep listesi, randevu oluşturma, KVKK onayı, teyit kodu</td>
+        <td>7 hikaye</td>
+      </tr>
+      <tr>
+        <td><span class="badge" style="background:#e0e7ff;color:#3730a3;">G</span></td>
+        <td>Sistem</td>
+        <td><strong>Güvenlik & KVKK:</strong> API key auth, Turnstile, Origin kontrol, IP rate-limit, telefon spam, PII şifreleme, KVKK metin bağlama</td>
+        <td>9 hikaye</td>
+      </tr>
+    </table>
+
+    <div class="info-box" style="margin-top:16px;">
+      <strong>Toplam 45+ kullanıcı hikayesi</strong>, 7 grupta organize edilmiş. Her biri test edilebilir, net kabul kriterli.
+    </div>
+  </div>
+  <div class="slide-footer"><span>Kodbox — Randevu Modülü PRD v1.8</span><span>Gizli</span></div>
+</div>
+
+<!-- SLIDE 7: DATA MODEL -->
+<div class="slide">
+  <div class="section-header">
+    <div class="num">06</div>
+    <div>
+      <h2>Veri Modeli</h2>
+      <div class="desc">12 tablo, 5 enum, 7 şifreli PII alanı</div>
+    </div>
+  </div>
+  <div class="content">
+    <div class="grid grid-2">
+      <div>
+        <h4>📊 Çekirdek Tablolar</h4>
+        <table class="compact">
+          <tr><th>Tablo</th><th>Satır</th><th>Açıklama</th></tr>
+          <tr><td><code>randevu_ayar</code></td><td>1/firma</td><td>Süre, onay modu, çoklu çalışan, varsayılan dil, spam penceresi</td></tr>
+          <tr><td><code>randevu_calisma_saati</code></td><td>N/firma</td><td>Gün × çoklu aralık (öğle arası)</td></tr>
+          <tr><td><code>randevu_tatil</code></td><td>N/firma</td><td>Özel tatil/izin günleri</td></tr>
+          <tr><td><code>randevu_sebep</code></td><td>N/firma</td><td>Randevu sebepleri + özel nitelikli bayrağı</td></tr>
+          <tr><td><code>randevu</code></td><td>N/firma</td><td><strong>Ana tablo</strong> — 30+ kolon, PII şifreli, EXCLUDE constraint</td></tr>
+        </table>
+      </div>
+      <div>
+        <h4>🔐 KVKK & Güvenlik</h4>
+        <table class="compact">
+          <tr><th>Tablo</th><th>Açıklama</th></tr>
+          <tr><td><code>randevu_api_key</code></td><td>Firma API key (hash'li) + origin listesi</td></tr>
+          <tr><td><code>randevu_kvkk_metin</code></td><td>Aydınlatma/açık rıza — <strong>insert-only</strong> sürüm geçmişi</td></tr>
+        </table>
+
+        <h4 style="margin-top:16px;">👥 İşletme & Dil</h4>
+        <table class="compact">
+          <tr><th>Tablo</th><th>Açıklama</th></tr>
+          <tr><td><code>randevu_calisan</code></td><td>Çalışan/hizmet listesi</td></tr>
+          <tr><td><code>randevu_dil</code></td><td>Firma aktif dilleri</td></tr>
+          <tr><td><code>randevu_sebep_ceviri</code></td><td>Sebep dil çevirileri</td></tr>
+          <tr><td><code>randevu_etiket</code></td><td>Randevu etiketleri (ad + renk)</td></tr>
+          <tr><td><code>randevu_etiket_iliskisi</code></td><td>Randevu-etiket çoka-çok</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <div class="highlight-box">
+      <strong>7 şifreli PII alanı:</strong> ad, soyad, telefon, diğer-sebep, not, tamamlama_notu — hepsi <code>CryptoService</code> (envelope encryption) ile firma bazlı şifreli. Telefon ayrıca per-tenant HMAC kör indeksli.
+    </div>
+  </div>
+  <div class="slide-footer"><span>Kodbox — Randevu Modülü PRD v1.8</span><span>Gizli</span></div>
+</div>
+
+<!-- SLIDE 8: SECURITY ARCHITECTURE -->
+<div class="slide">
+  <div class="section-header">
+    <div class="num">07</div>
+    <div>
+      <h2>Güvenlik Mimarisi</h2>
+      <div class="desc">Katmanlı savunma — her katmanın net rolü</div>
+    </div>
+  </div>
+  <div class="content">
+    <div style="text-align:center; margin: 20px 0;">
+      <div style="display:inline-block; padding:12px 24px; background:#fee2e2; border:2px solid #ef4444; border-radius:8px; margin:4px; font-size:14px; font-weight:600;">🌐 Public API İsteği</div>
+      <span style="font-size:24px; margin:0 8px; color:#9ca3af;">↓</span>
+    </div>
+
+    <div class="grid grid-2" style="font-size:14px;">
+      <div class="card" style="border-left:4px solid #ef4444;">
+        <strong>1. API Key Auth</strong> <span class="badge badge-red">401</span>
+        <p class="text-sm">Bearer token DB hash'e karşı doğrulanır. İptal edilmişse anında red.</p>
+      </div>
+      <div class="card" style="border-left:4px solid #f97316;">
+        <strong>2. Origin Allowlist</strong> <span class="badge badge-amber">403</span>
+        <p class="text-sm">Yumuşak kontrol (spoof edilebilir). Yanlış-site kazasını önler. Asıl bariyer değil.</p>
+      </div>
+      <div class="card" style="border-left:4px solid #f59e0b;">
+        <strong>3. Cloudflare Turnstile</strong> <span class="badge badge-amber">403</span>
+        <p class="text-sm">Asıl bot bariyeri. CAPTCHA, SMS'siz. Siteverify sunucuda. Token tek kullanımlık.</p>
+      </div>
+      <div class="card" style="border-left:4px solid #8b5cf6;">
+        <strong>4. IP Rate-Limit</strong> <span class="badge badge-purple">429</span>
+        <p class="text-sm">Redis sliding-window. POST ve GET limitli. Scraping + brute-force engeli.</p>
+      </div>
+      <div class="card" style="border-left:4px solid #ec4899;">
+        <strong>5. Telefon 7-Gün Spam</strong> <span class="badge badge-red">422</span>
+        <p class="text-sm">HMAC kör indeks ile aktif randevu kontrolü. Pencere ayarlanabilir (0 = kapalı). İptal edilenler sayılmaz.</p>
+      </div>
+      <div class="card" style="border-left:4px solid #14b8a6;">
+        <strong>6. Slot Geçerlilik</strong> <span class="badge badge-green">422</span>
+        <p class="text-sm">Çalışma saati içi mi? Tatil mi? Geçmiş mi? Grid'e hizalı mı? Minimum süre var mı? 5 ayrı check.</p>
+      </div>
+    </div>
+
+    <div style="text-align:center; margin-top:16px;">
+      <span style="font-size:24px; color:#9ca3af;">↓</span>
+      <div style="display:inline-block; padding:12px 24px; background:#1e3a5f; color:white; border-radius:8px; margin:4px; font-size:14px; font-weight:600;">🗄️ DB: EXCLUDE Constraint (Atomik Çakışma)</div>
+      <span style="font-size:24px; color:#9ca3af;">↓</span>
+      <div style="display:inline-block; padding:12px 24px; background:#059669; color:white; border-radius:8px; margin:4px; font-size:14px; font-weight:600;">✅ Randevu Kaydedildi</div>
+    </div>
+
+    <div class="info-box">
+      <strong>Katmanlı felsefe:</strong> Hiçbir katman tek başına yeterli görülmez. API key JS'de görünür → sır değil. Asıl güvenlik: Turnstile + slot doğrulama + DB constraint + rate-limit birlikte çalışır.
+    </div>
+  </div>
+  <div class="slide-footer"><span>Kodbox — Randevu Modülü PRD v1.8</span><span>Gizli</span></div>
+</div>
+
+<!-- SLIDE 9: KVKK COMPLIANCE -->
+<div class="slide">
+  <div class="section-header">
+    <div class="num">08</div>
+    <div>
+      <h2>KVKK Uyumluluğu</h2>
+      <div class="desc">Sağlık verisi işleyen muayenehaneler için kritik</div>
+    </div>
+  </div>
+  <div class="content">
+    <div class="grid grid-2">
+      <div>
+        <h4>🔐 PII Şifreleme (Envelope Encryption)</h4>
+        <ul class="check-list">
+          <li>Her firmanın kendi Veri Şifreleme Anahtarı (DEK)</li>
+          <li>Anahtar şifreleme anahtarı (KEK) env'de, DB'de değil</li>
+          <li><strong>DB dump'ında sadece ciphertext</strong></li>
+          <li>AAD: tablo + kolon + satır ID + tenant ID</li>
+          <li>Firma silinince DEK imha → crypto-shredding</li>
+          <li>7 PII alanı boot'ta doğrulanır (eksik = uygulama başlamaz)</li>
+        </ul>
+      </div>
+      <div>
+        <h4>📜 İkili KVKK Akışı</h4>
+        <table class="compact">
+          <tr><th></th><th>Aydınlatma</th><th>Açık Rıza</th></tr>
+          <tr><td><strong>Ne zaman?</strong></td><td>Her randevuda zorunlu</td><td>Sadece özel nitelikli sebepte (örn. muayene, aşı)</td></tr>
+          <tr><td><strong>Metin kaynağı</strong></td><td colspan="2">Firma kendi yayınlar VEYA platform varsayılanı</td></tr>
+          <tr><td><strong>Sürümleme</strong></td><td colspan="2">Insert-only tablo, her kayıt yeni değişmez satır</td></tr>
+          <tr><td><strong>İspat</strong></td><td colspan="2">Onaylanan sürüm ID'si randevuya damgalanır, içerik hash'li</td></tr>
+        </table>
+
+        <h4 style="margin-top:12px;">🔒 Per-Tenant Kör İndeks</h4>
+        <ul class="arrow-list">
+          <li>Aynı telefon farklı firmalarda <strong>farklı HMAC</strong></li>
+          <li>Firma DEK'inden HKDF ile türetilir</li>
+          <li>Cross-tenant korelasyon <strong>kriptografik olarak imkânsız</strong></li>
+          <li>Spam kontrolü çalışır, gizlilik korunur</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="highlight-box">
+      <strong>Hukuki açık borç (deploy öncesi):</strong> Retention süresinin somut değeri, tek müşteri KVKK erişim/silme talebi akışı, DPA + veri işleyen açıklaması tamamlanmalı.
+    </div>
+  </div>
+  <div class="slide-footer"><span>Kodbox — Randevu Modülü PRD v1.8</span><span>Gizli</span></div>
+</div>
+
+<!-- SLIDE 10: API OVERVIEW -->
+<div class="slide">
+  <div class="section-header">
+    <div class="num">09</div>
+    <div>
+      <h2>API Mimarisi</h2>
+      <div class="desc">Panel + Public + Super Admin endpoint'leri</div>
+    </div>
+  </div>
+  <div class="content">
+    <div class="grid grid-2">
+      <div>
+        <h4>🖥️ Panel Endpoint'leri (auth gerekli)</h4>
+        <table class="compact" style="font-size:13px;">
+          <tr><th>Method</th><th>Path</th></tr>
+          <tr><td>GET</td><td>/randevu/ozet</td></tr>
+          <tr><td>GET</td><td>/randevu/takvim?ay=</td></tr>
+          <tr><td>GET</td><td>/randevu/gun?tarih=</td></tr>
+          <tr><td>GET</td><td>/randevu/liste</td></tr>
+          <tr><td>POST</td><td>/randevu</td></tr>
+          <tr><td>GET/PATCH</td><td>/randevu/:id</td></tr>
+          <tr><td>POST</td><td>/randevu/:id/iptal</td></tr>
+          <tr><td>POST</td><td>/randevu/:id/onayla</td></tr>
+          <tr><td>POST</td><td>/randevu/:id/reddet</td></tr>
+          <tr><td>POST</td><td>/randevu/:id/tamamla</td></tr>
+          <tr><td>POST</td><td>/randevu/:id/gelmedi</td></tr>
+          <tr><td>GET/POST/PATCH/DELETE</td><td>/randevu/sebepler[/:id]</td></tr>
+          <tr><td>GET/PATCH</td><td>/randevu/ayarlar</td></tr>
+          <tr><td>GET/PUT</td><td>/randevu/ayarlar/calisma-saatleri</td></tr>
+          <tr><td>GET/POST/DELETE</td><td>/randevu/ayarlar/tatiller[/:id]</td></tr>
+          <tr><td>GET/POST</td><td>/randevu/ayarlar/kvkk[/:id]</td></tr>
+          <tr><td>GET/POST/PATCH/DELETE</td><td>/randevu/ayarlar/calisanlar[/:id]</td></tr>
+          <tr><td>GET/POST/PATCH/DELETE</td><td>/randevu/ayarlar/etiketler[/:id]</td></tr>
+          <tr><td>GET/POST/DELETE</td><td>/randevu/ayarlar/diller[/:id]</td></tr>
+          <tr><td>GET</td><td>/randevu/talepler</td></tr>
+          <tr><td>GET</td><td>/randevu/rapor/ozet</td></tr>
+          <tr><td>GET</td><td>/randevu/rapor/detay</td></tr>
+        </table>
+      </div>
+      <div>
+        <h4>🌐 Public API Endpoint'leri</h4>
+        <table class="compact" style="font-size:13px;">
+          <tr><th>Method</th><th>Path</th></tr>
+          <tr><td>GET</td><td>/public/randevu/musait-gunler</td></tr>
+          <tr><td>GET</td><td>/public/randevu/musait-saatler?tarih=</td></tr>
+          <tr><td>GET</td><td>/public/randevu/sebepler?dil=</td></tr>
+          <tr><td>GET</td><td>/public/randevu/calisanlar</td></tr>
+          <tr><td>GET</td><td>/public/randevu/diller</td></tr>
+          <tr><td>GET</td><td>/public/randevu/kvkk-metin?dil=</td></tr>
+          <tr><td>POST</td><td>/public/randevu</td></tr>
+        </table>
+
+        <h4 style="margin-top:12px;">🛡️ Super Admin (Platform)</h4>
+        <table class="compact" style="font-size:13px;">
+          <tr><th>Method</th><th>Path</th></tr>
+          <tr><td>GET/POST/DELETE</td><td>/admin/firmalar/:id/moduller/randevu/api-key</td></tr>
+          <tr><td>GET/POST</td><td>/admin/randevu/kvkk-varsayilan</td></tr>
+        </table>
+
+        <div class="card" style="margin-top:16px; background:#fef2f2; border-color:#fecaca;">
+          <h4 style="color:#dc2626;">⚠️ Hata Kodu Taksonomisi</h4>
+          <p class="text-sm">Her hata durumu ayrı <code>error.code</code> taşır. Özellikle <strong>422 → 6 farklı sebep</strong>: TELEFON_FORMAT, TELEFON_SPAM, SLOT_GECERSIZ, AYDINLATMA_ONAY_YOK, ACIK_RIZA_YOK, METIN_REFERANS_GECERSIZ, VALIDATION.<br>Artı: 401 API_KEY_GECERSIZ, 403 ORIGIN_IZINSIZ / TURNSTILE_BASARISIZ, 409 SLOT_DOLU, 429 RATE_LIMIT.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="slide-footer"><span>Kodbox — Randevu Modülü PRD v1.8</span><span>Gizli</span></div>
+</div>
+
+<!-- SLIDE 11: FRONTEND PAGES -->
+<div class="slide">
+  <div class="section-header">
+    <div class="num">10</div>
+    <div>
+      <h2>Frontend Sayfaları</h2>
+      <div class="desc">5 ana sayfa + detay drawer + diyaloglar + super admin</div>
+    </div>
+  </div>
+  <div class="content">
+    <div class="grid grid-2">
+      <div class="card">
+        <h4>🏠 1. Hub + Takvim <code>/randevu</code></h4>
+        <p class="text-sm">Ana sayfa. Üst KPI kartları (bugün · kalan · bekleyen · hafta · ay), alt takvim (2/3) + slot paneli (1/3). Personel tüm gün bu ekranda. Slot renkleri: boş gri, dolu beyaz, bekleyen sarı, tamamlanan yeşil, gelmeyen kırmızı.</p>
+      </div>
+      <div class="card">
+        <h4>⏳ 2. Talepler <code>/randevu/talepler</code></h4>
+        <p class="text-sm">Sadece manuel onay modunda görünür. Bekleyen randevular tablosu. Onayla / reddet butonları her satırda. 3 noktada görünürlük: sidebar badge + KPI kartı + takvim slot sarı badge.</p>
+      </div>
+      <div class="card">
+        <h4>📋 3. Tüm Randevular <code>/randevu/liste</code></h4>
+        <p class="text-sm">Tablo görünümü. Filtreler: tarih aralığı, durum, kaynak, çalışan, etiket, kişi adı. Sıralama, sayfalama. Satıra tıkla → detay drawer'ı.</p>
+      </div>
+      <div class="card">
+        <h4>📊 4. Rapor <code>/randevu/rapor</code></h4>
+        <p class="text-sm">KPI row + 2×2 grafik grid: günlük dağılım (çubuk), sebep pasta, kaynak çubuk, çalışan performansı, saat heatmap. Tarih aralığı seçici.</p>
+      </div>
+    </div>
+
+    <div class="grid grid-3" style="margin-top:16px;">
+      <div class="card">
+        <h4>📝 Detay Drawer'ı</h4>
+        <p class="text-sm">Sağ panel. Kişi bilgisi (tam telefon), randevu bilgisi (sebep · çalışan · etiket · not), KVKK (hangi sürüme onay), tamamlama detayı, aynı kişinin geçmiş randevuları (CRM). Duruma göre aksiyon butonları.</p>
+      </div>
+      <div class="card">
+        <h4>⚙️ 5. Ayarlar <code>/randevu/ayarlar</code></h4>
+        <p class="text-sm">2 üst sekme: <strong>Temel Ayarlar</strong> (Genel · Çalışma Saatleri · Tatiller) ve <strong>İçerik Yönetimi</strong> (Çalışanlar · Sebepler · Etiketler · Diller · KVKK Metinleri).</p>
+      </div>
+      <div class="card">
+        <h4>🛠️ Super Admin</h4>
+        <p class="text-sm">Firma modül detayı: API key üret/yenile/iptal, origin yönetimi. Platform varsayılan KVKK metni yönetimi. <strong>Tenant kendi panelinde API key görmez/yönetmez.</strong></p>
+      </div>
+    </div>
+  </div>
+  <div class="slide-footer"><span>Kodbox — Randevu Modülü PRD v1.8</span><span>Gizli</span></div>
+</div>
+
+<!-- SLIDE 12: BUILD PHASES -->
+<div class="slide">
+  <div class="section-header">
+    <div class="num">11</div>
+    <div>
+      <h2>Build Faz Planı (R0 → R5)</h2>
+      <div class="desc">6 faz, her fazın net çıkış kriteri</div>
+    </div>
+  </div>
+  <div class="content">
+    <div class="phase-bar">
+      <div class="phase r0">
+        <div class="label">R0 · 1-2 hafta</div>
+        <div class="name">Temel & Doğrulama</div>
+        <div class="detail">12 tablo migration, EXCLUDE constraint, fail-closed RLS, hassasAlanlar boot doğrulaması</div>
+      </div>
+      <div class="phase r1">
+        <div class="label">R1 · 2-3 hafta</div>
+        <div class="name">Ayarlar & Hub</div>
+        <div class="detail">Ayarlar CRUD, çalışma saatleri, tatiller, çalışan/sebep/etiket/dil yönetimi, Hub+Takvim sayfası</div>
+      </div>
+      <div class="phase r2">
+        <div class="label">R2 · 3-4 hafta</div>
+        <div class="name">Panel Randevu + PII</div>
+        <div class="detail">Oluştur/düzenle/iptal/onayla/reddet/tamamla/gelmedi, PII şifreleme (7 alan), HMAC, EXCLUDE çift-kayıt</div>
+      </div>
+    </div>
+    <div class="phase-bar">
+      <div class="phase r3">
+        <div class="label">R3 · 2 hafta</div>
+        <div class="name">KVKK + Çoklu Dil</div>
+        <div class="detail">KVKK metin insert-only, firma + platform akışı, aydınlatma/açık rıza bağlama, sebep çeviri validasyonu</div>
+      </div>
+      <div class="phase r4">
+        <div class="label">R4 · 2-3 hafta</div>
+        <div class="name">Public API + Auth Yığını</div>
+        <div class="detail">API-key guard, Turnstile, rate-limit guard (Redis), CORS *, müsait GET'ler, public POST, super_admin UI</div>
+      </div>
+      <div class="phase r5">
+        <div class="label">R5 · 1-2 hafta</div>
+        <div class="name">Sertleştirme & Teslim</div>
+        <div class="detail">Audit tamlığı, 6 realtime event, rapor sayfası, OpenAPI, CI statik script, hukuki açık borçlar</div>
+      </div>
+    </div>
+
+    <div class="stat-row" style="margin-top:20px;">
+      <div class="stat green">
+        <div class="num">~12</div>
+        <div class="label">Hafta (Toplam Tahmini)</div>
+      </div>
+      <div class="stat">
+        <div class="num">12</div>
+        <div class="label">Tablo (Migration)</div>
+      </div>
+      <div class="stat amber">
+        <div class="num">7</div>
+        <div class="label">PII Alanı (Şifreli)</div>
+      </div>
+      <div class="stat purple">
+        <div class="num">~45</div>
+        <div class="label">API Endpoint'i</div>
+      </div>
+    </div>
+
+    <div class="info-box">
+      <strong>R0 çıkış kriteri kritik:</strong> 3 RLS testi + hassasAlanlar boot testi geçmeden R1'e geçilmez. Bu disiplin PRD.md Faz 0'dan miras.
+    </div>
+  </div>
+  <div class="slide-footer"><span>Kodbox — Randevu Modülü PRD v1.8</span><span>Gizli</span></div>
+</div>
+
+<!-- SLIDE 13: KEY TECHNICAL DECISIONS -->
+<div class="slide">
+  <div class="section-header">
+    <div class="num">12</div>
+    <div>
+      <h2>Kritik Mimari Kararlar</h2>
+      <div class="desc">Neden böyle yapıyoruz?</div>
+    </div>
+  </div>
+  <div class="content">
+    <div class="grid grid-2">
+      <div class="card" style="border-left:3px solid var(--primary);">
+        <h4>🔒 PII Şifreleme: Firma Bazlı DEK</h4>
+        <p class="text-sm">Her firmanın kendi şifreleme anahtarı. DB dump'ında sadece ciphertext. Aynı telefon iki firmada farklı HMAC. Firma silinince crypto-shred.</p>
+      </div>
+      <div class="card" style="border-left:3px solid var(--green);">
+        <h4>⛔ EXCLUDE Constraint (Atomik Çakışma)</h4>
+        <p class="text-sm"><code>btree_gist</code> + <code>tsrange &&</code> ile DB düzeyinde. Check-then-act yarışı yok. İlk gelen kazanır, ikinci 409.</p>
+      </div>
+      <div class="card" style="border-left:3px solid var(--amber);">
+        <h4>📋 Panelde Üzerine Yazma YOK</h4>
+        <p class="text-sm">Dolu slota bilinçli çift kayıt yapılır, mevcut randevu korunur. <code>cakismaya_izin=true</code> bayrağı ile. Silme/i ptal yok.</p>
+      </div>
+      <div class="card" style="border-left:3px solid var(--purple);">
+        <h4>🗝️ API Key Super Admin'de</h4>
+        <p class="text-sm">Firma kendi panelinde API key görmez/yönetmez. Super admin üretir, bir kez gösterir. Bilinçli güvenlik kararı.</p>
+      </div>
+      <div class="card" style="border-left:3px solid #ec4899;">
+        <h4>📜 KVKK: Kullanıcının Gördüğü Sürüm Esastır</h4>
+        <p class="text-sm">Form açıkken metin güncellense bile ret yok. Onaylanan sürüm ID'si damgalanır, değişmez satırdan her an birebir üretilir.</p>
+      </div>
+      <div class="card" style="border-left:3px solid #14b8a6;">
+        <h4>⚡ Realtime PII Taşımaz</h4>
+        <p class="text-sm">Socket.io event payload'ı sadece id + meta. İstemci event'i alınca REST'ten yeniden çeker. SECURITY §10.1 prensibi.</p>
+      </div>
+    </div>
+  </div>
+  <div class="slide-footer"><span>Kodbox — Randevu Modülü PRD v1.8</span><span>Gizli</span></div>
+</div>
+
+<!-- SLIDE 14: TECH STACK & DEPENDENCIES -->
+<div class="slide">
+  <div class="section-header">
+    <div class="num">13</div>
+    <div>
+      <h2>Teknik Altyapı & Bağımlılıklar</h2>
+      <div class="desc">Neye ihtiyaç var, ne hazır, ne sıfırdan kurulacak?</div>
+    </div>
+  </div>
+  <div class="content">
+    <div class="grid grid-2">
+      <div>
+        <h4>✅ Mevcut (Platformta Hazır)</h4>
+        <table class="compact">
+          <tr><th>Servis</th><th>Durum</th></tr>
+          <tr><td><code>PrismaService</code> + RLS</td><td><span class="badge badge-green">Hazır</span></td></tr>
+          <tr><td><code>AbilityService</code> (CASL yetki)</td><td><span class="badge badge-green">Hazır</span></td></tr>
+          <tr><td><code>AuditService</code> (işlem günlüğü)</td><td><span class="badge badge-green">Hazır</span></td></tr>
+          <tr><td><code>CryptoService</code> (PII şifreleme)</td><td><span class="badge badge-green">Hazır</span></td></tr>
+          <tr><td><code>NotificationService</code></td><td><span class="badge badge-green">Hazır</span></td></tr>
+          <tr><td><code>RealtimeService</code> (Socket.io)</td><td><span class="badge badge-green">Hazır</span></td></tr>
+          <tr><td><code>KODBOX_KEK_V{n}</code> (env)</td><td><span class="badge badge-green">Hazır</span></td></tr>
+        </table>
+      </div>
+      <div>
+        <h4>🆕 Bu Modülde İlk Kez Kurulacak</h4>
+        <table class="compact">
+          <tr><th>Bileşen</th><th>Açıklama</th></tr>
+          <tr><td><code>ApiKeyGuard</code></td><td>Bearer token → hash DB'de ara → tenant çöz</td></tr>
+          <tr><td>Cloudflare Turnstile</td><td>Siteverify entegrasyonu, <code>TURNSTILE_SECRET_KEY</code> env</td></tr>
+          <tr><td>Rate-Limit Guard</td><td>Redis sliding-window (mevcut <code>ThrottlerGuard</code> bağlı değil)</td></tr>
+          <tr><td>CORS <code>*</code> (public)</td><td><code>/public/randevu/*</code> için her origin'e açık</td></tr>
+          <tr><td><code>btree_gist</code> ext.</td><td>PostgreSQL extension (EXCLUDE constraint için)</td></tr>
+          <tr><td>Idempotency (Redis)</td><td><code>Idempotency-Key</code> başlığı, 10dk TTL</td></tr>
+        </table>
+
+        <div class="highlight-box" style="margin-top:16px;">
+          <strong>Randevu, kripto altyapısının ilk tüketicisi.</strong> <code>CryptoService</code> zaten prod'da çalışıyor. Randevu, bunu gerçek veriyle kullanan ilk modül olacak.
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="slide-footer"><span>Kodbox — Randevu Modülü PRD v1.8</span><span>Gizli</span></div>
+</div>
+
+<!-- SLIDE 15: ACCEPTANCE CRITERIA SUMMARY -->
+<div class="slide">
+  <div class="section-header">
+    <div class="num">14</div>
+    <div>
+      <h2>Kabul Kriterleri Özeti</h2>
+      <div class="desc">12 KK başlığı, 100+ kontrol noktası</div>
+    </div>
+  </div>
+  <div class="content">
+    <div class="grid grid-2">
+      <div class="card">
+        <h4>KK#1 — Modül Kurulumu</h4>
+        <p class="text-sm">Self-register, 12 tablo migration, EXCLUDE constraint, fail-closed RLS, KVKK insert-only</p>
+      </div>
+      <div class="card">
+        <h4>KK#2 — Ayarlar</h4>
+        <p class="text-sm">Çoklu çalışma aralığı, tatiller, sebepler CRUD, süre seçimi. API key sekmesi tenant'ta YOK.</p>
+      </div>
+      <div class="card">
+        <h4>KK#3/#3b — Oluşturma & Düzenleme</h4>
+        <p class="text-sm">Müsait/dolu indikatörü, çift-kayıt (mevcut korunur), KVKK tik zorunlu, tarih/saat dahil tam düzenleme</p>
+      </div>
+      <div class="card">
+        <h4>KK#4 — Takvim & Ana Sayfa</h4>
+        <p class="text-sm">KPI + takvim indikatörü + slot listesi + detayda tam telefon. Hub + takvim birleşik.</p>
+      </div>
+      <div class="card">
+        <h4>KK#5 — Public API</h4>
+        <p class="text-sm">Müsait gün/saat, sebepler, POST (teyit kodu), atomik çakışma (409). Public iptal ertelendi.</p>
+      </div>
+      <div class="card">
+        <h4>KK#6 — Spam & Güvenlik</h4>
+        <p class="text-sm">API key (401), Turnstile (403), origin (403), rate-limit (429), spam (422), slot geçerlilik (422).</p>
+      </div>
+      <div class="card">
+        <h4>KK#6b — KVKK Sürümleme</h4>
+        <p class="text-sm">Değişmez sürümler, tek yayında, platform fallback, onaylanan metin birebir üretilir ispat.</p>
+      </div>
+      <div class="card">
+        <h4>KK#7 — PII Şifreleme</h4>
+        <p class="text-sm">7 alan şifreli, firma çözer, cross-tenant korelasyon yok, crypto-shred, boot doğrulaması.</p>
+      </div>
+      <div class="card">
+        <h4>KK#8 — Yetki & İzolasyon</h4>
+        <p class="text-sm">Capability bazlı render, public_api toggle, Firma A ≠ Firma B, RLS fail-closed.</p>
+      </div>
+      <div class="card">
+        <h4>KK#9 — Audit Log</h4>
+        <p class="text-sm">Oluşturma/düzenleme/iptal/onay/red/tamamla/gelmedi. API'de actor=NULL, IP dolu.</p>
+      </div>
+      <div class="card">
+        <h4>KK#10 — Realtime</h4>
+        <p class="text-sm">6 event, PII'siz payload, TanStack Query invalidate, kendi işlemin için çift toast önlemi.</p>
+      </div>
+      <div class="card">
+        <h4>KK#11/#12 — UI & v1.7/v1.8</h4>
+        <p class="text-sm">Loading/empty/error, RHF+zod, responsive. Onay akışı, çalışan/not/CRM/i18n, tamamlandı/gelmedi, etiket, rapor.</p>
+      </div>
+    </div>
+  </div>
+  <div class="slide-footer"><span>Kodbox — Randevu Modülü PRD v1.8</span><span>Gizli</span></div>
+</div>
+
+<!-- SLIDE 16: OUT OF SCOPE -->
+<div class="slide">
+  <div class="section-header">
+    <div class="num">15</div>
+    <div>
+      <h2>Kapsam Dışı (Bu Fazda Yok)</h2>
+      <div class="desc">Bilinçli olarak sonraya bırakılanlar</div>
+    </div>
+  </div>
+  <div class="content">
+    <div class="grid grid-2">
+      <div class="card" style="opacity:0.7;">
+        <h4>📧 E-posta / SMS Hatırlatmaları</h4>
+        <p class="text-sm">Kullanıcı kararı: gerek yok. Randevu öncesi otomatik hatırlatma bu fazda yapılmayacak.</p>
+      </div>
+      <div class="card" style="opacity:0.7;">
+        <h4>💳 Çevrimiçi Ödeme / Depozito</h4>
+        <p class="text-sm">Randevu sırasında ödeme alma, depozito tahsilatı sonraki fazda.</p>
+      </div>
+      <div class="card" style="opacity:0.7;">
+        <h4>📅 Takvim Senkronizasyonu</h4>
+        <p class="text-sm">Google/Outlook/Apple Calendar ile iki yönlü senkronizasyon. İsteniyor ama sonraki faz.</p>
+      </div>
+      <div class="card" style="opacity:0.7;">
+        <h4>💬 WhatsApp / Telegram</h4>
+        <p class="text-sm">Mesajlaşma platformları üzerinden randevu alma/onaylama. Sonraki faz.</p>
+      </div>
+      <div class="card" style="opacity:0.7;">
+        <h4>⏱️ Sebep Bazlı Değişken Süre</h4>
+        <p class="text-sm">Her sebep için farklı randevu süresi. Şimdilik tek global süre (15/30/45/60 dk).</p>
+      </div>
+      <div class="card" style="opacity:0.7;">
+        <h4>🔄 Public Self-Servis İptal</h4>
+        <p class="text-sm">Müşterinin teyit koduyla kendi randevusunu iptal etmesi. Teyit kodu üretiliyor ama iptal yüzeyi ertelendi. İptal şimdilik panelden.</p>
+      </div>
+    </div>
+  </div>
+  <div class="slide-footer"><span>Kodbox — Randevu Modülü PRD v1.8</span><span>Gizli</span></div>
+</div>
+
+<!-- SLIDE 17: COMPETITIVE ADVANTAGE -->
+<div class="slide">
+  <div class="section-header">
+    <div class="num">16</div>
+    <div>
+      <h2>Rekabet Avantajı</h2>
+      <div class="desc">Neden Kodbox Randevu Modülü?</div>
+    </div>
+  </div>
+  <div class="content">
+    <div class="grid grid-2">
+      <div class="card" style="border-top: 3px solid var(--primary);">
+        <h4>🏢 Tenant-İzole Mimari</h4>
+        <p>Her firmanın verisi kriptografik olarak izole. Aynı telefon farklı firmalarda farklı HMAC. DB dump'ında cross-tenant korelasyon imkânsız.</p>
+      </div>
+      <div class="card" style="border-top: 3px solid var(--green);">
+        <h4>🏥 Sağlık Sektörü Hazır</h4>
+        <p>Özel nitelikli veri için açık rıza akışı, insert-only KVKK metin sürümleme, ispat zinciri. Muayenehaneler için kutuda hukuki uyum.</p>
+      </div>
+      <div class="card" style="border-top: 3px solid var(--amber);">
+        <h4>🌍 Çoklu Dil Desteği</h4>
+        <p>Sadece panel değil, public form da 3+ dilde. Turizm bölgelerindeki işletmeler için yabancı dilde randevu formu.</p>
+      </div>
+      <div class="card" style="border-top: 3px solid var(--purple);">
+        <h4>🔗 Headless Public API</h4>
+        <p>Form UI'si Kodbox'ta değil, API'de. Firma istediği frontend framework ile istediği tasarımda form yapabilir. OpenAPI dokümanlı.</p>
+      </div>
+      <div class="card" style="border-top: 3px solid #ec4899;">
+        <h4>⚡ Gerçek Zamanlı</h4>
+        <p>6 farklı Socket.io event'i. Personel ekranında slotlar anlık güncellenir. Kendi işlemin için çift toast önlenir.</p>
+      </div>
+      <div class="card" style="border-top: 3px solid #14b8a6;">
+        <h4>📦 Platforma Gömülü</h4>
+        <p>Müstakil SaaS değil, Kodbox içinde bir modül. Firma zaten platformu kullanıyorsa, randevu ekstra hesap/üyelik olmadan anında açılır.</p>
+      </div>
+    </div>
+  </div>
+  <div class="slide-footer"><span>Kodbox — Randevu Modülü PRD v1.8</span><span>Gizli</span></div>
+</div>
+
+<!-- SLIDE 18: KEY METRICS -->
+<div class="slide">
+  <div class="section-header">
+    <div class="num">17</div>
+    <div>
+      <h2>Başarı Metrikleri & Genel Rakamlar</h2>
+      <div class="desc">Bu modülün büyüklüğünü anlamak için</div>
+    </div>
+  </div>
+  <div class="content">
+    <div class="stat-row">
+      <div class="stat">
+        <div class="num">12</div>
+        <div class="label">Veritabanı Tablosu</div>
+      </div>
+      <div class="stat green">
+        <div class="num">~45</div>
+        <div class="label">Toplam API Endpoint</div>
+      </div>
+      <div class="stat amber">
+        <div class="num">5</div>
+        <div class="label">Enum Tipi</div>
+      </div>
+      <div class="stat purple">
+        <div class="num">7</div>
+        <div class="label">Şifreli PII Alanı</div>
+      </div>
+    </div>
+
+    <div class="stat-row">
+      <div class="stat red">
+        <div class="num">6</div>
+        <div class="label">Build Fazı</div>
+      </div>
+      <div class="stat">
+        <div class="num">~12</div>
+        <div class="label">Hafta (Tahmini)</div>
+      </div>
+      <div class="stat green">
+        <div class="num">45+</div>
+        <div class="label">Kullanıcı Hikayesi</div>
+      </div>
+      <div class="stat amber">
+        <div class="num">12</div>
+        <div class="label">KK Başlığı</div>
+      </div>
+    </div>
+
+    <div class="grid grid-2" style="margin-top:24px;">
+      <div>
+        <h4>📄 Doküman</h4>
+        <table class="compact">
+          <tr><td>PRD</td><td>~2,027 satır, 28 not, 12 KK, 25 mimari karar</td></tr>
+          <tr><td>SCHEMA.md</td><td>12 tablo + 5 enum + EXCLUDE + RLS</td></tr>
+          <tr><td>BACKEND.md</td><td>~45 endpoint + hata taksonomisi</td></tr>
+          <tr><td>SECURITY.md</td><td>CORS *, 7 PII, Turnstile, rate-limit</td></tr>
+          <tr><td>DEPLOY.md</td><td>Env değişkenleri, btree_gist</td></tr>
+        </table>
+      </div>
+      <div>
+        <h4>🔧 Yeni Kurulacak Altyapı</h4>
+        <ul class="arrow-list">
+          <li>API Key Auth Guard (Bearer → tenant)</li>
+          <li>Cloudflare Turnstile siteverify</li>
+          <li>Redis sliding-window rate-limit</li>
+          <li>btree_gist + EXCLUDE constraint</li>
+          <li>CORS * (public uçlar)</li>
+          <li>Idempotency-Key (Redis, 10dk TTL)</li>
+          <li>CI assertion script (alan sonek doğrulama)</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="slide-footer"><span>Kodbox — Randevu Modülü PRD v1.8</span><span>Gizli</span></div>
+</div>
+
+<!-- SLIDE 19: NEXT STEPS -->
+<div class="slide">
+  <div class="section-header">
+    <div class="num">18</div>
+    <div>
+      <h2>Sonraki Adımlar & Karar Bekleyenler</h2>
+      <div class="desc">Yola çıkmadan önce netleşmesi gerekenler</div>
+    </div>
+  </div>
+  <div class="content">
+    <div class="grid grid-2">
+      <div>
+        <h4>✅ Hazır / Karar Verilmiş</h4>
+        <ul class="check-list">
+          <li>PRD v1.8 onaya hazır</li>
+          <li>Kanonik dokümanlar senkronize (SCHEMA, BACKEND, SECURITY, DEPLOY)</li>
+          <li>Mimari kararların tamamı net</li>
+          <li>Faz planı (R0→R5) tanımlı</li>
+          <li>Kabul kriterleri (12 KK) belirli</li>
+          <li>Kapsam dışı liste net</li>
+          <li>Kod tabanındaki eksik altyapılar tespit edildi</li>
+        </ul>
+      </div>
+      <div>
+        <h4>⏳ Karar / Aksiyon Bekleyen</h4>
+        <ul class="arrow-list">
+          <li><strong>PRD onayı</strong> — bu sunum sonrası</li>
+          <li><strong>Retention süresi</strong> — KVKK uyumu için somut gün sayısı</li>
+          <li><strong>Tek müşteri KVKK erişim/silme akışı</strong> — şu an sadece firma silme (crypto-shred) var</li>
+          <li><strong>DPA + veri işleyen açıklaması</strong> — hukuki metinler</li>
+          <li><strong>Turnstile hostname yönetimi</strong> — farklı müşteri domain'lerinde widget</li>
+          <li><strong>Public iptal sayfası domain kararı</strong> — Kodbox'ta mı, firmada mı? (bu fazda ertelendi)</li>
+          <li><strong>Rapor export (PDF/Excel)</strong> — kapsam dışı, sonraki faz</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="highlight-box" style="margin-top:20px;">
+      <strong>Önerilen yol:</strong> PRD onayı → R0 başlangıcı (migration + RLS + hassasAlanlar). R0'ın 3 RLS testi geçmeden R1'e geçilmez. Her faz sonunda checkpoint raporu.
+    </div>
+  </div>
+  <div class="slide-footer"><span>Kodbox — Randevu Modülü PRD v1.8</span><span>Gizli</span></div>
+</div>
+
+<!-- SLIDE 20: CLOSING -->
+<div class="slide cover" style="background: linear-gradient(135deg, #1e3a5f 0%, #312e81 50%, #1e3a5f 100%);">
+  <div class="logo">Kodbox</div>
+  <h1 style="font-size:42px;">Sorular & Görüşler</h1>
+  <p class="subtitle" style="font-size:18px;">
+    PRD v1.8 · 12 Tablo · ~45 Endpoint · 6 Faz · 12 KK<br>
+    KVKK Uyumlu · Çoklu Dil · Gerçek Zamanlı · Headless API
+  </p>
+  <div style="margin-top:40px; padding:24px 40px; background:rgba(255,255,255,.08); border-radius:12px; text-align:left; max-width:600px;">
+    <p style="font-size:14px; opacity:.8; margin-bottom:12px;">📄 Tam PRD belgesi:</p>
+    <code style="font-size:13px; opacity:.9;">dosyalar/prd-randevu.md</code>
+  </div>
+  <div class="meta" style="margin-top:40px;">
+    Kodbox · Randevu Modülü · 19 Temmuz 2026
+  </div>
+</div>
+
+</body>
+</html>

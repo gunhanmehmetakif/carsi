@@ -27,6 +27,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { BookText } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
 import { NotificationBell } from './NotificationBell';
 import { useAuthStore } from '@/lib/store';
@@ -44,6 +45,7 @@ const PATH_MAP: Record<string, string> = {
   'audit-log': 'Audit Log',
   'cop-kutusu': 'Çöp Kutusu',
   ayarlar: 'Ayarlar',
+  'api-dokumanlari': 'API Dokümanları',
   guvenlik: 'Güvenlik',
   baglantilar: 'Bağlantılar',
   'e-posta-sablonlari': 'E-posta Şablonları',
@@ -144,8 +146,26 @@ export function Topbar({
         </span>
       </div>
 
-      {/* Sağ: Tema / Bildirim / Avatar */}
+      {/* Sağ: (API Dokümanları — yalnız süper admin) / Tema / Bildirim / Avatar */}
       <div className="flex items-center gap-1">
+        {/* API Dokümanları — yalnız platform_admin; Topbar panel+admin ortak olduğu için rol koşullu.
+            Doküman /admin altında yaşar (middleware rol soft-redirect). Tema toggle'ının solunda. */}
+        {currentUser?.role === 'platform_admin' && (
+          <button
+            type="button"
+            onClick={() => router.push('/admin/api-dokumanlari')}
+            aria-label="API Dokümanları"
+            title="API Dokümanları"
+            className={cn(
+              'flex h-9 w-9 items-center justify-center rounded-sm text-core-muted transition-colors',
+              'hover:bg-core-surface-2 hover:text-core-fg',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-core-accent/40',
+            )}
+          >
+            <BookText className="h-[18px] w-[18px]" />
+          </button>
+        )}
+
         {/* Tema toggle */}
         <ThemeToggle />
 
