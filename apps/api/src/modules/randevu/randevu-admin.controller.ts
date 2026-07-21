@@ -6,6 +6,12 @@
  *
  * API öneki: /admin/randevu (moduller.controller.ts ile aynı guard deseni:
  * JwtAuthGuard + RolesGuard + @Roles("platform_admin")).
+ *
+ * **Konsolidasyon notu (MODULE-STANDARD §1.19 "Modül Dış API'leri"):** Bu
+ * controller R4'te ayrıca 5 bespoke `api-key/*` ucu barındırıyordu. Bu uçlar
+ * jenerik `/firmalar/:id/moduller/:mid/api/*` uçlarına (§1.19, `RandevuApiProvider`
+ * aracılığıyla) TAŞINDI ve buradan KALDIRILDI — tek kanonik yüzey kalsın diye.
+ * İş mantığı (`RandevuService.apiKey*`) değişmedi, yalnız çağıran uç değişti.
  */
 import { Body, Controller, Get, Post, Query, UseGuards } from "@nestjs/common";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";

@@ -5,8 +5,8 @@
  * Tablo + filtre (durum/kaynak/arama) + sayfalama; satıra tıkla → detay drawer'ı.
  */
 import { useMemo, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, Plus, Eye } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { CalendarDays, Plus, Eye, Tags, ChevronDown } from 'lucide-react';
 
 import { PageHeader } from '@/components/core/PageHeader';
 import { DataTable } from '@/components/core/DataTable';
@@ -15,11 +15,20 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuCheckboxItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuItem,
+} from '@/components/ui/dropdown-menu';
 
 import { randevuApi } from '@/lib/api/endpoints';
 import { queryKeys } from '@/lib/query/keys';
 import { useAbility } from '@/lib/ability';
-import { useRealtimeMany } from '@/lib/realtime';
+import { useRandevuRealtime } from '@/modules/randevu/lib/realtime-randevu';
 import { RandevuFormDialog } from '@/modules/randevu/components/RandevuFormDialog';
 import { RandevuDetayDrawer } from '@/modules/randevu/components/RandevuDetayDrawer';
 import type { RandevuListeMeta, RandevuListeSatiri, RandevuDetayDto } from '@/modules/randevu/types';
@@ -34,32 +43,41 @@ const DURUM_BADGE: Record<string, { variant: 'aktif' | 'beklemede' | 'donduruldu
   iptal: { variant: 'pasif', label: 'İptal' },
 };
 
-const RANDEVU_EVENTLERI = [
-  'randevu.randevu.yeni',
-  'randevu.randevu.beklemede',
-  'randevu.randevu.onaylandi',
-  'randevu.randevu.tamamlandi',
-  'randevu.randevu.gelmedi',
-  'randevu.randevu.iptal',
-];
-
 export default function RandevuListePage() {
   const ability = useAbility();
-  const queryClient = useQueryClient();
   const canOlustur = ability.can('randevu.randevu.olustur');
 
   const [sayfa, setSayfa] = useState(1);
   const [durum, setDurum] = useState('');
   const [kaynak, setKaynak] = useState('');
   const [arama, setArama] = useState('');
+  const [etiketIds, setEtiketIds] = useState<string[]>([]);
   const [formAcik, setFormAcik] = useState(false);
   const [duzenlenecek, setDuzenlenecek] = useState<RandevuDetayDto | null>(null);
   const [detayId, setDetayId] = useState<string | null>(null);
 
+  // Etiket filtresi seçenekleri (çoklu seçim).
+  const { data: etiketler } = useQuery({
+    queryKey: queryKeys.randevu.etiketler(),
+    queryFn: async () => (await randevuApi.etiketler.liste()) as { id: string; ad: string; renk?: string }[],
+  });
+
   const params = useMemo(
-    () => ({ sayfa, adet: SAYFA_BOYUTU, durum: durum || undefined, kaynak: kaynak || undefined, q: arama || undefined }),
-    [sayfa, durum, kaynak, arama],
+    () => ({
+      sayfa,
+      adet: SAYFA_BOYUTU,
+      durum: durum || undefined,
+      kaynak: kaynak || undefined,
+      q: arama || undefined,
+      etiketIds: etiketIds.length ? etiketIds : undefined,
+    }),
+    [sayfa, durum, kaynak, arama, etiketIds],
   );
+
+  const etiketToggle = (id: string) => {
+    setEtiketIds((mevcut) => (mevcut.includes(id) ? mevcut.filter((x) => x !== id) : [...mevcut, id]));
+    setSayfa(1);
+  };
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: queryKeys.randevu.liste(params),
@@ -69,9 +87,7 @@ export default function RandevuListePage() {
     },
   });
 
-  useRealtimeMany(RANDEVU_EVENTLERI, () => {
-    void queryClient.invalidateQueries({ queryKey: ['randevu'] });
-  });
+  useRandevuRealtime('liste');
 
   const columns: ColumnDef<RandevuListeSatiri>[] = [
     {
@@ -180,6 +196,45 @@ export default function RandevuListePage() {
             <SelectItem value="api">Web sitesi</SelectItem>
           </SelectContent>
         </Select>
+
+        {/* Etiket filtresi — çoklu seçim (OR) */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="secondary" size="md" className="min-w-[150px] justify-between gap-2">
+              <span className="flex items-center gap-2">
+                <Tags className="h-4 w-4" />
+                {etiketIds.length ? `Etiket (${etiketIds.length})` : 'Etiket'}
+              </span>
+              <ChevronDown className="h-4 w-4 opacity-60" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="max-h-72 w-56 overflow-y-auto">
+            <DropdownMenuLabel>Etikete göre filtrele</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {(etiketler ?? []).length === 0 ? (
+              <div className="px-2 py-1.5 text-sm text-core-muted">Etiket yok</div>
+            ) : (
+              (etiketler ?? []).map((e) => (
+                <DropdownMenuCheckboxItem
+                  key={e.id}
+                  checked={etiketIds.includes(e.id)}
+                  onCheckedChange={() => etiketToggle(e.id)}
+                  onSelect={(ev) => ev.preventDefault()}
+                >
+                  {e.ad}
+                </DropdownMenuCheckboxItem>
+              ))
+            )}
+            {etiketIds.length > 0 && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => { setEtiketIds([]); setSayfa(1); }}>
+                  Seçimi temizle
+                </DropdownMenuItem>
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       <div className="overflow-x-auto">
@@ -189,7 +244,7 @@ export default function RandevuListePage() {
           loading={isLoading}
           emptyIkon={CalendarDays}
           emptyTitle="Sonuç bulunamadı"
-          emptyDescription={durum || kaynak || arama ? 'Filtreleri değiştirmeyi deneyin.' : 'Henüz randevu yok.'}
+          emptyDescription={durum || kaynak || arama || etiketIds.length ? 'Filtreleri değiştirmeyi deneyin.' : 'Henüz randevu yok.'}
           emptyAksiyon={olusturAksiyon}
           totalCount={data?.meta?.toplam}
           pageSize={SAYFA_BOYUTU}

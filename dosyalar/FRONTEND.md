@@ -1,6 +1,11 @@
 # Kodbox — Frontend Spesifikasyonu (FRONTEND.md)
 
-> Sürüm: 1.2 · Tarih: 2026-07-04 · Durum: Onay için taslak
+> Sürüm: 1.3 · Tarih: 2026-07-20 · Durum: Onay için taslak
+>
+> Revizyon 1.3: §6.B.5.1 Firma — Modül Detayı'na opsiyonel **4. sekme "API'ler"** eklendi
+> (MODULE-STANDARD §1.19 "Modül Dış API'leri") — modül manifestinde `firmaModulApiler`
+> ilan ediyorsa görünür, etmiyorsa (çoğu modül) sekme hiç render edilmez. Randevu ilk
+> tüketici (Public Randevu API — R4).
 >
 > Revizyon 1.2: **Bildirim Çekirdek Servisi** (CORE) frontend'i eklendi — `NotificationProvider` + `NotificationBell` (Topbar) + `/bildirimler` sayfası (standart iskelet) + ses unlock (AudioContext) + Web Push abonelik UI (bkz. §3, §4.11, §6.C.7, §8). Garson çağrı sesi artık uygulama-geneli (bkz. §6.D.5).
 >
@@ -402,12 +407,13 @@ Köşe Kafe › Modüller
 ```
 
 #### 6.B.5.1 Firma — Modül Detayı — `/admin/firmalar/[firmaId]/moduller/[modulId]`
-- **Amaç:** O firmanın o modülüyle ilgili ayar/limit + kullanım + işlem günlüğü tek yerde (MODULE-STANDARD §1.15 "Modül Ayar Şeması" + §1.16 "Modül İşlem Günlüğü & Raporları"). Entitlement/kaldırma akışından **bağımsız**; §6.B.5'teki toggle/dropdown burada değişmez.
+- **Amaç:** O firmanın o modülüyle ilgili ayar/limit + kullanım + işlem günlüğü + (varsa) dış API yönetimi tek yerde (MODULE-STANDARD §1.15 "Modül Ayar Şeması" + §1.16 "Modül İşlem Günlüğü & Raporları" + §1.19 "Modül Dış API'leri"). Entitlement/kaldırma akışından **bağımsız**; §6.B.5'teki toggle/dropdown burada değişmez.
 - **Giriş:** §6.B.5 listesindeki modül başlığına tıklanınca açılır.
-- **Bölgeler:** PageHeader (geri linki) + üç sekme (`Tabs`):
+- **Bölgeler:** PageHeader (geri linki) + üç sabit sekme + opsiyonel 4. (`Tabs`):
   - **Ayarlar:** Form alanları backend'in döndürdüğü `semaAlanlari`'ndan (manifest `ayarSemasi`) **otomatik** üretilir: `tip="sayi"` → sayı input, `switch` → toggle, `metin` → metin input. Modülün ayarı yoksa EmptyState. Kaydet → `PUT .../ayarlar` (toast); sunucu semantik doğrulama yapar (tip/min-max/bilinmeyen key).
   - **Kullanım & Rapor:** Üstte domain KPI StatCard'ları (`GET .../kpi` — opsiyonel, sağlayıcı yoksa boş) → altında günlük/aylık/yıllık seçici (`Select`) + mini bar grafik (`MiniBarChart`, `GET .../rapor?aralik=`) + işlem türü kırılım tablosu + toplam. Rapor **jeneriktir** — her modülde kod yazmadan çalışır.
   - **İşlem Günlüğü:** `GET .../gunluk`'tan sayfalı DataTable (Zaman · Aktör · İşlem · Kaynak) + satır → detay Dialog (eski/yeni JSON, `/admin/audit-log` render deseniyle aynı). Jeneriktir.
+  - **API'ler (opsiyonel — MODULE-STANDARD §1.19):** Modül manifestinde `firmaModulApiler` ilan ediyorsa görünür (`GET .../api` boş dönerse sekme hiç render edilmez). Her ilan edilen API için bir kart: durum rozeti (Aktif/İptal edildi/Üretilmedi) · [Üret]/[Yenile]/[İptal] · ham anahtar **bir kez** gösteren kopyala-kapat dialoğu · (`originDestekli` ise) origin allowlist editörü (ekle/sil + kaydet). Jenerik `ModulApiProvider` sözleşmesi üzerinden çalışır — modül başına özel sayfa yazılmaz.
 - **Durumlar:** her sekme kendi loading skeleton / hata kartı + tekrar dene'sini bağımsız yönetir (standart iskelet).
 
 #### 6.B.6 Firma — Kullanıcılar — `/admin/firmalar/[firmaId]/kullanicilar`

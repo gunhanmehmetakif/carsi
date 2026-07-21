@@ -100,7 +100,15 @@ export const ListeRandevuQuerySchema = z.object({
   siralama: z.enum(["tarih_desc", "tarih_asc"]).optional().default("tarih_desc"),
   baslangic: z.string().regex(TARIH_REGEX).optional(),
   bitis: z.string().regex(TARIH_REGEX).optional(),
-  etiketId: z.string().uuid().optional(),
+  // Çoklu etiket filtresi (OR): ?etiketIds=a&etiketIds=b veya ?etiketIds=a,b.
+  // Query string tekil/dizi/CSV gelebildiğinden normalize edilir.
+  etiketIds: z
+    .preprocess((v) => {
+      if (v === undefined || v === null || v === "") return undefined;
+      const arr = Array.isArray(v) ? v : String(v).split(",");
+      return arr.map((s) => String(s).trim()).filter(Boolean);
+    }, z.array(z.string().uuid()).max(20))
+    .optional(),
   calisanId: z.string().uuid().optional(),
   q: z.string().trim().max(200).optional(),
 });

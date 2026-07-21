@@ -28,6 +28,9 @@ export const queryKeys = {
     ['firmalar', firmaId, 'moduller', modulId, 'rapor', aralik] as const,
   firmaModulKpi: (firmaId: string, modulId: string) =>
     ['firmalar', firmaId, 'moduller', modulId, 'kpi'] as const,
+  // Modül Dış API'leri (MODULE-STANDARD §1.19)
+  firmaModulApi: (firmaId: string, modulId: string) =>
+    ['firmalar', firmaId, 'moduller', modulId, 'api'] as const,
   firmaEntitlements: (firmaId: string) =>
     ['firmalar', firmaId, 'entitlements'] as const,
   slugKontrol: (slug: string) => ['firmalar', 'slug-kontrol', slug] as const,
@@ -111,6 +114,8 @@ export const queryKeys = {
     detay: (id: string) => ['randevu', 'detay', id] as const,
     liste: (params: Record<string, unknown>) => ['randevu', 'liste', params] as const,
     talepler: (params: Record<string, unknown>) => ['randevu', 'talepler', params] as const,
+    raporOzet: (params: Record<string, unknown>) => ['randevu', 'rapor', 'ozet', params] as const,
+    raporDetay: (params: Record<string, unknown>) => ['randevu', 'rapor', 'detay', params] as const,
   },
 
   // Modül: Müşteri Bulma

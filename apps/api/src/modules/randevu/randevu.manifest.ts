@@ -48,6 +48,9 @@ export const manifest: ModuleManifest = {
   sidebar: {
     tip: "grup", // >1 sayfa → açılır grup (MODULE-STANDARD §1.2)
     anaSayfa: "/randevu", // hub — bespoke takvim-workspace (§1.18 muafiyeti, PRD Not #29)
+    // Dinamik "bekleyen talep" sayaç rozeti — sayı frontend nav-badge registry'sinden
+    // (randevu.ozet → kpi.bekleyen) gelir; backend yalnız drift-parity için taşır.
+    rozet: { kaynak: "randevu.bekleyen", capability: "randevu.takvim.goruntule" },
     sayfalar: [
       {
         ad: "Randevu Talepleri",
@@ -155,4 +158,21 @@ export const manifest: ModuleManifest = {
    * kolonlarında yaşar (PRD Mimari #12, v1.9 §1.15 muafiyeti).
    */
   ayarSemasi: [],
+
+  /**
+   * Modül Dış API'leri (MODULE-STANDARD §1.19) — süper admin firma-modül
+   * detayında "API'ler" sekmesini besler. Randevu'nun tek dış API'si: R4'te
+   * kurulan Public Randevu API (API-key + Turnstile + Origin allowlist).
+   * Canlı durum `RandevuApiProvider` (§1.19 `ModulApiProvider`) tarafından
+   * sağlanır — `firmalar.module.ts`'te `MODUL_API_PROVIDERS`'a bağlanır.
+   */
+  firmaModulApiler: [
+    {
+      id: "public",
+      ad: "Public Randevu API",
+      aciklama: "Entegratöre (firma web sitesi) API-key + Turnstile ile randevu alma yüzeyi.",
+      capability: "randevu.public_api.*",
+      originDestekli: true,
+    },
+  ],
 };

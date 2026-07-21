@@ -1,6 +1,10 @@
 # Kodbox — Veri Modeli (SCHEMA.md)
 
-> Sürüm: 1.4 · Tarih: 2026-07-19 · Durum: Onay için taslak
+> Sürüm: 1.5 · Tarih: 2026-07-20 · Durum: Onay için taslak
+>
+> Revizyon 1.5: **Modül Dış API'leri konvansiyonu** (§6.6 not) — MODULE-STANDARD §1.19:
+> süper admin API-key yönetim UI'ı jenerikleşti ama veri modülde kalır; yeni bir platform-geneli
+> `module_api_key` tablosu **açılmadı**. Şema değişikliği yok, yalnız desen belgelendi.
 >
 > Revizyon 1.4: **Randevu v1.7→v1.9 senkronu** — §6 **7→12 tablo**: `randevu_calisan` (§6.8),
 > `randevu_dil` (§6.9), `randevu_sebep_ceviri` (§6.10), `randevu_etiket` (§6.11),
@@ -704,6 +708,14 @@ Gerçek zaman-aralığı çakışmasını DB düzeyinde atomik engeller (süre d
 | aktif | bool NOT NULL default true | |
 | created_at, created_by | | super_admin |
 | revoked_at | timestamptz NULL | |
+
+> **MODULE-STANDARD §1.19 "Modül Dış API'leri" — konvansiyon notu:** Bu tablo modülün
+> **kendi** dış API-key verisidir; süper admin yönetim uçları (`/firmalar/:id/moduller/:mid/api/*`)
+> **jeneriktir** (core, `RandevuApiProvider` sözleşmesi üzerinden delege eder) ama veri **core'a
+> taşınmaz** — yeni bir platform-geneli `module_api_key` tablosu **AÇILMAZ**. Sebep: bir
+> modülün API-key+origin modeli, başka bir modülün yarın ihtiyaç duyacağı OAuth/webhook-secret
+> modeliyle aynı olmak zorunda değildir. Yeni bir modül dış API açarsa kendi tablosunu bu
+> desenle (§6.6 birebir) kurar.
 
 ### 6.7 `randevu_kvkk_metin` (aydınlatma / açık rıza — insert-only sürüm geçmişi)
 `audit_log`'un append-only mantığını izleyen **içerik sürümleme** tablosu. Her kaydet eskiyi silmeden yeni satır ekler; içerik kolonları asla UPDATE edilmez (yalnız `yayinda` toggle); DELETE yok.

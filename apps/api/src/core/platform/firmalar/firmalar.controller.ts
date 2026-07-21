@@ -44,6 +44,7 @@ import {
   ModulAyarGuncelleSchema,
   ModulGunlukQuerySchema,
   ModulRaporQuerySchema,
+  ModulApiOriginlerSchema,
   CreateFirmaKullaniciSchema,
   ListeFirmaQuerySchema,
   ListeKullaniciQuerySchema,
@@ -57,12 +58,14 @@ import type {
   ModulAyarGuncelleDto,
   ModulGunlukQueryDto,
   ModulRaporQueryDto,
+  ModulApiOriginlerDto,
   CreateFirmaKullaniciDto,
   ListeFirmaQueryDto,
   ListeKullaniciQueryDto,
 } from "./dto/firmalar.zod";
 import { FirmalarService } from "./firmalar.service";
 import { FirmaModulRaporService } from "./firma-modul-rapor.service";
+import { FirmaModulApiService } from "./firma-modul-api.service";
 
 @Controller("firmalar")
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -71,6 +74,7 @@ export class FirmalarController {
   constructor(
     private readonly firmalarService: FirmalarService,
     private readonly raporService: FirmaModulRaporService,
+    private readonly apiService: FirmaModulApiService,
   ) {}
 
   // ========================================================================
@@ -261,6 +265,96 @@ export class FirmalarController {
   ) {
     const kpiler = await this.raporService.firmaModulKpi(id, mid, user.userId);
     return { data: { kpiler } };
+  }
+
+  // ========================================================================
+  // GET /firmalar/:id/moduller/:mid/api (MODULE-STANDARD §1.19 — Modül Dış
+  // API'leri). Modülün dış API'si yoksa boş dizi (hata değil).
+  // ========================================================================
+
+  @Get(":id/moduller/:mid/api")
+  async modulApiListesi(
+    @Param("id") id: string,
+    @Param("mid") mid: string,
+    @CurrentUserDecorator() user: CurrentUser,
+  ) {
+    const sonuc = await this.apiService.apiListesi(id, mid, user.userId);
+    return { data: sonuc };
+  }
+
+  // ========================================================================
+  // POST /firmalar/:id/moduller/:mid/api/:apiId/uret — ham anahtar BİR KEZ
+  // ========================================================================
+
+  @Post(":id/moduller/:mid/api/:apiId/uret")
+  @HttpCode(HttpStatus.CREATED)
+  async modulApiUret(
+    @Param("id") id: string,
+    @Param("mid") mid: string,
+    @Param("apiId") apiId: string,
+    @CurrentUserDecorator() user: CurrentUser,
+    @ClientIp() ip: string,
+  ) {
+    const sonuc = await this.apiService.uret(id, mid, apiId, user.userId, ip);
+    return { data: sonuc };
+  }
+
+  // ========================================================================
+  // POST /firmalar/:id/moduller/:mid/api/:apiId/yenile
+  // ========================================================================
+
+  @Post(":id/moduller/:mid/api/:apiId/yenile")
+  @HttpCode(HttpStatus.OK)
+  async modulApiYenile(
+    @Param("id") id: string,
+    @Param("mid") mid: string,
+    @Param("apiId") apiId: string,
+    @CurrentUserDecorator() user: CurrentUser,
+    @ClientIp() ip: string,
+  ) {
+    const sonuc = await this.apiService.yenile(id, mid, apiId, user.userId, ip);
+    return { data: sonuc };
+  }
+
+  // ========================================================================
+  // DELETE /firmalar/:id/moduller/:mid/api/:apiId — iptal
+  // ========================================================================
+
+  @Delete(":id/moduller/:mid/api/:apiId")
+  @HttpCode(HttpStatus.OK)
+  async modulApiIptal(
+    @Param("id") id: string,
+    @Param("mid") mid: string,
+    @Param("apiId") apiId: string,
+    @CurrentUserDecorator() user: CurrentUser,
+    @ClientIp() ip: string,
+  ) {
+    const sonuc = await this.apiService.iptal(id, mid, apiId, user.userId, ip);
+    return { data: sonuc };
+  }
+
+  // ========================================================================
+  // PUT /firmalar/:id/moduller/:mid/api/:apiId/originler
+  // ========================================================================
+
+  @Put(":id/moduller/:mid/api/:apiId/originler")
+  async modulApiOriginlerGuncelle(
+    @Param("id") id: string,
+    @Param("mid") mid: string,
+    @Param("apiId") apiId: string,
+    @Body(new ZodValidationPipe(ModulApiOriginlerSchema)) dto: ModulApiOriginlerDto,
+    @CurrentUserDecorator() user: CurrentUser,
+    @ClientIp() ip: string,
+  ) {
+    const sonuc = await this.apiService.originlerGuncelle(
+      id,
+      mid,
+      apiId,
+      dto.izinliOriginler,
+      user.userId,
+      ip,
+    );
+    return { data: sonuc };
   }
 
   // ========================================================================

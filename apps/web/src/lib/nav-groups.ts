@@ -33,6 +33,7 @@ import { useAuthStore } from '@/lib/store';
 import { moduleManifests } from '@/lib/manifests';
 import { ikonuCoz } from '@/lib/icon-map';
 import { gorunurMu } from '@/lib/ability';
+import { useNavBadges } from '@/lib/nav-badges';
 import type { ModuleManifest } from '@kodbox/module-contract';
 
 export type SidebarVaryant = 'platform' | 'tenant';
@@ -150,6 +151,7 @@ function moduleNavGroup(
   aktifYol: string,
   abilities: string[],
   dondurulmusModuller: string[],
+  cnt?: number,
 ): NavGroup | null {
   const visiblePages = manifest.sidebar.sayfalar.filter((page) => {
     const cap = page.capability ?? page.icOzellik;
@@ -171,6 +173,7 @@ function moduleNavGroup(
       ad: manifest.ad,
       ikon,
       href: hedef,
+      cnt,
       aktif: yolAktif(aktifYol, hedef),
     };
   }
@@ -190,6 +193,7 @@ function moduleNavGroup(
     ad: manifest.ad,
     ikon,
     href: hubYolu ?? visiblePages[0].yol,
+    cnt,
     sub,
     aktif: herhangiAktif,
   };
@@ -200,6 +204,7 @@ function tenantGroups(
   abilities: string[],
   dondurulmusModuller: string[],
   isTenantAdmin: boolean,
+  badges: Record<string, number>,
 ): NavGroup[] {
   const groups: NavGroup[] = [
     {
@@ -217,6 +222,7 @@ function tenantGroups(
       aktifYol,
       abilities,
       dondurulmusModuller,
+      badges[manifest.id],
     );
     if (grup) groups.push(grup);
   }
@@ -259,9 +265,11 @@ export function useNavGroups(varyant: SidebarVaryant): NavGroup[] {
   const dondurulmusModuller = useAuthStore((s) => s.dondurulmusModuller);
   const currentUser = useAuthStore((s) => s.currentUser);
   const isTenantAdmin = currentUser?.role === 'tenant_admin';
+  // Canlı sidebar sayaç rozetleri (yalnız tenant varyantında anlamlı; platform boş harita).
+  const badges = useNavBadges();
 
   return React.useMemo(() => {
     if (varyant === 'platform') return platformGroups(aktifYol);
-    return tenantGroups(aktifYol, abilities, dondurulmusModuller, isTenantAdmin);
-  }, [varyant, aktifYol, abilities, dondurulmusModuller, isTenantAdmin]);
+    return tenantGroups(aktifYol, abilities, dondurulmusModuller, isTenantAdmin, badges);
+  }, [varyant, aktifYol, abilities, dondurulmusModuller, isTenantAdmin, badges]);
 }

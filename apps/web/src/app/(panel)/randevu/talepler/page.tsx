@@ -23,21 +23,12 @@ import { randevuApi } from '@/lib/api/endpoints';
 import { ApiRequestError } from '@/lib/api/client';
 import { queryKeys } from '@/lib/query/keys';
 import { useAbility } from '@/lib/ability';
-import { useRealtimeMany } from '@/lib/realtime';
+import { useRandevuRealtime, kendiIsleminiIsaretle } from '@/modules/randevu/lib/realtime-randevu';
 import { RandevuDetayDrawer } from '@/modules/randevu/components/RandevuDetayDrawer';
 import { RandevuFormDialog } from '@/modules/randevu/components/RandevuFormDialog';
 import type { RandevuListeMeta, RandevuListeSatiri, RandevuDetayDto } from '@/modules/randevu/types';
 
 const SAYFA_BOYUTU = 20;
-
-const RANDEVU_EVENTLERI = [
-  'randevu.randevu.yeni',
-  'randevu.randevu.beklemede',
-  'randevu.randevu.onaylandi',
-  'randevu.randevu.tamamlandi',
-  'randevu.randevu.gelmedi',
-  'randevu.randevu.iptal',
-];
 
 function hataMesaji(e: unknown, varsayilan: string): string {
   return e instanceof ApiRequestError ? e.body.message || varsayilan : varsayilan;
@@ -65,19 +56,22 @@ export default function RandevuTaleplerPage() {
     },
   });
 
-  useRealtimeMany(RANDEVU_EVENTLERI, () => {
-    void queryClient.invalidateQueries({ queryKey: ['randevu'] });
-  });
+  useRandevuRealtime('talepler');
 
   const onaylaMutation = useMutation({
     mutationFn: (id: string) => randevuApi.onayla(id),
-    onSuccess: () => { toast.success('Randevu onaylandı'); void queryClient.invalidateQueries({ queryKey: ['randevu'] }); },
+    onSuccess: (_data, id) => {
+      kendiIsleminiIsaretle(id);
+      toast.success('Randevu onaylandı');
+      void queryClient.invalidateQueries({ queryKey: ['randevu'] });
+    },
     onError: (e) => toast.error(hataMesaji(e, 'Onaylanamadı')),
   });
 
   const reddetMutation = useMutation({
     mutationFn: () => randevuApi.reddet(reddetHedef!.id, { sebep: reddetSebep || null }),
     onSuccess: () => {
+      if (reddetHedef) kendiIsleminiIsaretle(reddetHedef.id);
       toast.success('Randevu reddedildi');
       setReddetHedef(null);
       setReddetSebep('');

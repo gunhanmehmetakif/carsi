@@ -69,6 +69,11 @@ import type {
   ModulPlatformAyarGuncelleRequestDto,
   ModulPlatformAyarGuncelleResponseDto,
   ModulKotaDurumListeDto,
+  // Modül Dış API'leri (MODULE-STANDARD §1.19)
+  FirmaModulApiListesiDto,
+  ModulApiKeyUretResponseDto,
+  ModulApiOriginlerRequestDto,
+  ModulApiDurumDto,
   // Audit Log
   AuditLogListeDto,
   AuditLogQuery,
@@ -212,6 +217,42 @@ export const firmalarApi = {
 
   modulKpi: (firmaId: string, moduleId: string) =>
     apiFetch<ModulKpiDto>(`/firmalar/${firmaId}/moduller/${moduleId}/kpi`),
+
+  // Modül Dış API'leri (MODULE-STANDARD §1.19) — modülün ilan ettiği API yoksa
+  // `apiler: []` döner (sekme gösterilmez); ham anahtar yalnız uret/yenile'de.
+  modulApi: {
+    liste: (firmaId: string, moduleId: string) =>
+      apiFetch<FirmaModulApiListesiDto>(`/firmalar/${firmaId}/moduller/${moduleId}/api`),
+
+    uret: (firmaId: string, moduleId: string, apiId: string) =>
+      apiFetch<ModulApiKeyUretResponseDto>(
+        `/firmalar/${firmaId}/moduller/${moduleId}/api/${apiId}/uret`,
+        { method: 'POST' },
+      ),
+
+    yenile: (firmaId: string, moduleId: string, apiId: string) =>
+      apiFetch<ModulApiKeyUretResponseDto>(
+        `/firmalar/${firmaId}/moduller/${moduleId}/api/${apiId}/yenile`,
+        { method: 'POST' },
+      ),
+
+    iptal: (firmaId: string, moduleId: string, apiId: string) =>
+      apiFetch<{ iptal: true }>(
+        `/firmalar/${firmaId}/moduller/${moduleId}/api/${apiId}`,
+        { method: 'DELETE' },
+      ),
+
+    originlerGuncelle: (
+      firmaId: string,
+      moduleId: string,
+      apiId: string,
+      body: ModulApiOriginlerRequestDto,
+    ) =>
+      apiFetch<ModulApiDurumDto>(
+        `/firmalar/${firmaId}/moduller/${moduleId}/api/${apiId}/originler`,
+        { method: 'PUT', body },
+      ),
+  },
 
   firmaKullanicilar: (firmaId: string) =>
     apiFetch<KullaniciListeDto>(`/firmalar/${firmaId}/kullanicilar`),
@@ -573,6 +614,20 @@ export const randevuApi = {
     const temiz = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== ''));
     const qs = new URLSearchParams(temiz as Record<string, string>).toString();
     return apiFetchWithMeta<unknown[]>(`/randevu/talepler${qs ? `?${qs}` : ''}`);
+  },
+
+  // R5 — rapor (randevu.rapor.goruntule)
+  rapor: {
+    ozet: (params: Record<string, unknown>) => {
+      const temiz = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== ''));
+      const qs = new URLSearchParams(temiz as Record<string, string>).toString();
+      return apiFetch<unknown>(`/randevu/rapor/ozet${qs ? `?${qs}` : ''}`);
+    },
+    detay: (params: Record<string, unknown>) => {
+      const temiz = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== ''));
+      const qs = new URLSearchParams(temiz as Record<string, string>).toString();
+      return apiFetch<unknown>(`/randevu/rapor/detay${qs ? `?${qs}` : ''}`);
+    },
   },
 };
 

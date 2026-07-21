@@ -20,7 +20,8 @@
  * Zaman dilimi: tüm gün/saat hesapları Europe/Istanbul (sabit UTC+3) — lib/istanbul-time.ts.
  */
 import { Injectable } from "@nestjs/common";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
+import { anyMatch } from "@kodbox/capability";
 import { PrismaService } from "../../core/prisma/prisma.service";
 import { CryptoService } from "../../core/crypto/crypto.service";
 import { AuditService } from "../../common/audit.service";
@@ -46,6 +47,8 @@ import type {
   TalepRandevuQuery,
 } from "./dto/randevu.dto";
 import type { CreateKvkkMetinDto } from "./dto/randevu-kvkk.dto";
+import type { RaporOzetQuery, RaporDetayQuery } from "./dto/randevu-rapor.dto";
+import type { CreatePublicRandevuDto } from "./dto/randevu-public.dto";
 import { telefonNormalizeEt, telefonGoruntuleFormati } from "./lib/telefon";
 import {
   aralikCakisiyorMu,
@@ -86,7 +89,11 @@ export class RandevuService {
   // ===========================================================================
 
   async ayarGetir(_user: CurrentUser) {
-    const client = this.prisma.forCurrentTenant();
+    return this.ayarGetirClient(this.prisma.forCurrentTenant());
+  }
+
+  /** `ayarGetir`'in tenant-client tabanlı çekirdeği — public (R4) tenantId+client ile de çağırır. */
+  private async ayarGetirClient(client: TenantClient) {
     const satir = await client.randevuAyar.findFirst();
     if (!satir) return { ...AYAR_VARSAYILAN };
     return {
@@ -953,7 +960,7 @@ export class RandevuService {
   private async kvkkMetinReferansDogrula(
     client: TenantClient,
     tenantId: string,
-    userId: string,
+    userId: string | null,
     metinId: string,
     tur: "aydinlatma" | "acik_riza",
   ): Promise<void> {
@@ -980,7 +987,7 @@ export class RandevuService {
   private async aydinlatmaKvkkDogrula(
     client: TenantClient,
     tenantId: string,
-    userId: string,
+    userId: string | null,
     onay: boolean,
     metinId: string,
   ): Promise<void> {
@@ -993,7 +1000,7 @@ export class RandevuService {
   private async acikRizaKvkkDogrula(
     client: TenantClient,
     tenantId: string,
-    userId: string,
+    userId: string | null,
     ozelNitelikli: boolean,
     onay: boolean | undefined,
     metinId: string | null | undefined,
@@ -1545,7 +1552,7 @@ export class RandevuService {
     if (query.durum) where.durum = query.durum;
     if (query.kaynak) where.kaynak = query.kaynak;
     if (query.calisanId) where.calisanId = query.calisanId;
-    if (query.etiketId) where.etiketIliskileri = { some: { etiketId: query.etiketId } };
+    if (query.etiketIds?.length) where.etiketIliskileri = { some: { etiketId: { in: query.etiketIds } } };
     if (query.baslangic || query.bitis) {
       const aralik: Record<string, Date> = {};
       if (query.baslangic) aralik.gte = tarihStringToDate(query.baslangic);
@@ -1593,6 +1600,102 @@ export class RandevuService {
     ]);
     const data = await this.satirlariOzetle(client, tenantId, satirlar);
     return { data, meta: { sayfa: query.sayfa, adet: query.adet, toplam, toplamSayfa: Math.max(1, Math.ceil(toplam / query.adet)) } };
+  }
+
+  // ===========================================================================
+  // Rapor (R5) — randevu.rapor.goruntule (PII yok; yalnız sayı/kırılım)
+  // ===========================================================================
+
+  /**
+   * Varsayılan dönem: son 30 gün (Istanbul TZ), [bitis-29 .. bitis] — bitis
+   * verilmezse bugün. baslangic/bitis @db.Date (UTC-gece-yarısı) sınırları;
+   * lte inclusive (randevuTarih date-only olduğundan bitis günü kapsanır).
+   */
+  private raporAralik(baslangic?: string, bitis?: string): { gte: Date; lte: Date; baslangic: string; bitis: string } {
+    const { yil, ay, gun } = istanbulSimdi();
+    const bugun = new Date(Date.UTC(yil, ay - 1, gun));
+    const lte = bitis ? tarihStringToDate(bitis) : bugun;
+    const gteVars = new Date(lte);
+    gteVars.setUTCDate(gteVars.getUTCDate() - 29);
+    const gte = baslangic ? tarihStringToDate(baslangic) : gteVars;
+    return { gte, lte, baslangic: dateToTarihString(gte), bitis: dateToTarihString(lte) };
+  }
+
+  /** GET /randevu/rapor/ozet — dönem KPI'ları (Toplam/Tamamlanan/Gelmeyen/İptal/No-Show %). */
+  async raporOzet(_user: CurrentUser, query: RaporOzetQuery) {
+    const client = this.prisma.forCurrentTenant();
+    const { gte, lte, baslangic, bitis } = this.raporAralik(query.baslangic, query.bitis);
+    const where = { deletedAt: null, randevuTarih: { gte, lte } };
+
+    const durumGruplari = await client.randevu.groupBy({ by: ["durum"], where, _count: { _all: true } });
+    const sayim = (d: string) => durumGruplari.find((g) => g.durum === d)?._count._all ?? 0;
+    const tamamlanan = sayim("tamamlandi");
+    const gelmedi = sayim("gelmedi");
+    const iptal = sayim("iptal");
+    const toplam = durumGruplari.reduce((t, g) => t + g._count._all, 0);
+    // No-show oranı: gelmedi / (tamamlandi + gelmedi) — yalnız kapanan randevular üzerinden.
+    const kapanan = tamamlanan + gelmedi;
+    const noShowOrani = kapanan > 0 ? Math.round((gelmedi / kapanan) * 1000) / 10 : 0;
+
+    return {
+      aralik: { baslangic, bitis },
+      kpi: { toplam, tamamlanan, gelmedi, iptal, noShowOrani },
+    };
+  }
+
+  /**
+   * GET /randevu/rapor/detay — grafik veri setleri: zaman serisi (günlük/aylık),
+   * sebep dağılımı, kaynak dağılımı, çalışan performansı (yalnız cokluCalisanAcik).
+   */
+  async raporDetay(_user: CurrentUser, query: RaporDetayQuery) {
+    const client = this.prisma.forCurrentTenant();
+    const { gte, lte, baslangic, bitis } = this.raporAralik(query.baslangic, query.bitis);
+    const where = { deletedAt: null, randevuTarih: { gte, lte } };
+
+    const [gunGruplari, sebepGruplari, kaynakGruplari, calisanGruplari, ayar] = await Promise.all([
+      client.randevu.groupBy({ by: ["randevuTarih"], where, _count: { _all: true } }),
+      client.randevu.groupBy({ by: ["sebepAd"], where, _count: { _all: true } }),
+      client.randevu.groupBy({ by: ["kaynak"], where, _count: { _all: true } }),
+      client.randevu.groupBy({ by: ["calisanId"], where: { ...where, calisanId: { not: null } }, _count: { _all: true } }),
+      this.ayarGetirClient(client),
+    ]);
+
+    // Zaman serisi — gunluk: her gün; aylik: YYYY-MM kovaları.
+    const zamanHaritasi = new Map<string, number>();
+    for (const g of gunGruplari) {
+      const t = dateToTarihString(g.randevuTarih);
+      const anahtar = query.gruplama === "aylik" ? t.slice(0, 7) : t;
+      zamanHaritasi.set(anahtar, (zamanHaritasi.get(anahtar) ?? 0) + g._count._all);
+    }
+    const zamanSerisi = [...zamanHaritasi.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([etiket, sayi]) => ({ etiket, sayi }));
+
+    const sebepDagilimi = sebepGruplari
+      .map((g) => ({ etiket: g.sebepAd ?? "—", sayi: g._count._all }))
+      .sort((a, b) => b.sayi - a.sayi);
+
+    const kaynakDagilimi = kaynakGruplari.map((g) => ({ etiket: g.kaynak, sayi: g._count._all }));
+
+    // Çalışan performansı — yalnız çoklu çalışan açıkken anlamlı; adları çöz (PII değil).
+    let calisanPerformansi: { etiket: string; sayi: number }[] = [];
+    if (ayar.cokluCalisanAcik && calisanGruplari.length) {
+      const idler = calisanGruplari.map((g) => g.calisanId).filter((x): x is string => Boolean(x));
+      const calisanlar = await client.randevuCalisan.findMany({ where: { id: { in: idler } } });
+      const adHaritasi = new Map(calisanlar.map((c) => [c.id, c.ad]));
+      calisanPerformansi = calisanGruplari
+        .map((g) => ({ etiket: g.calisanId ? (adHaritasi.get(g.calisanId) ?? "—") : "—", sayi: g._count._all }))
+        .sort((a, b) => b.sayi - a.sayi);
+    }
+
+    return {
+      aralik: { baslangic, bitis },
+      gruplama: query.gruplama,
+      zamanSerisi,
+      sebepDagilimi,
+      kaynakDagilimi,
+      calisanPerformansi,
+    };
   }
 
   /** GET /randevu/:id — detay (tam telefon çözülür + CRM geçmişi + KVKK + tamamlama). */
@@ -1667,6 +1770,37 @@ export class RandevuService {
   // R2 — KVKK metni (TEMEL mekanik; sürüm geçmişi ucu/platform ekranı R3'te — bkz. dosya başı)
   // ===========================================================================
 
+  /**
+   * Bir (tur, dilKodu) için yayında metni döner — firma önce, yoksa platform
+   * varsayılanı (`prisma.admin`, bypass audit'li). `kvkkGetir` (panel) ve public
+   * `publicKvkkMetin` (R4) ORTAK çekirdeği — davranış bire bir korunur.
+   */
+  private async kvkkYayindaTekMetin(
+    client: TenantClient,
+    tenantId: string,
+    dilKodu: string,
+    tur: "aydinlatma" | "acik_riza",
+    actorUserId: string | null,
+  ): Promise<Record<string, unknown> | null> {
+    const firma = await client.randevuKvkkMetin.findFirst({ where: { tur, dilKodu, yayinda: true } });
+    if (firma) {
+      return { id: firma.id, versiyonNo: firma.versiyonNo, hash: firma.icerikHash, kaynak: "firma", dilKodu: firma.dilKodu, icerik: firma.icerik };
+    }
+
+    const platform = await this.prisma.admin.randevuKvkkMetin.findFirst({ where: { tur, dilKodu, yayinda: true, tenantId: null } });
+    if (!platform) return null;
+
+    await this.audit.log({
+      action: "core.randevu.kvkk_bypass_okuma",
+      resourceType: "randevu_kvkk_metin",
+      resourceId: platform.id,
+      actorUserId,
+      tenantId,
+      isRlsBypass: true,
+    });
+    return { id: platform.id, versiyonNo: platform.versiyonNo, hash: platform.icerikHash, kaynak: "platform", dilKodu: platform.dilKodu, icerik: platform.icerik };
+  }
+
   /** GET /randevu/ayarlar/kvkk?dil= — her iki türün yayında metni + geçmiş özet listesi. */
   async kvkkGetir(user: CurrentUser, dil?: string) {
     const tenantId = user.tenantId!;
@@ -1680,26 +1814,7 @@ export class RandevuService {
 
     const sonuc: Record<string, unknown> = {};
     for (const { tur, anahtar } of turler) {
-      const firma = await client.randevuKvkkMetin.findFirst({ where: { tur, dilKodu, yayinda: true } });
-      let yayinda: Record<string, unknown> | null;
-      if (firma) {
-        yayinda = { id: firma.id, versiyonNo: firma.versiyonNo, hash: firma.icerikHash, kaynak: "firma", dilKodu: firma.dilKodu, icerik: firma.icerik };
-      } else {
-        const platform = await this.prisma.admin.randevuKvkkMetin.findFirst({ where: { tur, dilKodu, yayinda: true, tenantId: null } });
-        if (platform) {
-          yayinda = { id: platform.id, versiyonNo: platform.versiyonNo, hash: platform.icerikHash, kaynak: "platform", dilKodu: platform.dilKodu, icerik: platform.icerik };
-          await this.audit.log({
-            action: "core.randevu.kvkk_bypass_okuma",
-            resourceType: "randevu_kvkk_metin",
-            resourceId: platform.id,
-            actorUserId: user.userId,
-            tenantId,
-            isRlsBypass: true,
-          });
-        } else {
-          yayinda = null;
-        }
-      }
+      const yayinda = await this.kvkkYayindaTekMetin(client, tenantId, dilKodu, tur, user.userId);
 
       const gecmis = await client.randevuKvkkMetin.findMany({
         where: { tur, dilKodu, yayinda: false },
@@ -1832,5 +1947,460 @@ export class RandevuService {
     });
 
     return { id: metin.id, tur: metin.tur, versiyonNo: metin.versiyonNo, dilKodu: metin.dilKodu };
+  }
+
+  // ===========================================================================
+  // R4 — Public API (tenantId + forTenant(); ALS/CurrentUser yok — bkz. dosya
+  // başı R4 notu). PII taşımayan salt-okunur uçlar + randevu oluşturma.
+  // ===========================================================================
+
+  /**
+   * Public müsaitlik hesaplayıcısı — panelin `gun()` metodundan BAĞIMSIZ (o PII
+   * decrypt'e bağımlı ve panel geçmiş-tarih toleransı taşır); burada yalnız boş
+   * saat listesi döner (PII yok), geçmiş tarih tamamen elenir (public'te tolerans
+   * yok — PRD "Public API: geçmiş gün VE geçmiş saat → 422 kesin red").
+   */
+  private async gunSaatleriniHesapla(
+    client: TenantClient,
+    tarih: Date,
+    tarihStr: string,
+    ayarlar: Awaited<ReturnType<RandevuService["ayarGetirClient"]>>,
+  ): Promise<string[]> {
+    const { yil, ay, gun, saatDk: simdiDk } = istanbulSimdi();
+    const bugunTarihStr = `${yil}-${String(ay).padStart(2, "0")}-${String(gun).padStart(2, "0")}`;
+    if (tarihStr < bugunTarihStr) return [];
+
+    const tatil = await client.randevuTatil.findFirst({ where: { tarih } });
+    if (tatil) return [];
+
+    const calismaSaatleri = await client.randevuCalismaSaati.findMany({
+      where: { gun: haftaGunu(tarih) },
+      orderBy: { baslangic: "asc" },
+    });
+    const doluRandevular = await client.randevu.findMany({
+      where: { randevuTarih: tarih, durum: { in: ["beklemede", "aktif"] }, deletedAt: null },
+      select: { randevuSaat: true, randevuBitisSaat: true },
+    });
+
+    const bugunMu = tarihStr === bugunTarihStr;
+    const simdiAn = new Date();
+
+    const saatler: string[] = [];
+    for (const s of calismaSaatleri) {
+      const baslangicDk = saatDakika(s.baslangic);
+      const bitisDk = saatDakika(s.bitis);
+      for (let slotDk = baslangicDk; slotDk + ayarlar.randevuSuresiDk <= bitisDk; slotDk += ayarlar.randevuSuresiDk) {
+        const slotBitisDk = slotDk + ayarlar.randevuSuresiDk;
+        if (bugunMu && slotDk < simdiDk) continue;
+
+        const slotAni = istanbulAni(tarih, slotDk);
+        const minimumAn = new Date(simdiAn.getTime() + ayarlar.randevuOncedenAlmaDk * 60_000);
+        if (slotAni < minimumAn) continue;
+
+        const dolu = doluRandevular.some((r) =>
+          aralikCakisiyorMu(slotDk, slotBitisDk, saatDakika(r.randevuSaat), saatDakika(r.randevuBitisSaat)),
+        );
+        if (!dolu) saatler.push(dateToSaatString(dakikaSaat(slotDk)));
+      }
+    }
+    return saatler;
+  }
+
+  /** GET /public/randevu/musait-saatler?tarih= — PII'siz boş saat listesi. */
+  async publicMusaitSaatler(tenantId: string, tarihStr: string): Promise<{ tarih: string; saatler: string[] }> {
+    const client = this.prisma.forTenant(tenantId);
+    const ayarlar = await this.ayarGetirClient(client);
+    const tarih = tarihStringToDate(tarihStr);
+    const saatler = await this.gunSaatleriniHesapla(client, tarih, tarihStr, ayarlar);
+    return { tarih: tarihStr, saatler };
+  }
+
+  /** GET /public/randevu/musait-gunler — gelecek 30 gün, en az bir boş dilimi olanlar. */
+  async publicMusaitGunler(tenantId: string): Promise<{ gunler: string[] }> {
+    const client = this.prisma.forTenant(tenantId);
+    const ayarlar = await this.ayarGetirClient(client);
+    const { yil, ay, gun } = istanbulSimdi();
+    const bugun = new Date(Date.UTC(yil, ay - 1, gun));
+
+    const gunler: string[] = [];
+    for (let i = 0; i < 30; i++) {
+      const aday = new Date(bugun);
+      aday.setUTCDate(aday.getUTCDate() + i);
+      const adayStr = dateToTarihString(aday);
+      const saatler = await this.gunSaatleriniHesapla(client, aday, adayStr, ayarlar);
+      if (saatler.length > 0) gunler.push(adayStr);
+    }
+    return { gunler };
+  }
+
+  /** GET /public/randevu/sebepler?dil= — aktif sebepler, çevrilmiş ad + ozelNitelikli. */
+  async publicSebepler(tenantId: string, dil?: string) {
+    const client = this.prisma.forTenant(tenantId);
+    const ayarlar = await this.ayarGetirClient(client);
+    const dilKodu = dil ?? ayarlar.varsayilanDil;
+
+    const sebepler = await client.randevuSebep.findMany({
+      where: { deletedAt: null, aktif: true },
+      orderBy: [{ sira: "asc" }, { ad: "asc" }],
+    });
+    const ceviriler = sebepler.length
+      ? await client.randevuSebepCeviri.findMany({ where: { sebepId: { in: sebepler.map((s) => s.id) }, dilKodu } })
+      : [];
+    const ceviriHaritasi = new Map(ceviriler.map((c) => [c.sebepId, c.ad]));
+
+    return sebepler.map((s) => ({ id: s.id, ad: ceviriHaritasi.get(s.id) ?? s.ad, ozelNitelikli: s.ozelNitelikli }));
+  }
+
+  /** GET /public/randevu/calisanlar — `cokluCalisanAcik=false` ise boş dizi. */
+  async publicCalisanlar(tenantId: string) {
+    const client = this.prisma.forTenant(tenantId);
+    const ayarlar = await this.ayarGetirClient(client);
+    if (!ayarlar.cokluCalisanAcik) return [];
+
+    const calisanlar = await client.randevuCalisan.findMany({
+      where: { deletedAt: null, aktif: true },
+      orderBy: [{ sira: "asc" }, { ad: "asc" }],
+    });
+    return calisanlar.map((c) => ({ id: c.id, ad: c.ad }));
+  }
+
+  /** GET /public/randevu/diller — firma aktif dilleri (kod+ad). */
+  async publicDiller(tenantId: string) {
+    const client = this.prisma.forTenant(tenantId);
+    const diller = await client.randevuDil.findMany({
+      where: { aktif: true },
+      orderBy: [{ varsayilan: "desc" }, { dilKodu: "asc" }],
+    });
+    return diller.map((d) => ({ dilKodu: d.dilKodu, ad: d.ad, varsayilan: d.varsayilan }));
+  }
+
+  /** GET /public/randevu/kvkk-metin?dil= — firma vs platform fallback (panelle aynı çekirdek). */
+  async publicKvkkMetin(tenantId: string, dil?: string) {
+    const client = this.prisma.forTenant(tenantId);
+    const ayarlar = await this.ayarGetirClient(client);
+    const dilKodu = dil ?? ayarlar.varsayilanDil;
+
+    const [aydinlatma, acikRiza] = await Promise.all([
+      this.kvkkYayindaTekMetin(client, tenantId, dilKodu, "aydinlatma", null),
+      this.kvkkYayindaTekMetin(client, tenantId, dilKodu, "acik_riza", null),
+    ]);
+    return { aydinlatma, acikRiza };
+  }
+
+  /**
+   * Telefon spam penceresi (PRD §Auth zinciri #5, v1.9) — `spam_penceresi_gun` içinde
+   * (oluşturma zamanına göre) aktif/beklemede kayıt varsa 422. İptal/reddedilen SAYILMAZ
+   * (durum filtresi zaten dışarıda bırakır). `0` = kapalı.
+   */
+  private async telefonSpamKontrol(
+    client: TenantClient,
+    telefonHmac: string,
+    ayarlar: Awaited<ReturnType<RandevuService["ayarGetirClient"]>>,
+  ): Promise<void> {
+    if (!ayarlar.spamPenceresiGun || ayarlar.spamPenceresiGun <= 0) return;
+
+    const esikTarihi = new Date(Date.now() - ayarlar.spamPenceresiGun * 24 * 60 * 60 * 1000);
+    const mevcut = await client.randevu.findFirst({
+      where: {
+        kisiTelefonHmac: telefonHmac,
+        durum: { in: ["beklemede", "aktif"] },
+        createdAt: { gte: esikTarihi },
+        deletedAt: null,
+      },
+    });
+    if (mevcut) {
+      throw new AppError(
+        "TELEFON_SPAM",
+        "Bu telefon numarasıyla yakın zamanda bir randevu talebi zaten var",
+        undefined,
+        422,
+      );
+    }
+  }
+
+  /**
+   * POST /public/randevu — Turnstile + Idempotency + Origin + IP rate-limit auth
+   * zinciri controller/guard katmanında uygulanır (PRD §Auth zinciri sırası); burada
+   * yalnız iş kuralları: KVKK, slot geçerlilik (geçmiş KESİN RED — panelin aksine),
+   * telefon spam, EXCLUDE çakışma, `kaynak='api'`+`createdBy=NULL`, teyit kodu.
+   */
+  async publicRandevuOlustur(tenantId: string, dto: CreatePublicRandevuDto, ip: string | null) {
+    const client = this.prisma.forTenant(tenantId);
+
+    const telefonE164 = telefonNormalizeEt(dto.telefon);
+    if (!telefonE164) {
+      throw new AppError(
+        "TELEFON_FORMAT",
+        "Geçersiz telefon numarası. Lütfen +90 ile başlayan 10 haneli numaranızı girin.",
+        undefined,
+        422,
+      );
+    }
+
+    const sebep = await this.sebepDogrula(client, dto.sebepId ?? null);
+    if (dto.sebepId && !sebep) throw validation({ sebepId: "Sebep bulunamadı" }, "Geçersiz sebep");
+    if (!dto.sebepId && !dto.digerSebep) {
+      throw validation({ sebep: "Sebep seçilmeli veya 'diğer' açıklaması girilmeli" }, "Randevu sebebi eksik");
+    }
+    if (dto.calisanId) await this.calisanDogrula(client, dto.calisanId);
+    await this.etiketleriDogrula(client, dto.etiketIdler ?? []);
+
+    await this.aydinlatmaKvkkDogrula(client, tenantId, null, dto.aydinlatmaOnay, dto.aydinlatmaMetinId);
+    const ozelNitelikli = sebep?.ozelNitelikli ?? false;
+    await this.acikRizaKvkkDogrula(client, tenantId, null, ozelNitelikli, dto.acikRizaOnay, dto.acikRizaMetinId);
+
+    const ayarlar = await this.ayarGetirClient(client);
+    const tarih = tarihStringToDate(dto.tarih);
+    const saatDk = saatDakika(saatStringToDate(dto.saat));
+
+    // Public: geçmiş tarih/saat KESİN RED (422) — panelin "uyarı" toleransı yok (PRD).
+    const { yil, ay, gun, saatDk: simdiDk } = istanbulSimdi();
+    const bugunTarihStr = `${yil}-${String(ay).padStart(2, "0")}-${String(gun).padStart(2, "0")}`;
+    if (dto.tarih < bugunTarihStr || (dto.tarih === bugunTarihStr && saatDk < simdiDk)) {
+      throw new AppError("SLOT_GECERSIZ", "Geçmiş tarih/saate randevu alınamaz", undefined, 422);
+    }
+    await this.slotGecerliligiDogrula(client, tarih, saatDk, ayarlar.randevuSuresiDk, ayarlar);
+
+    const telefonHmac = await this.crypto.hmacHesapla(tenantId, "randevu.kisi_telefon", telefonE164);
+    await this.telefonSpamKontrol(client, telefonHmac, ayarlar);
+
+    const id = this.crypto.yeniSatirId();
+    const simdi = new Date();
+    const teyitKodu = randomBytes(16).toString("hex"); // ≥128-bit (PRD KK#5)
+    const [kisiAdSifreli, kisiSoyadSifreli, kisiTelefonSifreli, digerSebepSifreli, notSifreli] = await Promise.all([
+      this.crypto.sifrele(tenantId, { tablo: "randevu", kolon: "kisi_ad_sifreli", satirId: id }, dto.ad),
+      this.crypto.sifrele(tenantId, { tablo: "randevu", kolon: "kisi_soyad_sifreli", satirId: id }, dto.soyad),
+      this.crypto.sifrele(tenantId, { tablo: "randevu", kolon: "kisi_telefon_sifreli", satirId: id }, telefonE164),
+      dto.digerSebep
+        ? this.crypto.sifrele(tenantId, { tablo: "randevu", kolon: "diger_sebep_sifreli", satirId: id }, dto.digerSebep)
+        : Promise.resolve(null),
+      dto.not
+        ? this.crypto.sifrele(tenantId, { tablo: "randevu", kolon: "not_sifreli", satirId: id }, dto.not)
+        : Promise.resolve(null),
+    ]);
+
+    const durum = ayarlar.onayModu === "manuel" ? ("beklemede" as const) : ("aktif" as const);
+
+    let randevu;
+    try {
+      randevu = await client.randevu.create({
+        data: {
+          id,
+          tenantId,
+          kisiAdSifreli,
+          kisiSoyadSifreli,
+          kisiTelefonSifreli,
+          kisiTelefonHmac: telefonHmac,
+          randevuTarih: tarih,
+          randevuSaat: saatStringToDate(dto.saat),
+          randevuBitisSaat: dakikaSaat(saatDk + ayarlar.randevuSuresiDk),
+          sebepId: dto.sebepId ?? null,
+          sebepAd: sebep?.ad ?? null,
+          digerSebepSifreli,
+          durum,
+          kaynak: "api",
+          cakismayaIzin: false,
+          teyitKodu,
+          aydinlatmaOnay: true,
+          aydinlatmaOnayTarihi: simdi,
+          aydinlatmaMetinId: dto.aydinlatmaMetinId,
+          acikRizaOnay: ozelNitelikli ? true : null,
+          acikRizaOnayTarihi: ozelNitelikli ? simdi : null,
+          acikRizaMetinId: ozelNitelikli ? (dto.acikRizaMetinId ?? null) : null,
+          createdBy: null,
+          calisanId: dto.calisanId ?? null,
+          notSifreli,
+        },
+      });
+    } catch (hata) {
+      if (this.exclusionViolationMi(hata)) {
+        throw new AppError("SLOT_DOLU", "Bu saat aralığında zaten aktif/beklemede bir randevu var", undefined, 409);
+      }
+      throw hata;
+    }
+
+    if (dto.etiketIdler?.length) {
+      await client.randevuEtiketIliskisi.createMany({
+        data: dto.etiketIdler.map((etiketId) => ({ tenantId, randevuId: randevu.id, etiketId })),
+      });
+    }
+
+    await this.audit.log({
+      action: "randevu.randevu.olustur",
+      resourceType: "randevu",
+      resourceId: randevu.id,
+      newValue: { tarih: dto.tarih, saat: dto.saat, durum, kaynak: "api" },
+      actorUserId: null,
+      tenantId,
+      ip,
+    });
+
+    this.realtime.emitToTenant(tenantId, durum === "beklemede" ? "randevu.randevu.beklemede" : "randevu.randevu.yeni", {
+      id: randevu.id,
+      saat: dto.saat,
+      durum,
+    });
+
+    return { id: randevu.id, durum, teyitKodu };
+  }
+
+  // ===========================================================================
+  // R4 — Super admin: public API key yaşam döngüsü (`prisma.admin`; tenant panelinde
+  // eşdeğeri YOK — PRD Not #9). Ham key yalnız üretim/yenilemede bir kez döner.
+  // ===========================================================================
+
+  private apiKeyMaskele(hamKey: string): string {
+    return `${hamKey.slice(0, 6)}…${hamKey.slice(-4)}`;
+  }
+
+  /**
+   * Durum (aktif/yok + origin listesi) — `RandevuApiProvider.durum()` aracılığıyla
+   * `GET /firmalar/:id/moduller/randevu/api` (§1.19) tarafından çağrılır.
+   */
+  async apiKeyDurumGetir(tenantId: string) {
+    const kayit = await this.prisma.admin.randevuApiKey.findUnique({ where: { tenantId } });
+    if (!kayit) return { durum: "yok" as const };
+    return {
+      durum: kayit.aktif ? ("aktif" as const) : ("iptal" as const),
+      izinliOriginler: kayit.izinliOriginler,
+      createdAt: kayit.createdAt,
+      revokedAt: kayit.revokedAt,
+    };
+  }
+
+  /**
+   * POST .../api-key/uret — ham key BİR KEZ döner; DB'de yalnız hash.
+   *
+   * Not: `actor` parametresi bilinçli olarak tam `CurrentUser` DEĞİL, yalnız
+   * `userId` içerir — bu metotlar artık yalnız `RandevuApiProvider`
+   * (`ModulApiProvider` sözleşmesi, MODULE-STANDARD §1.19) üzerinden, core'un
+   * jenerik `/firmalar/:id/moduller/:mid/api/*` uçlarından çağrılır; bespoke
+   * `/admin/randevu/api-key/*` uçları kaldırıldı (konsolidasyon).
+   */
+  async apiKeyUret(tenantId: string, actor: Pick<CurrentUser, "userId">, ip: string | null) {
+    await this.publicApiEntitlementDogrula(tenantId);
+
+    const mevcut = await this.prisma.admin.randevuApiKey.findUnique({ where: { tenantId } });
+    if (mevcut && mevcut.aktif) {
+      throw conflict("Bu firma için zaten aktif bir API key var — yenile kullanın");
+    }
+
+    const hamKey = `rk_${randomBytes(24).toString("hex")}`;
+    const apiKeyHash = createHash("sha256").update(hamKey, "utf8").digest("hex");
+
+    const kayit = mevcut
+      ? await this.prisma.admin.randevuApiKey.update({
+          where: { tenantId },
+          data: { apiKeyHash, aktif: true, revokedAt: null, createdBy: actor.userId },
+        })
+      : await this.prisma.admin.randevuApiKey.create({
+          data: { tenantId, apiKeyHash, createdBy: actor.userId },
+        });
+
+    await this.audit.log({
+      action: "randevu.api_key.uret",
+      resourceType: "randevu_api_key",
+      resourceId: kayit.id,
+      newValue: { maskeli: this.apiKeyMaskele(hamKey) },
+      actorUserId: actor.userId,
+      tenantId: null,
+      isRlsBypass: true,
+      ip,
+    });
+
+    return { apiKey: hamKey };
+  }
+
+  /** POST .../api-key/yenile — eskiyi iptal eder + yeni key üretir. */
+  async apiKeyYenile(tenantId: string, actor: Pick<CurrentUser, "userId">, ip: string | null) {
+    const mevcut = await this.prisma.admin.randevuApiKey.findUnique({ where: { tenantId } });
+    if (!mevcut) throw notFound("Bu firma için API key bulunamadı");
+
+    const hamKey = `rk_${randomBytes(24).toString("hex")}`;
+    const apiKeyHash = createHash("sha256").update(hamKey, "utf8").digest("hex");
+
+    const kayit = await this.prisma.admin.randevuApiKey.update({
+      where: { tenantId },
+      data: { apiKeyHash, aktif: true, revokedAt: null, createdBy: actor.userId },
+    });
+
+    await this.audit.log({
+      action: "randevu.api_key.yenile",
+      resourceType: "randevu_api_key",
+      resourceId: kayit.id,
+      newValue: { maskeli: this.apiKeyMaskele(hamKey) },
+      actorUserId: actor.userId,
+      tenantId: null,
+      isRlsBypass: true,
+      ip,
+    });
+
+    return { apiKey: hamKey };
+  }
+
+  /** DELETE .../api-key?tenantId= — iptal eder (sonraki istek anında 401). */
+  async apiKeyIptal(tenantId: string, actor: Pick<CurrentUser, "userId">, ip: string | null) {
+    const mevcut = await this.prisma.admin.randevuApiKey.findUnique({ where: { tenantId } });
+    if (!mevcut) throw notFound("Bu firma için API key bulunamadı");
+
+    const kayit = await this.prisma.admin.randevuApiKey.update({
+      where: { tenantId },
+      data: { aktif: false, revokedAt: new Date() },
+    });
+
+    await this.audit.log({
+      action: "randevu.api_key.iptal",
+      resourceType: "randevu_api_key",
+      resourceId: kayit.id,
+      actorUserId: actor.userId,
+      tenantId: null,
+      isRlsBypass: true,
+      ip,
+    });
+
+    return { iptal: true };
+  }
+
+  /** PUT .../api-key/originler — izinli origin listesini değiştirir. */
+  async apiKeyOriginlerGuncelle(
+    tenantId: string,
+    izinliOriginler: string[],
+    actor: Pick<CurrentUser, "userId">,
+    ip: string | null,
+  ) {
+    const mevcut = await this.prisma.admin.randevuApiKey.findUnique({ where: { tenantId } });
+    if (!mevcut) throw notFound("Bu firma için API key bulunamadı");
+
+    const kayit = await this.prisma.admin.randevuApiKey.update({
+      where: { tenantId },
+      data: { izinliOriginler },
+    });
+
+    await this.audit.log({
+      action: "randevu.api_key.originler_guncelle",
+      resourceType: "randevu_api_key",
+      resourceId: kayit.id,
+      newValue: { izinliOriginler },
+      actorUserId: actor.userId,
+      tenantId: null,
+      isRlsBypass: true,
+      ip,
+    });
+
+    return kayit;
+  }
+
+  /** `randevu.public_api.*` kapalı firmada key üretilemez (KK#8). */
+  private async publicApiEntitlementDogrula(tenantId: string): Promise<void> {
+    const entitlements = await this.prisma.forTenant(tenantId).entitlement.findMany({
+      select: { capabilityKey: true },
+    });
+    const aktif = anyMatch(
+      entitlements.map((e) => e.capabilityKey),
+      "randevu.public_api.kullan",
+    );
+    if (!aktif) {
+      throw validation({ tenantId: "Public API bu firmada aktif değil (randevu.public_api.*)" }, "Public API kapalı");
+    }
   }
 }

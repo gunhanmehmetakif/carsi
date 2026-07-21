@@ -5,11 +5,14 @@
  * (MODULE-STANDARD §1.15 "Modül Ayar Şeması" + §1.16 "Modül İşlem Günlüğü &
  * Raporları", FRONTEND.md §6.B.5.1).
  *
- * Üç sekme:
+ * Üç sabit sekme + opsiyonel 4.:
  *   - Ayarlar        : firma-bazlı ayar/limit formu (manifest ayarSemasi'ndan otomatik).
  *   - Kullanım & Rapor: domain KPI (opsiyonel, ModulRaporProvider) + günlük/aylık/
  *                       yıllık zaman-bazlı grafik+tablo (audit_log'tan JENERİK).
  *   - İşlem Günlüğü  : sayfalı audit akışı (audit_log'tan JENERİK) + detay dialog.
+ *   - API'ler (ops.) : modül `firmaModulApiler` ilan ediyorsa görünür (MODULE-STANDARD
+ *                       §1.19 "Modül Dış API'leri") — API-key üret/yenile/iptal +
+ *                       origin allowlist; `ModulApiProvider` üzerinden jenerik.
  *
  * Liste sayfasındaki (moduller/page.tsx) aç/kapa toggle + iç-özellik + "Modülü
  * kaldır" akışına DOKUNMAZ — bu sayfa onlardan bağımsızdır.
@@ -27,6 +30,12 @@ import {
   BarChart3,
   ScrollText,
   ChevronDown,
+  KeyRound,
+  Copy,
+  RefreshCw,
+  Ban,
+  Plus,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -40,7 +49,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { ConfirmDialog } from '@/components/core/ConfirmDialog';
 import {
   Select,
   SelectContent,
@@ -54,6 +65,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
+  DialogFooter,
 } from '@/components/ui/dialog';
 
 import { firmalarApi } from '@/lib/api/endpoints';
@@ -62,7 +74,11 @@ import type {
   ModulAyarAlaniDto,
   ModulRaporKpiDto,
   ModulGunlukKaydiDto,
+  ModulApiTanimiDto,
+  ModulApiDurumDto,
 } from '@kodbox/shared-types';
+
+type ModulApiKarti = ModulApiTanimiDto & ModulApiDurumDto;
 
 const SAYFA_BOYUTU = 20;
 
@@ -544,10 +560,352 @@ function GunlukSekmesi({ firmaId, modulId }: { firmaId: string; modulId: string 
   );
 }
 
+// ── Sekme: API'ler (MODULE-STANDARD §1.19 "Modül Dış API'leri") ─────────────
+
+function durumBadgeVaryanti(durum: ModulApiDurumDto['durum']) {
+  if (durum === 'aktif') return 'aktif' as const;
+  if (durum === 'iptal') return 'donduruldu' as const;
+  return 'pasif' as const;
+}
+
+function durumEtiketi(durum: ModulApiDurumDto['durum']) {
+  if (durum === 'aktif') return 'Aktif';
+  if (durum === 'iptal') return 'İptal edildi';
+  return 'Üretilmedi';
+}
+
+/** Ham anahtarı bir kez gösteren dialog — kopyala, kapatınca bir daha görünmez. */
+function HamAnahtarDialog({
+  apiKey,
+  onClose,
+}: {
+  apiKey: string | null;
+  onClose: () => void;
+}) {
+  const [kopyalandi, setKopyalandi] = React.useState(false);
+
+  function kopyala() {
+    navigator.clipboard.writeText(apiKey ?? '').then(() => {
+      setKopyalandi(true);
+      setTimeout(() => setKopyalandi(false), 2500);
+    });
+  }
+
+  return (
+    <Dialog open={apiKey !== null} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>API anahtarı üretildi</DialogTitle>
+          <DialogDescription>
+            Bu anahtar yalnız bir kez gösterilir — kopyalayıp entegratöre siz iletin.
+            Kapattıktan sonra tekrar gösterilmez (yalnız hash saklanır).
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="flex items-center gap-2 rounded-[var(--radius-sm)] border border-core-border bg-core-surface-2 px-3 py-2">
+          <code className="flex-1 overflow-x-auto font-mono text-xs text-core-fg">{apiKey}</code>
+        </div>
+
+        <DialogFooter>
+          <Button variant="secondary" size="md" onClick={kopyala}>
+            <Copy className="mr-2 h-4 w-4" />
+            {kopyalandi ? 'Kopyalandı!' : 'Kopyala'}
+          </Button>
+          <Button size="md" onClick={onClose}>
+            Kapat
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Origin allowlist küçük editörü (ekle/sil) — yalnız `originDestekli:true` API'lerde. */
+function OriginEditor({
+  originler,
+  onSave,
+  saving,
+}: {
+  originler: string[];
+  onSave: (yeni: string[]) => void;
+  saving: boolean;
+}) {
+  const [liste, setListe] = React.useState(originler);
+  const [yeniOrigin, setYeniOrigin] = React.useState('');
+
+  React.useEffect(() => setListe(originler), [originler]);
+
+  const degisti = JSON.stringify(liste) !== JSON.stringify(originler);
+
+  function ekle() {
+    const deger = yeniOrigin.trim();
+    if (!deger || liste.includes(deger)) return;
+    setListe((onceki) => [...onceki, deger]);
+    setYeniOrigin('');
+  }
+
+  function sil(origin: string) {
+    setListe((onceki) => onceki.filter((o) => o !== origin));
+  }
+
+  return (
+    <div className="space-y-2 border-t border-core-border pt-4">
+      <p className="text-xs font-semibold uppercase tracking-[0.08em] text-core-muted">
+        İzinli Origin&apos;ler
+      </p>
+      {liste.length === 0 ? (
+        <p className="text-sm text-core-muted">Henüz origin eklenmedi.</p>
+      ) : (
+        <ul className="flex flex-col gap-1.5">
+          {liste.map((origin) => (
+            <li
+              key={origin}
+              className="flex items-center justify-between rounded-sm bg-core-surface-2 px-3 py-1.5"
+            >
+              <code className="font-mono text-xs text-core-fg">{origin}</code>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => sil(origin)}
+                disabled={saving}
+              >
+                <X className="h-3.5 w-3.5" />
+                <span className="sr-only">Kaldır</span>
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="flex items-center gap-2">
+        <Input
+          value={yeniOrigin}
+          onChange={(e) => setYeniOrigin(e.target.value)}
+          placeholder="https://firma-sitesi.com"
+          className="max-w-xs"
+          disabled={saving}
+        />
+        <Button variant="secondary" size="sm" onClick={ekle} disabled={saving || !yeniOrigin.trim()}>
+          <Plus className="mr-1 h-3.5 w-3.5" />
+          Ekle
+        </Button>
+      </div>
+
+      {degisti && (
+        <div className="flex justify-end">
+          <Button size="sm" onClick={() => onSave(liste)} disabled={saving}>
+            {saving ? 'Kaydediliyor…' : 'Origin listesini kaydet'}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ApiKarti({
+  firmaId,
+  modulId,
+  api,
+  onHamAnahtar,
+}: {
+  firmaId: string;
+  modulId: string;
+  api: ModulApiKarti;
+  onHamAnahtar: (apiKey: string) => void;
+}) {
+  const qc = useQueryClient();
+  const [iptalOnayAcik, setIptalOnayAcik] = React.useState(false);
+
+  function invalidate() {
+    qc.invalidateQueries({ queryKey: queryKeys.firmaModulApi(firmaId, modulId) });
+  }
+
+  const uretMutation = useMutation({
+    mutationFn: () => firmalarApi.modulApi.uret(firmaId, modulId, api.id),
+    onSuccess: (sonuc) => {
+      onHamAnahtar(sonuc.apiKey);
+      invalidate();
+    },
+    onError: (err: Error) => {
+      toast.error('API anahtarı üretilemedi', { description: err.message, duration: Infinity });
+    },
+  });
+
+  const yenileMutation = useMutation({
+    mutationFn: () => firmalarApi.modulApi.yenile(firmaId, modulId, api.id),
+    onSuccess: (sonuc) => {
+      onHamAnahtar(sonuc.apiKey);
+      invalidate();
+    },
+    onError: (err: Error) => {
+      toast.error('API anahtarı yenilenemedi', { description: err.message, duration: Infinity });
+    },
+  });
+
+  const iptalMutation = useMutation({
+    mutationFn: () => firmalarApi.modulApi.iptal(firmaId, modulId, api.id),
+    onSuccess: () => {
+      toast.success('API anahtarı iptal edildi');
+      invalidate();
+    },
+    onError: (err: Error) => {
+      toast.error('İptal edilemedi', { description: err.message, duration: Infinity });
+    },
+  });
+
+  const originlerMutation = useMutation({
+    mutationFn: (izinliOriginler: string[]) =>
+      firmalarApi.modulApi.originlerGuncelle(firmaId, modulId, api.id, { izinliOriginler }),
+    onSuccess: () => {
+      toast.success('Origin listesi kaydedildi');
+      invalidate();
+    },
+    onError: (err: Error) => {
+      toast.error('Origin listesi kaydedilemedi', { description: err.message, duration: Infinity });
+    },
+  });
+
+  return (
+    <div className="rounded-md border border-core-border bg-core-surface p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <KeyRound className="h-4 w-4 text-core-muted" aria-hidden />
+            <h3 className="font-display text-base font-semibold text-core-fg">{api.ad}</h3>
+            <Badge variant={durumBadgeVaryanti(api.durum)} dot>
+              {durumEtiketi(api.durum)}
+            </Badge>
+          </div>
+          {api.aciklama && <p className="mt-1 text-xs text-core-muted">{api.aciklama}</p>}
+          {api.durum !== 'yok' && (
+            <p className="mt-2 text-xs text-core-muted">
+              Anahtar yalnız üretim/yenileme anında bir kez gösterilir — burada saklanmaz.
+              {api.createdAt && (
+                <> Üretildi: {new Date(api.createdAt).toLocaleDateString('tr-TR')}.</>
+              )}
+              {api.revokedAt && (
+                <> İptal: {new Date(api.revokedAt).toLocaleDateString('tr-TR')}.</>
+              )}
+            </p>
+          )}
+        </div>
+
+        <div className="flex shrink-0 gap-2">
+          {api.durum === 'yok' ? (
+            <Button size="sm" onClick={() => uretMutation.mutate()} disabled={uretMutation.isPending}>
+              {uretMutation.isPending ? 'Üretiliyor…' : 'Üret'}
+            </Button>
+          ) : (
+            <>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => yenileMutation.mutate()}
+                disabled={yenileMutation.isPending}
+              >
+                <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                Yenile
+              </Button>
+              {api.durum === 'aktif' && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setIptalOnayAcik(true)}
+                  disabled={iptalMutation.isPending}
+                >
+                  <Ban className="mr-1.5 h-3.5 w-3.5" />
+                  İptal
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+
+      {api.originDestekli && api.durum !== 'yok' && (
+        <OriginEditor
+          originler={api.izinliOriginler ?? []}
+          onSave={(yeni) => originlerMutation.mutate(yeni)}
+          saving={originlerMutation.isPending}
+        />
+      )}
+
+      <ConfirmDialog
+        open={iptalOnayAcik}
+        onOpenChange={setIptalOnayAcik}
+        baslik="API anahtarını iptal et"
+        aciklama={`"${api.ad}" için aktif anahtar anında geçersiz olur — entegratörün bir sonraki isteği 401 alır.`}
+        onayButonu="İptal et"
+        yikici
+        onConfirm={async () => {
+          await iptalMutation.mutateAsync();
+        }}
+      />
+    </div>
+  );
+}
+
+function ApilerSekmesi({ firmaId, modulId }: { firmaId: string; modulId: string }) {
+  const [hamAnahtar, setHamAnahtar] = React.useState<string | null>(null);
+
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: queryKeys.firmaModulApi(firmaId, modulId),
+    queryFn: () => firmalarApi.modulApi.liste(firmaId, modulId),
+    enabled: !!firmaId && !!modulId,
+  });
+
+  if (isError) {
+    return (
+      <div className="rounded-md border border-core-danger-soft bg-core-danger-soft p-4">
+        <p className="flex items-center gap-2 text-sm text-core-danger">
+          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden />
+          API&apos;ler yüklenemedi.
+        </p>
+        <Button variant="ghost" size="sm" className="mt-2" onClick={() => void refetch()}>
+          Tekrar dene
+        </Button>
+      </div>
+    );
+  }
+
+  if (isLoading || !data) {
+    return (
+      <div className="rounded-md border border-core-border bg-core-surface p-6 space-y-3">
+        <Skeleton className="h-5 w-40" />
+        <Skeleton className="h-9 w-full max-w-sm" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {data.apiler.map((api) => (
+        <ApiKarti
+          key={api.id}
+          firmaId={firmaId}
+          modulId={modulId}
+          api={api}
+          onHamAnahtar={setHamAnahtar}
+        />
+      ))}
+      <HamAnahtarDialog apiKey={hamAnahtar} onClose={() => setHamAnahtar(null)} />
+    </div>
+  );
+}
+
 // ── Sayfa ────────────────────────────────────────────────────────────────────
 
 export default function FirmaModulDetayPage() {
   const { firmaId, modulId } = useParams<{ firmaId: string; modulId: string }>();
+
+  // Modülün dış API'si var mı? (MODULE-STANDARD §1.19) — varsa 4. sekme
+  // "API'ler" gösterilir; yoksa (çoğu modül) sekme hiç render edilmez.
+  const { data: apiData } = useQuery({
+    queryKey: queryKeys.firmaModulApi(firmaId, modulId),
+    queryFn: () => firmalarApi.modulApi.liste(firmaId, modulId),
+    enabled: !!firmaId && !!modulId,
+  });
+  const apiSekmesiVar = (apiData?.apiler.length ?? 0) > 0;
 
   const geriButonu = (
     <Button asChild variant="secondary" size="md">
@@ -571,6 +929,7 @@ export default function FirmaModulDetayPage() {
           <TabsTrigger value="ayarlar">Ayarlar</TabsTrigger>
           <TabsTrigger value="rapor">Kullanım & Rapor</TabsTrigger>
           <TabsTrigger value="gunluk">İşlem Günlüğü</TabsTrigger>
+          {apiSekmesiVar && <TabsTrigger value="api">API&apos;ler</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="ayarlar">
@@ -582,6 +941,11 @@ export default function FirmaModulDetayPage() {
         <TabsContent value="gunluk">
           <GunlukSekmesi firmaId={firmaId} modulId={modulId} />
         </TabsContent>
+        {apiSekmesiVar && (
+          <TabsContent value="api">
+            <ApilerSekmesi firmaId={firmaId} modulId={modulId} />
+          </TabsContent>
+        )}
       </Tabs>
     </div>
   );

@@ -25,6 +25,7 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@
 import { randevuApi } from '@/lib/api/endpoints';
 import { ApiRequestError } from '@/lib/api/client';
 import { queryKeys } from '@/lib/query/keys';
+import { kendiIsleminiIsaretle } from '../lib/realtime-randevu';
 import type {
   RandevuAyar,
   RandevuSebep,
@@ -175,6 +176,7 @@ export function RandevuFormDialog({
   const olusturMutation = useMutation({
     mutationFn: (body: Record<string, unknown>) => randevuApi.olustur(body) as Promise<RandevuOlusturSonuc>,
     onSuccess: (sonuc) => {
+      kendiIsleminiIsaretle(sonuc.id); // socket'ten gelecek "yeni/beklemede" toast'ını bastır
       invalidateAll();
       toast.success(sonuc.durum === 'beklemede' ? 'Randevu talebi kaydedildi' : 'Randevu oluşturuldu');
       onBasarili?.(sonuc);

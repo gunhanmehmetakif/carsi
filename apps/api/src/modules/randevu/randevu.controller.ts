@@ -83,6 +83,12 @@ import {
   type KvkkQuery,
   type CreateKvkkMetinDto,
 } from "./dto/randevu-kvkk.dto";
+import {
+  RaporOzetQuerySchema,
+  RaporDetayQuerySchema,
+  type RaporOzetQuery,
+  type RaporDetayQuery,
+} from "./dto/randevu-rapor.dto";
 
 @Controller("randevu")
 @UseGuards(JwtAuthGuard, RequireCapGuard)
@@ -419,6 +425,26 @@ export class RandevuController {
     @CurrentUser() user: CurrentUserType,
   ) {
     return this.randevuService.randevuTalepler(user, query);
+  }
+
+  // Rapor (R5) — ayrı yetki: randevu.rapor.goruntule. İki-segment yol olduğundan
+  // `:id` ile çakışmaz; yine de okunabilirlik için detay uçlarından önce.
+  @Get("rapor/ozet")
+  @RequireCap("randevu.rapor.goruntule")
+  async raporOzet(
+    @Query(new ZodValidationPipe(RaporOzetQuerySchema)) query: RaporOzetQuery,
+    @CurrentUser() user: CurrentUserType,
+  ) {
+    return { data: await this.randevuService.raporOzet(user, query) };
+  }
+
+  @Get("rapor/detay")
+  @RequireCap("randevu.rapor.goruntule")
+  async raporDetay(
+    @Query(new ZodValidationPipe(RaporDetayQuerySchema)) query: RaporDetayQuery,
+    @CurrentUser() user: CurrentUserType,
+  ) {
+    return { data: await this.randevuService.raporDetay(user, query) };
   }
 
   @Get(":id")

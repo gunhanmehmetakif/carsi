@@ -176,3 +176,43 @@ export interface ModulKotaDurumDto {
 
 /** GET /moduller/:id/kota-durum → modülün tüm kotalarının platform seviyesi görünümü. */
 export type ModulKotaDurumListeDto = ModulKotaDurumDto[];
+
+/**
+ * Modül Dış API'leri (MODULE-STANDARD §1.19) — module-contract `ModulApiTanimi`/
+ * `ModulApiKeyDurum` ile birebir eşdeğer. Bir modülün dışarı açtığı her API için
+ * ilan (manifest, veri) + canlı durum (provider) birleştirilmiş halde döner.
+ */
+export interface ModulApiTanimiDto {
+  id: string;
+  ad: string;
+  aciklama?: string;
+  capability?: string;
+  originDestekli?: boolean;
+  dokumanUrl?: string;
+}
+
+export interface ModulApiDurumDto {
+  apiId: string;
+  durum: "yok" | "aktif" | "iptal";
+  maskeliAnahtar?: string | null;
+  izinliOriginler?: string[];
+  createdAt?: string | null;
+  revokedAt?: string | null;
+  sonKullanim?: string | null;
+  sonKullanmaTarihi?: string | null;
+}
+
+/** GET /firmalar/:id/moduller/:mid/api → ilan + canlı durum birleşimi (modülün API'si yoksa boş dizi). */
+export interface FirmaModulApiListesiDto {
+  apiler: (ModulApiTanimiDto & ModulApiDurumDto)[];
+}
+
+/** POST .../api/:apiId/uret ve .../yenile yanıtı — ham anahtar BİR KEZ döner. */
+export interface ModulApiKeyUretResponseDto {
+  apiKey: string;
+}
+
+/** PUT .../api/:apiId/originler gövdesi. */
+export interface ModulApiOriginlerRequestDto {
+  izinliOriginler: string[];
+}

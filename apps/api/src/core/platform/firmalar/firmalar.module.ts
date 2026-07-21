@@ -25,26 +25,38 @@ import { AuthModule } from "../../auth/auth.module";
 import { FirmalarController } from "./firmalar.controller";
 import { FirmalarService } from "./firmalar.service";
 import { FirmaModulRaporService } from "./firma-modul-rapor.service";
-import { MODUL_RAPOR_PROVIDERS } from "./firmalar.tokens";
+import { FirmaModulApiService } from "./firma-modul-api.service";
+import { MODUL_RAPOR_PROVIDERS, MODUL_API_PROVIDERS } from "./firmalar.tokens";
 import { QrMenuModule } from "../../../modules/qr-menu/qr-menu.module";
 import { QrRaporProvider } from "../../../modules/qr-menu/qr-menu.rapor";
 import { MusteriBulmaModule } from "../../../modules/musteri-bulma/musteri-bulma.module";
 import { MusteriBulmaRaporProvider } from "../../../modules/musteri-bulma/musteri-bulma.rapor";
+import { RandevuModule } from "../../../modules/randevu/randevu.module";
+import { RandevuApiProvider } from "../../../modules/randevu/randevu-api.provider";
 
 @Module({
   imports: [
     AuthModule, // AuthService.verifyTotp() için (yıkıcı işlem 2FA)
     QrMenuModule, // yalnız QrRaporProvider için
     MusteriBulmaModule, // yalnız MusteriBulmaRaporProvider için
+    RandevuModule, // yalnız RandevuApiProvider için (§1.19 Modül Dış API'leri)
   ],
   controllers: [FirmalarController],
   providers: [
     FirmalarService,
     FirmaModulRaporService,
+    FirmaModulApiService,
     {
       provide: MODUL_RAPOR_PROVIDERS,
       useFactory: (qr: QrRaporProvider, musteriBulma: MusteriBulmaRaporProvider) => [qr, musteriBulma],
       inject: [QrRaporProvider, MusteriBulmaRaporProvider],
+    },
+    {
+      // §1.19 "Modül Dış API'leri" — yeni bir modül dış API'sini bir
+      // ModulApiProvider olarak sağladığında burada inject listesine eklenir.
+      provide: MODUL_API_PROVIDERS,
+      useFactory: (randevu: RandevuApiProvider) => [randevu],
+      inject: [RandevuApiProvider],
     },
   ],
 })

@@ -37,6 +37,21 @@ export interface ModuleSidebarSayfa {
   ikon?: string;
 }
 
+/**
+ * Sidebar dinamik sayaç rozeti ilanı (ops.) — modül grubu başlığında canlı bir
+ * sayı gösterir (örn. randevu "bekleyen talep" sayısı). Yalnızca **bildirim**dir;
+ * sayının nasıl çekileceği frontend'de yaşar (isomorphic manifest bir `queryFn`
+ * taşıyamaz): web `lib/nav-badges.ts` içindeki registry `kaynak` anahtarını bir
+ * fetcher'a çözer. Backend manifest'i bu alanı yalnız drift-parity için taşır,
+ * kullanmaz. `capability` verilirse rozet sorgusu yalnız o yetki varken çalışır.
+ */
+export interface ModuleSidebarRozet {
+  /** Frontend nav-badge registry'sindeki semantic anahtar, örn. "randevu.bekleyen". */
+  kaynak: string;
+  /** Rozet sorgusunun çalışması için gereken capability (ops.) — 401 gürültüsü olmasın. */
+  capability?: string;
+}
+
 export interface ModuleSidebar {
   tip: ModuleSidebarTip;
   sayfalar: ModuleSidebarSayfa[];
@@ -51,6 +66,8 @@ export interface ModuleSidebar {
    * sayfalar ise alt satırlardır; aynı yol iki yerde olursa aktif vurgu çakışır.
    */
   anaSayfa?: string;
+  /** Grup başlığında canlı sayaç rozeti (ops.) — bkz. `ModuleSidebarRozet`. */
+  rozet?: ModuleSidebarRozet;
 }
 
 /**
@@ -187,6 +204,13 @@ export interface ModuleManifest {
    * `KotaService` sarmalayıcısı ile). Aşımda operasyonel uyarı üretilir.
    */
   kotaSemasi?: ModulKotaTanimi[];
+  /**
+   * Modülün dışarı açtığı API'ler (MODULE-STANDARD §1.19 "Modül Dış API'leri").
+   * Yoksa modülün dış API'si yok demektir (boş dizi/undefined) — firma-modül
+   * detay ekranında "API'ler" sekmesi hiç görünmez. Her ilan, `ModulApiProvider`
+   * sözleşmesini uygulayan modülün servisiyle canlı durumla birleştirilir.
+   */
+  firmaModulApiler?: ModulApiTanimi[];
 }
 
 /** Bir modülün tek bir firma-bazlı ayar/limit alanı (admin formu bundan üretilir). */
@@ -297,6 +321,90 @@ export interface ModulRaporProvider {
   readonly modulId: string;
   /** O firmanın güncel-durum domain KPI'ları (tenant'a filtreli, salt-okunur). */
   firmaKpi(tenantId: string): Promise<ModulRaporKpi[]>;
+}
+
+/**
+ * Modül Dış API'leri — süper admin firma-modül API-key/origin yönetim
+ * sözleşmesi (MODULE-STANDARD.md §1.19 "Modül Dış API'leri").
+ *
+ * `ModulRaporProvider`in (§1.16) **birebir ikizi**: modül, dışarı açtığı her
+ * API'yi manifestinde **veri** olarak ilan eder (`ModulApiTanimi`) ve bir
+ * `ModulApiProvider` implemente eder; core bu sözleşme üzerinden jenerik
+ * "API'ler" sekmesini render eder — modülü isimle bilmez (cross-module gate
+ * deseniyle aynı: injection token + self-register, bkz. `MODUL_API_PROVIDERS`).
+ *
+ * **Kilit ilke — veri modülde kalır:** Core, API-key/origin/hash gibi verileri
+ * TUTMAZ; yalnız arayüzü ortaklaştırır. Her modül kendi veri modelini
+ * (tablosunu) korur — bir modülün "API-key + origin allowlist" modeli, başka
+ * bir modülün yarın ihtiyaç duyacağı "OAuth client + scope" veya "webhook
+ * secret" modeliyle AYNI olmak zorunda değildir; bu sözleşme yalnız ortak
+ * davranışı (durum/üret/yenile/iptal/origin) standartlaştırır.
+ */
+export interface ModulApiTanimi {
+  /** Modül içinde benzersiz API kimliği, örn. "public". */
+  id: string;
+  /** Görünen ad (TR), örn. "Public Randevu API". */
+  ad: string;
+  aciklama?: string;
+  /** Bu API'nin gerektirdiği iç-özellik/entitlement (varsa), örn. "randevu.public_api.*". */
+  capability?: string;
+  /** Origin allowlist editörü gösterilsin mi (API-key + origin modeli olmayan API'lerde false/yok). */
+  originDestekli?: boolean;
+  /** Entegratöre yönelik doküman linki (ops.), örn. OpenAPI. */
+  dokumanUrl?: string;
+}
+
+/** Bir firmanın bir API'deki canlı anahtar durumu (provider'dan döner). */
+export interface ModulApiKeyDurum {
+  apiId: string;
+  durum: "yok" | "aktif" | "iptal";
+  /** Maskelenmiş anahtar (örn. "rk_••••1a2b") — ham anahtar ASLA burada dönmez. */
+  maskeliAnahtar?: string | null;
+  izinliOriginler?: string[];
+  createdAt?: string | null;
+  revokedAt?: string | null;
+  /** (Ops.) yönetişim — modül sağlarsa dolar; ileride rotasyon/expiry kapısı. */
+  sonKullanim?: string | null;
+  sonKullanmaTarihi?: string | null;
+}
+
+/**
+ * Modülün kendi API-key yaşam döngüsünü core'a açan sözleşme. Uygulayan modül
+ * kendi tablosunu/servisini korur; bu arayüz yalnız ortak metotları taşır.
+ * Ham anahtar yalnız `uret`/`yenile` dönüşünde, **bir kez** görünür.
+ *
+ * **Audit sorumluluğu — modülde:** `durum` salt-okunur olduğu için audit'i
+ * CORE yazar (bkz. `FirmaModulApiService.apiListesi`, `ModulRaporProvider`
+ * §1.16 `firmaKpi` bypass-okuma deseniyle aynı). Ama `uret`/`yenile`/`iptal`/
+ * `originlerGuncelle` birer YAZMADIR — modül kendi audit'ini
+ * `<modül>.<kaynak>.<aksiyon>` formatında YAZMAK ZORUNDADIR (checklist §2.6'nın
+ * zaten var olan genel kuralı; core burada TEKRAR loglamaz, çift kayıt olmasın).
+ * `actor`/`ip` bu yüzden mutasyon metotlarına geçirilir.
+ */
+export interface ModulApiProvider {
+  /** Manifest id ile birebir eşleşir (örn. "randevu"). */
+  readonly modulId: string;
+  durum(tenantId: string, apiId: string): Promise<ModulApiKeyDurum>;
+  uret(
+    tenantId: string,
+    apiId: string,
+    actor: { userId: string },
+    ip: string | null,
+  ): Promise<{ apiKey: string }>;
+  yenile(
+    tenantId: string,
+    apiId: string,
+    actor: { userId: string },
+    ip: string | null,
+  ): Promise<{ apiKey: string }>;
+  iptal(tenantId: string, apiId: string, actor: { userId: string }, ip: string | null): Promise<void>;
+  originlerGuncelle(
+    tenantId: string,
+    apiId: string,
+    izinliOriginler: string[],
+    actor: { userId: string },
+    ip: string | null,
+  ): Promise<void>;
 }
 
 /**

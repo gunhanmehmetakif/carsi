@@ -1,6 +1,11 @@
 # Kodbox — Backend Mimari & API Sözleşmesi (BACKEND.md)
 
-> Sürüm: 1.4 · Tarih: 2026-07-19 · Durum: Onay için taslak
+> Sürüm: 1.5 · Tarih: 2026-07-20 · Durum: Onay için taslak
+>
+> Revizyon 1.5: **Modül Dış API'leri** (MODULE-STANDARD §1.19) — `/firmalar/:id/moduller/:mid/api/*`
+> jenerik 5 uç eklendi (§5.5): modülün ilan ettiği dış API'lerin durum/üret/yenile/iptal/origin
+> yönetimi, `ModulApiProvider` sözleşmesi üzerinden. Randevu'nun eski bespoke
+> `/admin/randevu/api-key/*` uçları kaldırıldı — tek kanonik yüzey (konsolidasyon).
 >
 > Revizyon 1.4: **Randevu Modülü v1.9 senkronu** — v1.7/v1.8 uçları eklendi: talepler +
 > onayla/reddet (onay akışı), tamamla/gelmedi, rapor (`randevu.rapor.goruntule` — **yeni
@@ -216,6 +221,11 @@ pnpm --filter api create-admin --email=ben@kodbox.com.tr --ad="Mehmet Akif"
 | GET | `/firmalar/:id/moduller/:mid/gunluk` | Firma-modül işlem günlüğü — `audit_log`'tan JENERİK, sayfalı (MODULE-STANDARD §1.16) |
 | GET | `/firmalar/:id/moduller/:mid/rapor?aralik=` | Zaman-bazlı işlem raporu (gunluk/aylik/yillik) — `audit_log`'tan JENERİK, sıfır-dolgulu seri + kırılım (MODULE-STANDARD §1.16) |
 | GET | `/firmalar/:id/moduller/:mid/kpi` | Firma-ölçekli domain KPI — opsiyonel `ModulRaporProvider` (MODULE-STANDARD §1.16) |
+| GET | `/firmalar/:id/moduller/:mid/api` | Modülün dış API'leri — ilan (manifest `firmaModulApiler`) + canlı durum birleşimi; boşsa `{apiler:[]}` (MODULE-STANDARD §1.19) |
+| POST | `/firmalar/:id/moduller/:mid/api/:apiId/uret` | API anahtarı üret — ham anahtar **bir kez** döner (§1.19) |
+| POST | `/firmalar/:id/moduller/:mid/api/:apiId/yenile` | API anahtarı yenile — eskiyi geçersiz kılar, ham anahtar bir kez döner |
+| DELETE | `/firmalar/:id/moduller/:mid/api/:apiId` | API anahtarını iptal et (anında geçersiz) |
+| PUT | `/firmalar/:id/moduller/:mid/api/:apiId/originler` | İzinli origin listesini değiştir — yalnız `originDestekli:true` ilan eden API'lerde |
 | GET/POST | `/firmalar/:id/kullanicilar` | Firma kullanıcıları / firma_admin oluştur (davet linki döner) |
 | DELETE | `/firmalar/:id/kullanicilar/:userId` | Firma kullanıcısı soft-delete (oturum iptali + audit; platform_admin) |
 | POST | `/firmalar/:id/kullanicilar/:userId/davet-yenile` | Kurulum linki yenile (yalnız kurulumu tamamlamamış kullanıcı; eski token iptal + yeni 72s link) |
@@ -283,7 +293,7 @@ pnpm --filter api create-admin --email=ben@kodbox.com.tr --ad="Mehmet Akif"
 **Modül: Randevu — Platform (super_admin)**
 | Method | Path | Açıklama |
 |---|---|---|
-| GET/POST/DELETE | `/firmalar/:id/moduller/randevu/api-key[...]` | API key durum/üret/yenile/iptal (ham key bir kez); `.../originler` PUT izinli origin listesi |
+| GET/POST/DELETE/PUT | `/firmalar/:id/moduller/randevu/api/public[/uret\|/yenile\|/originler]` | API key durum/üret/yenile/iptal (ham key bir kez); origin listesi — **jenerik** §5.5'teki `/firmalar/:id/moduller/:mid/api/*` uçları (MODULE-STANDARD §1.19), `RandevuApiProvider` aracılığıyla. **v1.9 konsolidasyonu:** eski bespoke `/admin/randevu/api-key/*` uçları buraya taşındı ve kaldırıldı — tek kanonik yüzey. |
 | GET/POST | `/admin/randevu/kvkk-varsayilan` | Platform varsayılan KVKK metni (`tenant_id NULL`, `prisma.admin` audit'li) |
 
 **Public / misafir (auth yok, host'tan tenant)**

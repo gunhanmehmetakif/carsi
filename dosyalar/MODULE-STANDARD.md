@@ -1,6 +1,22 @@
 # Kodbox — Modül Standardı, Checklist & Şablon (MODULE-STANDARD.md)
 
-> Sürüm: 1.7 · Tarih: 2026-07-14 · Durum: Onay için taslak
+> Sürüm: 1.8 · Tarih: 2026-07-20 · Durum: Onay için taslak
+>
+> Revizyon 1.8: **Modül Dış API'leri** bölümü eklendi (§1.19) — bir modülün entegratöre
+> (firma web sitesi vb.) açtığı API-key'li dış API'ler artık süper admin firma-modül
+> detayında (`/admin/firmalar/[firmaId]/moduller/[modulId]`) jenerik bir **4. sekmede**
+> ("API'ler") yönetilir. Sebep: Randevu modülünün (R4) public API-key/origin backend'i
+> bitmişti ama yönetim UI'ı yoktu — mevcut tek emsal, `/admin/moduller/[modulId]`'de
+> hardcoded `modulId === 'randevu'` bloğuydu (sözleşme değildi, tekrar etmezdi). §1.16
+> `ModulRaporProvider`'ın **birebir ikizi**: modül API'lerini manifestinde **veri** olarak
+> ilan eder (`firmaModulApiler`) + bir `ModulApiProvider` sağlar; core render eder, modülü
+> isimle bilmez. **Kilit karar — veri modülde kalır:** core yeni bir API-key tablosu
+> AÇMAZ; her modül kendi veri modelini (hash/origin/OAuth/webhook — ne olursa) korur, yalnız
+> ortak davranış (durum/üret/yenile/iptal/origin) standartlaşır. Randevu ilk tüketici —
+> mevcut `randevu_api_key` tablosu/servisi değişmeden `RandevuApiProvider` ile sarıldı;
+> eski bespoke `/admin/randevu/api-key/*` uçları kaldırıldı (konsolidasyon, tek kanonik
+> yüzey). Opsiyonel ortak `core/api-key` kripto kiti eklendi (hash/maskele/doğrula) — yeni
+> modüller için önerilen yol, zorunlu değil; randevu'ya dokunulmadı.
 >
 > Revizyon 1.7: **Modül Ana Sayfası (Hub) & Nabız** bölümü eklendi (§1.18) — artık her
 > **grup** modülünün (sidebar'da >1 sayfa) bir **ana sayfası** vardır (örn. `/qr-menu`):
@@ -496,6 +512,81 @@ interface ModulNabizProvider {
   `realtimeEventler` listesinin **tamamına** abone olunur (modüle özel olay adı hub'da
   hardcode edilmez) — herhangi bir olay gelince nabız tazelenir.
 
+### 1.19 Modül Dış API'leri
+
+Bazı modüller entegratöre (firma web sitesi, üçüncü parti sistem) API-key ile korunan bir
+**dış API** açar (örn. Randevu'nun Public Randevu API'si, R4). Bu API'lerin **yönetimi**
+(anahtar üret/yenile/iptal + origin allowlist), `/admin/firmalar/[firmaId]/moduller/[modulId]`
+ekranında jenerik bir **4. sekme** ("API'ler") ile yapılır — §1.16'nın (`ModulRaporProvider`)
+**birebir ikizi**: modül API'lerini manifestinde **veri** olarak ilan eder + bir
+`ModulApiProvider` sağlar; core render eder, modülü isimle bilmez.
+
+**Kilit ilke — veri modülde kalır:** Core bir API-key/hash/origin **tablosu tutmaz**. Bir
+modülün "API-key + origin allowlist" modeli, başka bir modülün yarın ihtiyaç duyacağı
+"OAuth client + scope" veya "webhook secret" modeliyle **aynı olmak zorunda değildir** —
+core yalnız ortak **davranışı** (durum/üret/yenile/iptal/origin) standartlaştırır, veri
+modelini değil. Bu, §1.14/§1.16/§1.17'nin "jenerik depolama" ilkesinden **bilinçli bir
+sapmadır**: oralarda değer tipleri (sayı/switch/metin) sonsuz çeşitlilikte değildir ve tek
+bir jsonb şemasına sığar; API-key modelleri sığmaz.
+
+**Sözleşme** (`@kodbox/module-contract`):
+```ts
+interface ModulApiTanimi {
+  id: string;                 // modül içinde benzersiz, örn. "public"
+  ad: string;                 // "Public Randevu API"
+  aciklama?: string;
+  capability?: string;        // gerekli iç-özellik/entitlement, örn. "randevu.public_api.*"
+  originDestekli?: boolean;   // origin allowlist editörü gösterilsin mi
+  dokumanUrl?: string;        // (ops.) OpenAPI/entegratör dokümanı
+}
+// ModuleManifest'e opsiyonel alan:
+firmaModulApiler?: ModulApiTanimi[];
+
+interface ModulApiKeyDurum {
+  apiId: string;
+  durum: "yok" | "aktif" | "iptal";
+  maskeliAnahtar?: string | null;   // ham anahtar ASLA burada dönmez
+  izinliOriginler?: string[];
+  createdAt?: string | null;
+  revokedAt?: string | null;
+  sonKullanim?: string | null;        // (ops.) yönetişim — ileride rotasyon/expiry kapısı
+  sonKullanmaTarihi?: string | null;
+}
+interface ModulApiProvider {
+  readonly modulId: string;                 // manifest id ile birebir
+  durum(tenantId: string, apiId: string): Promise<ModulApiKeyDurum>;
+  uret(tenantId: string, apiId: string, actor: {userId: string}, ip: string | null): Promise<{apiKey: string}>;
+  yenile(tenantId: string, apiId: string, actor: {userId: string}, ip: string | null): Promise<{apiKey: string}>;
+  iptal(tenantId: string, apiId: string, actor: {userId: string}, ip: string | null): Promise<void>;
+  originlerGuncelle(tenantId: string, apiId: string, izinliOriginler: string[], actor: {userId: string}, ip: string | null): Promise<void>;
+}
+```
+
+**Kurallar:**
+- Sağlayıcı, cross-module gate deseniyle aynı yaklaşımla (`MODUL_API_PROVIDERS` token'ı,
+  `FirmalarModule` ilgili modülü import edip factory'nin `inject` listesine ekler) toplanır
+  — `MODUL_RAPOR_PROVIDERS` ile birebir aynı desen. Bkz. `firma-modul-api.service.ts`.
+- Admin uçları (`GET`/`POST`/`DELETE`/`PUT /firmalar/:id/moduller/:mid/api/*`) platform
+  katmanındadır (`FirmaModulApiService`); origin regex + `.max(20)` doğrulaması core DTO'da
+  (kablo seviyesi, modülden bağımsız).
+- **Audit ayrımı (çift kayıt önlenir):** `durum`/liste okuması SALT-OKUNUR bir `prisma.admin`
+  bypass okumasıdır → core burada bypass audit'i yazar (`firmaModulKpi` ile aynı desen, §1.3
+  disiplini). `uret`/`yenile`/`iptal`/`originlerGuncelle` birer YAZMADIR — bunların audit'ini
+  **modülün kendi servisi** yazar (`<modül>.<kaynak>.<aksiyon>` formatında — checklist §2.6'nın
+  zaten var olan genel kuralı); core burada **tekrar loglamaz**.
+- Manifest API ilan etmiyorsa (`firmaModulApiler` yok/boş) "API'ler" sekmesi **hiç
+  render edilmez** — hata değil, sessiz atlama (çoğu modülün varsayılan durumu).
+- Manifest ilan ediyor ama provider bağlanmamışsa (kurulum hatası) core 404 döner
+  ("Bu modül için API sağlayıcı tanımlı değil") — sessizce boş dönmez, fail-fast.
+- Ham anahtar yalnız `uret`/`yenile` dönüşünde, **bir kez** görünür; frontend'de
+  kopyala-ve-kapat dialoğuyla gösterilir, ikinci kez asla.
+- **Opsiyonel ortak kripto kiti** (`core/api-key/api-key.util.ts`, tablo değil — saf
+  fonksiyonlar): `uretHamKey`/`hashle`/`dogrula`/`maskele`. Yeni modüller için **önerilen**
+  yoldur (güvenlik invariant'ı tek yerde durur); zorunlu değildir. Randevu bu kite
+  geçirilmedi — mevcut, test edilmiş kriptosu korundu (migrasyon riski = 0).
+- Bot-koruma katmanları (Turnstile/rate-limit/origin-guard) bu sözleşmenin **dışındadır**
+  — modülün kendi public guard'larında kalır (randevu'da `public/` guard'ları, R4).
+
 ---
 
 ## BÖLÜM 2 — MODÜL CHECKLIST (zorunlu; geçilmeden "bitti" denmez)
@@ -512,6 +603,7 @@ interface ModulNabizProvider {
 - [ ] Modül bir `ModulOzetProvider` sağlıyor (§1.14) — `/admin/moduller/[modulId]` detay ekranı otomatik doluyor (sağlamıyorsa gerekçe: örn. henüz operasyonel veri yok).
 - [ ] Firma-bazlı ayar/limit varsa `ayarSemasi` manifestte ilan edildi (§1.15) + enforcement modülün kendi servisinde uygulanıyor (yoksa gerekçe: bu modülün firma-bazlı ayarı yok).
 - [ ] Platform ayarı/kotası varsa `platformAyarSemasi`/`kotaSemasi` manifestte ilan edildi (§1.17) + enforcement `KotaService.kotaKontrolVeUyar` ile modülün kendi servisinde uygulanıyor (yoksa gerekçe: bu modülün platform ayarı/kotası yok).
+- [ ] Dış API'si varsa `firmaModulApiler` manifestte ilan edildi (§1.19) + bir `ModulApiProvider` sağlanıp `FirmalarModule`'ün `MODUL_API_PROVIDERS` factory'sine bağlandı; `uret`/`yenile`/`iptal`/`originlerGuncelle` kendi audit'ini `<modül>.<kaynak>.<aksiyon>` formatında yazıyor (yoksa gerekçe: bu modülün dış API'si yok).
 
 ### 2.2 Tenant İzolasyonu & RLS
 - [ ] Her tablo `tenant_id NOT NULL` + FK.
@@ -631,6 +723,7 @@ export const manifest = {
   ayarSemasi: [/* {key, ad, tip, varsayilan, min?, max?} — firma-bazlı ayar/limit (§1.15, yoksa boş) */],
   platformAyarSemasi: [/* ModulAyarAlani[] — platform (ana) ayarı (§1.17, yoksa boş) */],
   kotaSemasi: [/* {key, ad, pencere, kaynak, action?, uyariEsigi?} — kota (§1.17, yoksa boş) */],
+  firmaModulApiler: [/* {id, ad, aciklama?, capability?, originDestekli?} — dış API (§1.19, yoksa boş) */],
 };
 ```
 
@@ -788,6 +881,43 @@ export class <Modul>NabizProvider implements ModulNabizProvider {
 //   export default function <Modul>AnaSayfa() {
 //     return <ModulNabizSayfasi modulId="<modul>" />;
 //   }
+```
+
+### 3.4.6 Modül Dış API'si şablonu (§1.19 — süper admin API-key yönetimi)
+```ts
+// <modul>.manifest.ts
+firmaModulApiler: [
+  { id: "public", ad: "Public <Modul> API", capability: "<modul>.public_api.*", originDestekli: true },
+],
+
+// <modul>-api.provider.ts — ince uyarlayıcı; iş mantığı modülün KENDİ servisinde kalır
+// (audit dahil — core burada TEKRAR loglamaz, bkz. §1.19 audit ayrımı).
+@Injectable()
+export class <Modul>ApiProvider implements ModulApiProvider {
+  readonly modulId = "<modul>";
+  constructor(private readonly service: <Modul>Service) {}
+
+  durum(tenantId: string, apiId: string) { return this.service.apiKeyDurumGetir(tenantId); }
+  uret(tenantId: string, apiId: string, actor: {userId: string}, ip: string | null) {
+    return this.service.apiKeyUret(tenantId, actor, ip);
+  }
+  yenile(tenantId: string, apiId: string, actor: {userId: string}, ip: string | null) {
+    return this.service.apiKeyYenile(tenantId, actor, ip);
+  }
+  iptal(tenantId: string, apiId: string, actor: {userId: string}, ip: string | null) {
+    return this.service.apiKeyIptal(tenantId, actor, ip);
+  }
+  originlerGuncelle(tenantId: string, apiId: string, originler: string[], actor: {userId: string}, ip: string | null) {
+    return this.service.apiKeyOriginlerGuncelle(tenantId, originler, actor, ip);
+  }
+}
+// <modul>.module.ts: providers/exports'a ekle.
+// firmalar.module.ts: modülü import et + MODUL_API_PROVIDERS factory'sinin inject
+// listesine ekle (bu üç satır dışında hiçbir core dosyası değişmez).
+//
+// <modul>.service.ts — kendi kriptonu yazabilir YA DA opsiyonel kiti kullan:
+//   import { uretHamKey, hashle, dogrula, maskele } from "core/api-key/api-key.util";
+// Audit ("<modul>.api_key.uret" vb.) mutasyon metodunun İÇİNDE, sen yazarsın — core yazmaz.
 ```
 
 ### 3.5 Sayfa iskeleti (frontend — FRONTEND.md ile birebir)

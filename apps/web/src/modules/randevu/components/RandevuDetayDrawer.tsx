@@ -25,6 +25,7 @@ import { randevuApi } from '@/lib/api/endpoints';
 import { ApiRequestError } from '@/lib/api/client';
 import { queryKeys } from '@/lib/query/keys';
 import { useAbility } from '@/lib/ability';
+import { kendiIsleminiIsaretle } from '../lib/realtime-randevu';
 import type { RandevuDetayDto, RandevuSebep } from '../types';
 
 const DURUM_BADGE: Record<string, { variant: 'aktif' | 'beklemede' | 'donduruldu' | 'pasif'; label: string }> = {
@@ -75,19 +76,19 @@ export function RandevuDetayDrawer({ randevuId, onOpenChange, onDuzenle }: Rande
 
   const onaylaMutation = useMutation({
     mutationFn: () => randevuApi.onayla(randevuId!),
-    onSuccess: () => { toast.success('Randevu onaylandı'); invalidateVeKapat(); },
+    onSuccess: () => { if (randevuId) kendiIsleminiIsaretle(randevuId); toast.success('Randevu onaylandı'); invalidateVeKapat(); },
     onError: (e) => toast.error(hataMesaji(e, 'Onaylanamadı')),
   });
 
   const reddetMutation = useMutation({
     mutationFn: () => randevuApi.reddet(randevuId!, { sebep: reddetSebep || null }),
-    onSuccess: () => { toast.success('Randevu reddedildi'); setReddetAcik(false); setReddetSebep(''); invalidateVeKapat(); },
+    onSuccess: () => { if (randevuId) kendiIsleminiIsaretle(randevuId); toast.success('Randevu reddedildi'); setReddetAcik(false); setReddetSebep(''); invalidateVeKapat(); },
     onError: (e) => toast.error(hataMesaji(e, 'Reddedilemedi')),
   });
 
   const iptalMutation = useMutation({
     mutationFn: () => randevuApi.iptal(randevuId!),
-    onSuccess: () => { toast.success('Randevu iptal edildi'); invalidateVeKapat(); },
+    onSuccess: () => { if (randevuId) kendiIsleminiIsaretle(randevuId); toast.success('Randevu iptal edildi'); invalidateVeKapat(); },
     onError: (e) => toast.error(hataMesaji(e, 'İptal edilemedi')),
   });
 
@@ -315,7 +316,7 @@ function TamamlaDialog({
         tamamlamaNotu: not || null,
         takipRandevusu: takipAcik && takipTarih && takipSaat ? { tarih: takipTarih, saat: takipSaat, sebepId: takipSebepId || null } : null,
       }),
-    onSuccess: () => { toast.success('Randevu tamamlandı'); onBasarili(); },
+    onSuccess: () => { kendiIsleminiIsaretle(randevuId); toast.success('Randevu tamamlandı'); onBasarili(); },
     onError: (e) => toast.error(hataMesaji(e, 'Tamamlanamadı')),
   });
 
@@ -387,7 +388,7 @@ function GelmediDialog({
 
   const mutation = useMutation({
     mutationFn: () => randevuApi.gelmedi(randevuId, { not: not || null }),
-    onSuccess: () => { toast.success('Randevu "gelmedi" olarak işaretlendi'); onBasarili(); },
+    onSuccess: () => { kendiIsleminiIsaretle(randevuId); toast.success('Randevu "gelmedi" olarak işaretlendi'); onBasarili(); },
     onError: (e) => toast.error(hataMesaji(e, 'İşaretlenemedi')),
   });
 

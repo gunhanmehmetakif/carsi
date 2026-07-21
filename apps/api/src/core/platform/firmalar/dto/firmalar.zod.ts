@@ -210,3 +210,19 @@ export const ModulRaporQuerySchema = z.object({
 });
 
 export type ModulRaporQueryDto = z.infer<typeof ModulRaporQuerySchema>;
+
+// ---------------------------------------------------------------------------
+// PUT /firmalar/:id/moduller/:mid/api/:apiId/originler (MODULE-STANDARD §1.19
+// "Modül Dış API'leri") — randevu'daki ApiKeyOriginlerSchema ile aynı şekil
+// (dto/randevu-api-key.dto.ts), core'a taşındı (core jenerik doğrular).
+// ---------------------------------------------------------------------------
+
+const MODUL_API_ORIGIN_REGEX = /^https?:\/\/[a-zA-Z0-9.-]+(?::\d{1,5})?$/;
+
+export const ModulApiOriginlerSchema = z.object({
+  izinliOriginler: z
+    .array(z.string().regex(MODUL_API_ORIGIN_REGEX, "Geçersiz origin (örn. https://firma.com)"))
+    .max(20),
+});
+
+export type ModulApiOriginlerDto = z.infer<typeof ModulApiOriginlerSchema>;

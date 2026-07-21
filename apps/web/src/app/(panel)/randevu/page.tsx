@@ -15,7 +15,7 @@
  */
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, CalendarDays, Clock3, Hourglass, CalendarRange, CalendarCheck, Plus } from 'lucide-react';
 
 import { PageHeader } from '@/components/core/PageHeader';
@@ -29,19 +29,10 @@ import { cn } from '@/lib/utils';
 import { randevuApi } from '@/lib/api/endpoints';
 import { queryKeys } from '@/lib/query/keys';
 import { useAbility } from '@/lib/ability';
-import { useRealtimeMany } from '@/lib/realtime';
+import { useRandevuRealtime } from '@/modules/randevu/lib/realtime-randevu';
 import { RandevuFormDialog } from '@/modules/randevu/components/RandevuFormDialog';
 import { RandevuDetayDrawer } from '@/modules/randevu/components/RandevuDetayDrawer';
 import type { RandevuOzet, RandevuTakvim, RandevuGun, RandevuDetayDto } from '@/modules/randevu/types';
-
-const RANDEVU_EVENTLERI = [
-  'randevu.randevu.yeni',
-  'randevu.randevu.beklemede',
-  'randevu.randevu.onaylandi',
-  'randevu.randevu.tamamlandi',
-  'randevu.randevu.gelmedi',
-  'randevu.randevu.iptal',
-];
 
 function bugunYMD(): string {
   const d = new Date();
@@ -62,7 +53,6 @@ const AY_ADLARI = [
 export default function RandevuHubSayfasi() {
   const ability = useAbility();
   const router = useRouter();
-  const queryClient = useQueryClient();
   const canGoruntule = ability.can('randevu.takvim.goruntule');
   const canOlustur = ability.can('randevu.randevu.olustur');
 
@@ -75,9 +65,7 @@ export default function RandevuHubSayfasi() {
   const [duzenlenecek, setDuzenlenecek] = useState<RandevuDetayDto | null>(null);
   const [detayId, setDetayId] = useState<string | null>(null);
 
-  useRealtimeMany(RANDEVU_EVENTLERI, () => {
-    void queryClient.invalidateQueries({ queryKey: ['randevu'] });
-  });
+  useRandevuRealtime('hub');
 
   function slotaTikla(saat: string, dolu: boolean, randevuId?: string) {
     if (dolu && randevuId) {

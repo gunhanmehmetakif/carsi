@@ -4,6 +4,8 @@ loadEnv();
 
 import { NestFactory } from "@nestjs/core";
 import { Logger } from "@nestjs/common";
+import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
+import type { Request, Response } from "express";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import { AppModule } from "./app.module";
@@ -29,11 +31,17 @@ async function bootstrap(): Promise<void> {
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     // x-kodbox-tenant-slug: misafir yüzey (qr.kodbox.com.tr) tenant'ı bu header'la
     // gönderir; cross-origin preflight'ta izinli olmazsa menü fetch'i düşer.
+    // X-Api-Key + Idempotency-Key: /public/randevu/* (R4) — CORS `*` niyeti (PRD
+    // §"Public API Endpoint'leri") `origin: true` (yansıtılan origin) ile zaten
+    // pratikte tüm origin'lere açık; ayrı route-özel CORS gerekmedi, yalnız bu iki
+    // özel header preflight allowlist'ine eklendi (Authorization zaten vardı — Bearer).
     allowedHeaders: [
       "Content-Type",
       "Authorization",
       "X-CSRF-Token",
       "x-kodbox-tenant-slug",
+      "X-Api-Key",
+      "Idempotency-Key",
     ],
   });
 
@@ -42,6 +50,29 @@ async function bootstrap(): Promise<void> {
 
   // Global yanıt sarmalayıcı — { data, meta? } (BACKEND.md §5.2)
   app.useGlobalInterceptors(new ResponseInterceptor());
+
+  // ── OpenAPI (yalnız PUBLIC uçlar) ───────────────────────────────────────────
+  // GÜVENLİK: doküman YALNIZ `/public/*` uçlarına daraltılır — iç panel (auth'lu)
+  // API yüzeyi ifşa EDİLMEZ. Entegratöre teslim edilen makine-okunur sözleşme;
+  // sadece JSON olarak servis edilir (interaktif UI herkese açılmaz). Global prefix
+  // dışında sabit yol (bkz. FRONTEND API Dokümanları sayfası: /api-dokumanlari).
+  const swaggerConfig = new DocumentBuilder()
+    .setTitle("KodBox Public API")
+    .setDescription(
+      "Firma web sitelerine (entegratör) açık B2B uçlar — API-key + Turnstile + Origin ile korunur. " +
+        "Yalnız `/public/*` uçları belgelenir; iç panel API'si bu dokümanda YER ALMAZ.",
+    )
+    .setVersion("1.0")
+    .addApiKey({ type: "apiKey", name: "X-Api-Key", in: "header" }, "ApiKey")
+    .build();
+  const tamDoc = SwaggerModule.createDocument(app, swaggerConfig);
+  const publicDoc = {
+    ...tamDoc,
+    paths: Object.fromEntries(Object.entries(tamDoc.paths).filter(([yol]) => yol.includes("/public/"))),
+  };
+  app.getHttpAdapter().get("/api/v1/api-docs/public.json", (_req: Request, res: Response) => {
+    res.json(publicDoc);
+  });
 
   const port = Number(process.env.API_PORT ?? 3001);
   await app.listen(port);

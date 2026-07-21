@@ -12,11 +12,29 @@ import { RandevuService } from "./randevu.service";
 import { RandevuController } from "./randevu.controller";
 import { RandevuAdminController } from "./randevu-admin.controller";
 import { RandevuNabizProvider } from "./randevu.nabiz";
+import { RandevuApiProvider } from "./randevu-api.provider";
+import { RandevuPublicController } from "./public/randevu-public.controller";
+import { RandevuPublicRedisService } from "./public/randevu-public-redis.service";
+import { TurnstileService } from "./public/turnstile.service";
+import { ApiKeyGuard } from "./public/api-key.guard";
+import { OriginGuard } from "./public/origin.guard";
+import { IpRateLimitGuard } from "./public/ip-rate-limit.guard";
 
 @Module({
-  controllers: [RandevuController, RandevuAdminController],
-  providers: [RandevuService, RandevuNabizProvider],
+  controllers: [RandevuController, RandevuAdminController, RandevuPublicController],
+  providers: [
+    RandevuService,
+    RandevuNabizProvider,
+    RandevuApiProvider, // §1.19 Modül Dış API'leri — FirmalarModule bunu MODUL_API_PROVIDERS'a bağlar
+    // R4 — net-yeni public API altyapısı (ApiKeyGuard/Turnstile/Redis rate-limit).
+    RandevuPublicRedisService,
+    TurnstileService,
+    ApiKeyGuard,
+    OriginGuard,
+    IpRateLimitGuard,
+  ],
   // Tenant-app katmanı RandevuNabizProvider'ı (hub nabzı, §1.18) kullanır.
-  exports: [RandevuNabizProvider],
+  // FirmalarModule RandevuApiProvider'ı (§1.19) kullanır.
+  exports: [RandevuNabizProvider, RandevuApiProvider],
 })
 export class RandevuModule {}

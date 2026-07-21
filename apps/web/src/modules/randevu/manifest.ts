@@ -30,10 +30,11 @@ export const randevuManifest: ModuleManifest = {
   sidebar: {
     tip: 'grup',
     anaSayfa: '/randevu',
-    // R2 itibarıyla Talepler + Liste + Ayarlar sayfaları gerçek. Rapor
-    // (/randevu/rapor) R5 kapsamı — sayfası henüz yazılmadı, sidebar'a
-    // eklenmedi (ölü link olmasın diye). Backend randevu.manifest.ts ile
-    // senkron: Rapor eklendiğinde iki katmanda birlikte açılır.
+    // Dinamik "bekleyen talep" sayaç rozeti — sayı lib/nav-badges.ts registry'sinden
+    // (randevu.ozet → kpi.bekleyen) çekilir; backend manifest ile senkron.
+    rozet: { kaynak: 'randevu.bekleyen', capability: 'randevu.takvim.goruntule' },
+    // R5 itibarıyla Rapor sayfası (/randevu/rapor) gerçek — backend
+    // randevu.manifest.ts ile senkron (dev-time drift doğrulaması).
     sayfalar: [
       {
         ad: 'Randevu Talepleri',
@@ -46,6 +47,12 @@ export const randevuManifest: ModuleManifest = {
         yol: '/randevu/liste',
         capability: 'randevu.takvim.goruntule',
         ikon: 'list',
+      },
+      {
+        ad: 'Rapor',
+        yol: '/randevu/rapor',
+        capability: 'randevu.rapor.goruntule',
+        ikon: 'chart-bar',
       },
       {
         ad: 'Ayarlar',
@@ -89,4 +96,15 @@ export const randevuManifest: ModuleManifest = {
   misafirYuzey: null,
   kapi: [],
   ayarSemasi: [],
+  // Modül Dış API'leri (MODULE-STANDARD §1.19) — backend randevu.manifest.ts
+  // ile senkron tutulur (dev-time doğrulama). Bkz. RandevuApiProvider.
+  firmaModulApiler: [
+    {
+      id: 'public',
+      ad: 'Public Randevu API',
+      aciklama: 'Entegratöre (firma web sitesi) API-key + Turnstile ile randevu alma yüzeyi.',
+      capability: 'randevu.public_api.*',
+      originDestekli: true,
+    },
+  ],
 };

@@ -13,6 +13,12 @@ declare global {
         tenantId: string | null;
         role: "platform_admin" | "tenant_admin" | "tenant_user";
       };
+      /** ApiKeyGuard tarafından set edilir (public/randevu/*) — R4. */
+      randevuPublic?: {
+        tenantId: string;
+        apiKeyId: string;
+        izinliOriginler: string[];
+      };
     }
   }
 }
