@@ -47,7 +47,16 @@ export class TurnstileService {
         signal: controller.signal,
       });
       if (!yanit.ok) return false;
-      const veri = (await yanit.json()) as { success: boolean };
+      const veri = (await yanit.json()) as {
+        success: boolean;
+        hostname?: string;
+        "error-codes"?: string[];
+      };
+      if (veri.success !== true) {
+        this.logger.warn(
+          `Turnstile siteverify reddetti — hostname:${veri.hostname ?? "?"} error-codes:${(veri["error-codes"] ?? []).join(",") || "-"}`,
+        );
+      }
       return veri.success === true;
     } catch (hata) {
       this.logger.warn(`Turnstile siteverify başarısız: ${(hata as Error).message}`);
