@@ -74,7 +74,9 @@ export const SelectContent = React.forwardRef<
     <SelectPrimitive.Content
       ref={ref}
       className={cn(
-        "relative z-50 max-h-96 min-w-[8rem] overflow-hidden",
+        // z-[100]: Dialog/Sheet içeriği z-[95]'te; dropdown modalın üstünde açılmalı
+        // (yoksa seçenekler modalın ARKASINDA kalıyor). bkz. dialog.tsx z-index notu.
+        "relative z-[100] max-h-96 min-w-[8rem] overflow-hidden",
         "rounded-md border border-core-border bg-core-surface shadow-md",
         "data-[state=open]:animate-in data-[state=closed]:animate-out",
         "data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",

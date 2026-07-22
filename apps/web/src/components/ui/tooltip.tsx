@@ -20,7 +20,7 @@ export const TooltipContent = React.forwardRef<
       ref={ref}
       sideOffset={sideOffset}
       className={cn(
-        "z-50 overflow-hidden rounded-sm",
+        "z-[100] overflow-hidden rounded-sm",
         "bg-core-fg text-core-surface",
         "px-3 py-1.5 text-xs font-medium",
         "shadow-md",
