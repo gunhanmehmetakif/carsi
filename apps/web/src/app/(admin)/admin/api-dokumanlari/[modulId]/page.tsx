@@ -52,7 +52,7 @@ export default function AdminModulApiDokumanPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <PageHeader
           baslik={`${modul.ad} — API Dokümanı`}
-          aciklama="Firma web sitesine açık uçlar. Yalnız public API belgelenir; iç panel API'si yer almaz."
+          aciklama="Entegratöre açık uçlar: firma web sitesi formu (public) ve sunucu-sunucu otomasyon (n8n/WhatsApp). İç panel API'si yer almaz."
         />
         <button
           type="button"

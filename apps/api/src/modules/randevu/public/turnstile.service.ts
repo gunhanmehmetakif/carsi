@@ -8,6 +8,13 @@
  * public POST kesin reddedilir (fail-closed); production DIŞINDA (dev/test) bypass
  * edilir + uyarı loglanır — kullanıcı Cloudflare widget'ını kurup secret'ı deploy'da
  * `.env`'e koyunca kod değişmeden gerçek doğrulamaya geçer.
+ *
+ * **KVKK — `remoteip` GÖNDERİLMEZ (`prd-kvkk.md` K12, denetim bulgusu B5):** Cloudflare
+ * siteverify `remoteip` parametresini opsiyonel kabul eder. Göndermek, ziyaretçinin IP
+ * adresini (kişisel veri) sunucumuzdan yurt dışına aktarmak demekti; doğrulama token'ın
+ * kendisiyle zaten çalıştığından bu aktarım kaldırıldı. (Widget'ın kullanıcının
+ * tarayıcısından yüklenmesi firmanın kendi sitesindeki entegrasyondur; aydınlatma
+ * metninde ve DPA alt-işleyen listesinde yine anılır.)
  */
 import { Injectable, Logger } from "@nestjs/common";
 
@@ -19,7 +26,7 @@ export class TurnstileService {
   private readonly logger = new Logger(TurnstileService.name);
 
   /** @returns true → geçerli/bypass; false → reddet (çağıran 403 TURNSTILE_BASARISIZ fırlatır). */
-  async dogrula(token: string | undefined, ip: string | null): Promise<boolean> {
+  async dogrula(token: string | undefined): Promise<boolean> {
     const secret = process.env.TURNSTILE_SECRET_KEY;
 
     if (!secret) {
@@ -33,8 +40,8 @@ export class TurnstileService {
 
     if (!token) return false;
 
+    // NOT: `remoteip` bilinçli olarak gönderilmez — bkz. dosya başı (KVKK K12).
     const body = new URLSearchParams({ secret, response: token });
-    if (ip) body.set("remoteip", ip);
 
     const controller = new AbortController();
     const zamanAsimi = setTimeout(() => controller.abort(), SITEVERIFY_TIMEOUT_MS);

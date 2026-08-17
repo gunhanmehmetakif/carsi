@@ -89,8 +89,12 @@ describe("hassasAlanlar sözleşmesi (SECURITY.md §13)", () => {
     expect(toplam).toBe(0);
   });
 
-  it("Randevu tam olarak 6 hassas alan ilan ediyor (SECURITY.md §13 ilk tüketici)", () => {
+  it("Randevu tam olarak 7 hassas alan ilan ediyor (6 randevu PII + n8n yetkili telefon)", () => {
+    // R0'da 6 alan (randevu tablosu). n8n yüzeyi (prd-randevu-n8n.md §4.3) 7.'yi ekledi:
+    // randevu_yetkili_telefon.telefon_sifreli (+telefon_hmac blind index).
     const randevu = registeredModules.find((m) => m.id === "randevu");
-    expect(randevu?.hassasAlanlar.length).toBe(6);
+    expect(randevu?.hassasAlanlar.length).toBe(7);
+    const yetkili = randevu?.hassasAlanlar.find((a) => a.tablo === "randevu_yetkili_telefon");
+    expect(yetkili).toMatchObject({ kolonSifreli: "telefon_sifreli", kolonHmac: "telefon_hmac" });
   });
 });

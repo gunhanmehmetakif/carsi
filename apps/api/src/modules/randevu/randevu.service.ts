@@ -19,13 +19,15 @@
  * Audit: her create/update/delete AuditService.log() ile — PII değeri loglanmaz.
  * Zaman dilimi: tüm gün/saat hesapları Europe/Istanbul (sabit UTC+3) — lib/istanbul-time.ts.
  */
-import { Injectable } from "@nestjs/common";
+import { Injectable, Optional } from "@nestjs/common";
 import { createHash, randomBytes } from "node:crypto";
 import { anyMatch } from "@kodbox/capability";
 import { PrismaService } from "../../core/prisma/prisma.service";
+import { RandevuPublicRedisService } from "./public/randevu-public-redis.service";
 import { CryptoService } from "../../core/crypto/crypto.service";
 import { AuditService } from "../../common/audit.service";
 import { RealtimeService } from "../../core/realtime/realtime.service";
+import { runWithTenant } from "../../core/prisma/tenant-context";
 import { AppError, notFound, conflict, validation } from "../../common/errors";
 import type { CurrentUser } from "../../common/decorators/current-user.decorator";
 import type {
@@ -37,6 +39,7 @@ import type { CreateSebepDto, UpdateSebepDto, UpsertSebepCeviriDto } from "./dto
 import type { CreateCalisanDto, UpdateCalisanDto } from "./dto/randevu-calisan.dto";
 import type { CreateEtiketDto, UpdateEtiketDto } from "./dto/randevu-etiket.dto";
 import type { CreateDilDto } from "./dto/randevu-dil.dto";
+import type { CreateYetkiliTelefonDto, UpdateYetkiliTelefonDto } from "./dto/randevu-yetkili-telefon.dto";
 import type {
   CreateRandevuDto,
   UpdateRandevuDto,
@@ -49,7 +52,14 @@ import type {
 import type { CreateKvkkMetinDto } from "./dto/randevu-kvkk.dto";
 import type { RaporOzetQuery, RaporDetayQuery } from "./dto/randevu-rapor.dto";
 import type { CreatePublicRandevuDto } from "./dto/randevu-public.dto";
-import { telefonNormalizeEt, telefonGoruntuleFormati } from "./lib/telefon";
+import type {
+  CreateN8nRandevuDto,
+  N8nIptalDto,
+  N8nAraQuery,
+  N8nRaporQuery,
+  N8nGunBloklaDto,
+} from "./dto/randevu-n8n.dto";
+import { telefonNormalizeEt, telefonGoruntuleFormati, telefonMaskele } from "./lib/telefon";
 import {
   aralikCakisiyorMu,
   dakikaSaat,
@@ -64,6 +74,8 @@ import {
 } from "./lib/istanbul-time";
 
 type TenantClient = ReturnType<PrismaService["forCurrentTenant"]>;
+/** Ham randevu satırı (findMany dönüşü) — n8n arama/iptal/blokla deşifre yardımcılarında. */
+type RandevuSatir = Awaited<ReturnType<TenantClient["randevu"]["findMany"]>>[number];
 
 /** `randevu_ayar` satırı yoksa uygulanacak varsayılanlar (Prisma model default'larıyla birebir). */
 const AYAR_VARSAYILAN = {
@@ -82,7 +94,24 @@ export class RandevuService {
     private readonly crypto: CryptoService,
     private readonly audit: AuditService,
     private readonly realtime: RealtimeService,
+    /**
+     * Ops. — public API key çözümleme önbelleği (`prd-kvkk.md` K11). Yalnız anahtar
+     * yaşam döngüsünde (üret/yenile/iptal/originler) önbelleği düşürmek için kullanılır.
+     * Sağlanmadığında (birim/entegrasyon testi kurulumu) önbellek yoktur, davranış değişmez.
+     */
+    @Optional() private readonly publicRedis?: RandevuPublicRedisService,
   ) {}
+
+  /**
+   * Anahtar yaşam döngüsü değiştiğinde çözümleme önbelleğini ANINDA düşürür.
+   * "İptal edilen key sonraki istekte 401" (KK#6) garantisi buna bağlıdır; TTL'in
+   * dolmasını beklemek o kriteri ihlal ederdi. Origin listesi de önbellekte durduğu
+   * için `originler_guncelle` de bu yolu kullanır.
+   */
+  private async apiKeyOnbellegiDusur(apiKeyHash: string | null | undefined): Promise<void> {
+    if (!apiKeyHash) return;
+    await this.publicRedis?.apiKeyCozumSil(apiKeyHash);
+  }
 
   // ===========================================================================
   // randevu_ayar
@@ -1623,8 +1652,16 @@ export class RandevuService {
 
   /** GET /randevu/rapor/ozet — dönem KPI'ları (Toplam/Tamamlanan/Gelmeyen/İptal/No-Show %). */
   async raporOzet(_user: CurrentUser, query: RaporOzetQuery) {
-    const client = this.prisma.forCurrentTenant();
-    const { gte, lte, baslangic, bitis } = this.raporAralik(query.baslangic, query.bitis);
+    return this.raporOzetHesapla(this.prisma.forCurrentTenant(), query.baslangic, query.bitis);
+  }
+
+  /**
+   * Rapor özeti çekirdeği — verilen client üzerinde çalışır (panel: forCurrentTenant;
+   * n8n: forTenant(tenantId)). Böylece ALS bağlamı olmadan (n8n güvenilir sunucu
+   * yüzeyi) da aynı KPI hesabı yeniden kullanılır — mantık tek yerde kalır (drift yok).
+   */
+  private async raporOzetHesapla(client: TenantClient, baslangicStr?: string, bitisStr?: string) {
+    const { gte, lte, baslangic, bitis } = this.raporAralik(baslangicStr, bitisStr);
     const where = { deletedAt: null, randevuTarih: { gte, lte } };
 
     const durumGruplari = await client.randevu.groupBy({ by: ["durum"], where, _count: { _all: true } });
@@ -2124,7 +2161,12 @@ export class RandevuService {
    * yalnız iş kuralları: KVKK, slot geçerlilik (geçmiş KESİN RED — panelin aksine),
    * telefon spam, EXCLUDE çakışma, `kaynak='api'`+`createdBy=NULL`, teyit kodu.
    */
-  async publicRandevuOlustur(tenantId: string, dto: CreatePublicRandevuDto, ip: string | null) {
+  async publicRandevuOlustur(
+    tenantId: string,
+    dto: CreatePublicRandevuDto,
+    ip: string | null,
+    kaynak: "api" | "n8n" = "api",
+  ) {
     const client = this.prisma.forTenant(tenantId);
 
     const telefonE164 = telefonNormalizeEt(dto.telefon);
@@ -2198,7 +2240,7 @@ export class RandevuService {
           sebepAd: sebep?.ad ?? null,
           digerSebepSifreli,
           durum,
-          kaynak: "api",
+          kaynak,
           cakismayaIzin: false,
           teyitKodu,
           aydinlatmaOnay: true,
@@ -2229,7 +2271,7 @@ export class RandevuService {
       action: "randevu.randevu.olustur",
       resourceType: "randevu",
       resourceId: randevu.id,
-      newValue: { tarih: dto.tarih, saat: dto.saat, durum, kaynak: "api" },
+      newValue: { tarih: dto.tarih, saat: dto.saat, durum, kaynak },
       actorUserId: null,
       tenantId,
       ip,
@@ -2297,6 +2339,9 @@ export class RandevuService {
           data: { tenantId, apiKeyHash, createdBy: actor.userId },
         });
 
+    // Eski (iptal edilmiş) anahtarın çözümlemesi önbellekte kalmasın.
+    await this.apiKeyOnbellegiDusur(mevcut?.apiKeyHash);
+
     await this.audit.log({
       action: "randevu.api_key.uret",
       resourceType: "randevu_api_key",
@@ -2324,6 +2369,9 @@ export class RandevuService {
       data: { apiKeyHash, aktif: true, revokedAt: null, createdBy: actor.userId },
     });
 
+    // Eski anahtar bu andan itibaren geçersiz — önbellekten hemen düşer.
+    await this.apiKeyOnbellegiDusur(mevcut.apiKeyHash);
+
     await this.audit.log({
       action: "randevu.api_key.yenile",
       resourceType: "randevu_api_key",
@@ -2347,6 +2395,9 @@ export class RandevuService {
       where: { tenantId },
       data: { aktif: false, revokedAt: new Date() },
     });
+
+    // KK#6 — "iptal edilen key sonraki istekte 401": önbellek TTL'i beklenmez.
+    await this.apiKeyOnbellegiDusur(mevcut.apiKeyHash);
 
     await this.audit.log({
       action: "randevu.api_key.iptal",
@@ -2376,6 +2427,9 @@ export class RandevuService {
       data: { izinliOriginler },
     });
 
+    // Origin listesi çözümleme önbelleğinde taşınır — bayat kalmasın.
+    await this.apiKeyOnbellegiDusur(mevcut.apiKeyHash);
+
     await this.audit.log({
       action: "randevu.api_key.originler_guncelle",
       resourceType: "randevu_api_key",
@@ -2390,6 +2444,279 @@ export class RandevuService {
     return kayit;
   }
 
+  // ===========================================================================
+  // n8n/otomasyon API key yaşam döngüsü (prd-randevu-n8n.md §4.2, N1).
+  // `randevu_api_key` (public) yaşam döngüsünün ikizi — tek fark: `nk_` öneki,
+  // `randevu.n8n_api.*` entitlement, ayrı önbellek namespace'i. Yalnız süper admin
+  // (`prisma.admin`) — §1.19 jenerik `RandevuApiProvider` üzerinden çağrılır.
+  // ===========================================================================
+
+  private async n8nKeyOnbellegiDusur(apiKeyHash: string | null | undefined): Promise<void> {
+    if (!apiKeyHash) return;
+    await this.publicRedis?.n8nKeyCozumSil(apiKeyHash);
+  }
+
+  async n8nKeyDurumGetir(tenantId: string) {
+    const kayit = await this.prisma.admin.randevuN8nKey.findUnique({ where: { tenantId } });
+    if (!kayit) return { durum: "yok" as const };
+    return {
+      durum: kayit.aktif ? ("aktif" as const) : ("iptal" as const),
+      createdAt: kayit.createdAt,
+      revokedAt: kayit.revokedAt,
+    };
+  }
+
+  /** POST .../api/n8n/uret — ham key (`nk_…`) BİR KEZ döner; DB'de yalnız hash. */
+  async n8nKeyUret(tenantId: string, actor: Pick<CurrentUser, "userId">, ip: string | null) {
+    await this.n8nApiEntitlementDogrula(tenantId);
+
+    const mevcut = await this.prisma.admin.randevuN8nKey.findUnique({ where: { tenantId } });
+    if (mevcut && mevcut.aktif) {
+      throw conflict("Bu firma için zaten aktif bir n8n key var — yenile kullanın");
+    }
+
+    const hamKey = `nk_${randomBytes(24).toString("hex")}`;
+    const apiKeyHash = createHash("sha256").update(hamKey, "utf8").digest("hex");
+
+    const kayit = mevcut
+      ? await this.prisma.admin.randevuN8nKey.update({
+          where: { tenantId },
+          data: { apiKeyHash, aktif: true, revokedAt: null, createdBy: actor.userId },
+        })
+      : await this.prisma.admin.randevuN8nKey.create({
+          data: { tenantId, apiKeyHash, createdBy: actor.userId },
+        });
+
+    await this.n8nKeyOnbellegiDusur(mevcut?.apiKeyHash);
+
+    await this.audit.log({
+      action: "randevu.n8n_key.uret",
+      resourceType: "randevu_n8n_key",
+      resourceId: kayit.id,
+      newValue: { maskeli: this.apiKeyMaskele(hamKey) },
+      actorUserId: actor.userId,
+      tenantId: null,
+      isRlsBypass: true,
+      ip,
+    });
+
+    return { apiKey: hamKey };
+  }
+
+  /** POST .../api/n8n/yenile — eskiyi iptal + yeni key. */
+  async n8nKeyYenile(tenantId: string, actor: Pick<CurrentUser, "userId">, ip: string | null) {
+    const mevcut = await this.prisma.admin.randevuN8nKey.findUnique({ where: { tenantId } });
+    if (!mevcut) throw notFound("Bu firma için n8n key bulunamadı");
+
+    const hamKey = `nk_${randomBytes(24).toString("hex")}`;
+    const apiKeyHash = createHash("sha256").update(hamKey, "utf8").digest("hex");
+
+    const kayit = await this.prisma.admin.randevuN8nKey.update({
+      where: { tenantId },
+      data: { apiKeyHash, aktif: true, revokedAt: null, createdBy: actor.userId },
+    });
+
+    await this.n8nKeyOnbellegiDusur(mevcut.apiKeyHash);
+
+    await this.audit.log({
+      action: "randevu.n8n_key.yenile",
+      resourceType: "randevu_n8n_key",
+      resourceId: kayit.id,
+      newValue: { maskeli: this.apiKeyMaskele(hamKey) },
+      actorUserId: actor.userId,
+      tenantId: null,
+      isRlsBypass: true,
+      ip,
+    });
+
+    return { apiKey: hamKey };
+  }
+
+  /** DELETE .../api/n8n — iptal (sonraki istek anında 401). */
+  async n8nKeyIptal(tenantId: string, actor: Pick<CurrentUser, "userId">, ip: string | null) {
+    const mevcut = await this.prisma.admin.randevuN8nKey.findUnique({ where: { tenantId } });
+    if (!mevcut) throw notFound("Bu firma için n8n key bulunamadı");
+
+    const kayit = await this.prisma.admin.randevuN8nKey.update({
+      where: { tenantId },
+      data: { aktif: false, revokedAt: new Date() },
+    });
+
+    await this.n8nKeyOnbellegiDusur(mevcut.apiKeyHash);
+
+    await this.audit.log({
+      action: "randevu.n8n_key.iptal",
+      resourceType: "randevu_n8n_key",
+      resourceId: kayit.id,
+      actorUserId: actor.userId,
+      tenantId: null,
+      isRlsBypass: true,
+      ip,
+    });
+
+    return { iptal: true };
+  }
+
+  /** `randevu.n8n_api.*` kapalı firmada n8n key üretilemez (KK-N0 / KK#8 ikizi). */
+  private async n8nApiEntitlementDogrula(tenantId: string): Promise<void> {
+    const entitlements = await this.prisma.forTenant(tenantId).entitlement.findMany({
+      select: { capabilityKey: true },
+    });
+    const aktif = anyMatch(
+      entitlements.map((e) => e.capabilityKey),
+      "randevu.n8n_api.kullan",
+    );
+    if (!aktif) {
+      throw validation({ tenantId: "n8n API bu firmada aktif değil (randevu.n8n_api.*)" }, "n8n API kapalı");
+    }
+  }
+
+  // ===========================================================================
+  // Ayarlar — yetkili telefonlar (n8n K1 auth listesi; prd-randevu-n8n.md §4.3).
+  // Firma (tenant_admin) kendi Randevu > Ayarlar'ından yönetir. Telefon PII →
+  // şifreli + hmac (randevu.kisi_telefon ile AYNI info-string → K1 eşleşmesi tutarlı).
+  // Audit'e telefon (ciphertext/hmac) YAZILMAZ — yalnız ad/aktif.
+  // ===========================================================================
+
+  async yetkiliTelefonlarGetir(user: CurrentUser) {
+    const tenantId = user.tenantId!;
+    const client = this.prisma.forCurrentTenant();
+    const kayitlar = await client.randevuYetkiliTelefon.findMany({
+      where: { deletedAt: null },
+      orderBy: [{ createdAt: "asc" }],
+    });
+    return Promise.all(
+      kayitlar.map(async (k) => ({
+        id: k.id,
+        ad: k.ad,
+        aktif: k.aktif,
+        telefonMaskeli: telefonMaskele(
+          await this.crypto.coz(
+            tenantId,
+            { tablo: "randevu_yetkili_telefon", kolon: "telefon_sifreli", satirId: k.id },
+            k.telefonSifreli,
+          ),
+        ),
+        createdAt: k.createdAt,
+      })),
+    );
+  }
+
+  async yetkiliTelefonEkle(dto: CreateYetkiliTelefonDto, user: CurrentUser, ip: string | null) {
+    const tenantId = user.tenantId!;
+    const client = this.prisma.forCurrentTenant();
+
+    const e164 = telefonNormalizeEt(dto.telefon);
+    if (!e164) {
+      throw new AppError(
+        "TELEFON_FORMAT",
+        "Geçersiz telefon numarası. Lütfen +90 ile başlayan 10 haneli numaranızı girin.",
+        undefined,
+        422,
+      );
+    }
+
+    const hmac = await this.crypto.hmacHesapla(tenantId, "randevu.kisi_telefon", e164);
+    const mevcut = await client.randevuYetkiliTelefon.findFirst({ where: { telefonHmac: hmac, deletedAt: null } });
+    if (mevcut) throw conflict("Bu numara zaten yetkili listesinde");
+
+    const id = this.crypto.yeniSatirId();
+    const telefonSifreli = await this.crypto.sifrele(
+      tenantId,
+      { tablo: "randevu_yetkili_telefon", kolon: "telefon_sifreli", satirId: id },
+      e164,
+    );
+
+    let kayit;
+    try {
+      kayit = await client.randevuYetkiliTelefon.create({
+        data: {
+          id,
+          tenantId,
+          telefonSifreli,
+          telefonHmac: hmac,
+          ad: dto.ad ?? null,
+          aktif: dto.aktif ?? true,
+          createdBy: user.userId,
+        },
+      });
+    } catch (hata) {
+      // Partial-unique yarışı (aynı numara eşzamanlı iki kez) — yumuşak 409.
+      if (typeof hata === "object" && hata !== null && (hata as { code?: string }).code === "P2002") {
+        throw conflict("Bu numara zaten yetkili listesinde");
+      }
+      throw hata;
+    }
+
+    await this.audit.log({
+      action: "randevu.yetkili_telefon.ekle",
+      resourceType: "randevu_yetkili_telefon",
+      resourceId: kayit.id,
+      newValue: { ad: kayit.ad, aktif: kayit.aktif }, // PII (telefon) loglanmaz
+      actorUserId: user.userId,
+      tenantId,
+      ip,
+    });
+
+    return { id: kayit.id, ad: kayit.ad, aktif: kayit.aktif, telefonMaskeli: telefonMaskele(e164) };
+  }
+
+  async yetkiliTelefonGuncelle(id: string, dto: UpdateYetkiliTelefonDto, user: CurrentUser, ip: string | null) {
+    const tenantId = user.tenantId!;
+    const client = this.prisma.forCurrentTenant();
+
+    const eski = await client.randevuYetkiliTelefon.findFirst({ where: { id, deletedAt: null } });
+    if (!eski) throw notFound("Yetkili telefon bulunamadı");
+
+    const guncellendi = await client.randevuYetkiliTelefon.update({
+      where: { id },
+      data: {
+        ...(dto.ad !== undefined ? { ad: dto.ad } : {}),
+        ...(dto.aktif !== undefined ? { aktif: dto.aktif } : {}),
+        updatedAt: new Date(),
+        updatedBy: user.userId,
+      },
+    });
+
+    await this.audit.log({
+      action: "randevu.yetkili_telefon.duzenle",
+      resourceType: "randevu_yetkili_telefon",
+      resourceId: id,
+      oldValue: { ad: eski.ad, aktif: eski.aktif },
+      newValue: { ad: guncellendi.ad, aktif: guncellendi.aktif },
+      actorUserId: user.userId,
+      tenantId,
+      ip,
+    });
+
+    return { id: guncellendi.id, ad: guncellendi.ad, aktif: guncellendi.aktif };
+  }
+
+  async yetkiliTelefonSil(id: string, user: CurrentUser, ip: string | null) {
+    const tenantId = user.tenantId!;
+    const client = this.prisma.forCurrentTenant();
+
+    const eski = await client.randevuYetkiliTelefon.findFirst({ where: { id, deletedAt: null } });
+    if (!eski) throw notFound("Yetkili telefon bulunamadı");
+
+    await client.randevuYetkiliTelefon.update({
+      where: { id },
+      data: { deletedAt: new Date(), aktif: false, updatedAt: new Date(), updatedBy: user.userId },
+    });
+
+    await this.audit.log({
+      action: "randevu.yetkili_telefon.sil",
+      resourceType: "randevu_yetkili_telefon",
+      resourceId: id,
+      oldValue: { ad: eski.ad, aktif: eski.aktif },
+      actorUserId: user.userId,
+      tenantId,
+      ip,
+    });
+
+    return { silindi: true };
+  }
+
   /** `randevu.public_api.*` kapalı firmada key üretilemez (KK#8). */
   private async publicApiEntitlementDogrula(tenantId: string): Promise<void> {
     const entitlements = await this.prisma.forTenant(tenantId).entitlement.findMany({
@@ -2402,5 +2729,292 @@ export class RandevuService {
     if (!aktif) {
       throw validation({ tenantId: "Public API bu firmada aktif değil (randevu.public_api.*)" }, "Public API kapalı");
     }
+  }
+
+  // ===========================================================================
+  // n8n/otomasyon API operasyonları (prd-randevu-n8n.md §5). Public deseniyle
+  // forTenant(tenantId) kullanır (ALS yok — güvenilir sunucu yüzeyi). K1
+  // (yetkili-telefon) + §7.2 KVKK erişim logu bu katmanda uygulanır.
+  // ===========================================================================
+
+  /** K1 — talepEdenTelefon yetkili listede mi? Değilse 403; öyleyse { hmac, ad }. */
+  private async yetkiliTelefonDogrula(
+    tenantId: string,
+    talepEdenTelefon: string,
+  ): Promise<{ hmac: string; ad: string | null }> {
+    const e164 = telefonNormalizeEt(talepEdenTelefon);
+    if (!e164) throw new AppError("TELEFON_FORMAT", "Geçersiz yetkili telefon numarası", undefined, 422);
+    const hmac = await this.crypto.hmacHesapla(tenantId, "randevu.kisi_telefon", e164);
+    const kayit = await this.prisma.forTenant(tenantId).randevuYetkiliTelefon.findFirst({
+      where: { telefonHmac: hmac, aktif: true, deletedAt: null },
+    });
+    if (!kayit) throw new AppError("YETKISIZ_TELEFON", "Bu numara randevu yönetimi için yetkili değil", undefined, 403);
+    return { hmac, ad: kayit.ad };
+  }
+
+  /** §7.2 KVKK erişim logu — her hassas n8n erişiminde kim/ne zaman/ne/hangi veri. */
+  private async n8nErisimLogu(
+    tenantId: string,
+    op: "ara" | "olustur" | "iptal" | "gun_blokla" | "gun_blok_kaldir",
+    yetkili: { hmac: string; ad: string | null },
+    meta: Record<string, unknown>,
+    ip: string | null,
+  ): Promise<void> {
+    await this.audit.log({
+      action: `randevu.n8n.${op}`,
+      resourceType: "randevu",
+      actorUserId: null,
+      tenantId,
+      ip,
+      // audit_log.newValue (JSON) = §7.2 "meta": kim (hmac+ad), ne (tip/sorgu),
+      // hangi veri (donenKayitIdler+adet). Ham telefon YAZILMAZ — yalnız hmac.
+      newValue: { yetkiliTelefonHmac: yetkili.hmac, yetkiliAd: yetkili.ad, ...meta },
+    });
+  }
+
+  /** Ham randevu satırlarını n8n yanıt şekline çözer (PII deşifre; telefon E.164). */
+  private async n8nRandevulariCoz(tenantId: string, client: TenantClient, satirlar: RandevuSatir[]) {
+    const calisanIdler = [...new Set(satirlar.map((s) => s.calisanId).filter((x): x is string => !!x))];
+    const calisanlar = calisanIdler.length
+      ? await client.randevuCalisan.findMany({ where: { id: { in: calisanIdler } } })
+      : [];
+    const calisanHaritasi = new Map(calisanlar.map((c) => [c.id, c.ad]));
+
+    return Promise.all(
+      satirlar.map(async (r) => ({
+        id: r.id,
+        ad: await this.crypto.coz(tenantId, { tablo: "randevu", kolon: "kisi_ad_sifreli", satirId: r.id }, r.kisiAdSifreli),
+        soyad: await this.crypto.coz(tenantId, { tablo: "randevu", kolon: "kisi_soyad_sifreli", satirId: r.id }, r.kisiSoyadSifreli),
+        telefon: await this.crypto.coz(tenantId, { tablo: "randevu", kolon: "kisi_telefon_sifreli", satirId: r.id }, r.kisiTelefonSifreli),
+        tarih: dateToTarihString(r.randevuTarih),
+        saat: dateToSaatString(r.randevuSaat),
+        sebepAd: r.sebepAd,
+        durum: r.durum,
+        kaynak: r.kaynak,
+        calisanAd: r.calisanId ? (calisanHaritasi.get(r.calisanId) ?? null) : null,
+      })),
+    );
+  }
+
+  /** §5.1 yetki-kontrol — numara yetkili mi? (K1 muaf; PII/veri dönmez; hafif log). */
+  async n8nYetkiKontrol(tenantId: string, telefon: string, ip: string | null) {
+    const e164 = telefonNormalizeEt(telefon);
+    if (!e164) throw new AppError("TELEFON_FORMAT", "Geçersiz telefon numarası", undefined, 422);
+    const hmac = await this.crypto.hmacHesapla(tenantId, "randevu.kisi_telefon", e164);
+    const kayit = await this.prisma.forTenant(tenantId).randevuYetkiliTelefon.findFirst({
+      where: { telefonHmac: hmac, aktif: true, deletedAt: null },
+    });
+    // Hafif log — veri/PII dönmediğinden §7.2 erişim logu değil (gürültüyü ayır).
+    await this.audit.log({
+      action: "randevu.n8n.yetki_kontrol",
+      resourceType: "randevu_yetkili_telefon",
+      actorUserId: null,
+      tenantId,
+      ip,
+      newValue: { sorgulananHmac: hmac, sonuc: !!kayit },
+    });
+    return { yetkili: !!kayit, ad: kayit?.ad ?? null };
+  }
+
+  /** §5.2 oluştur (K1 + KVKK log) — panel/public mantığı, kaynak='n8n'. */
+  async n8nRandevuOlustur(tenantId: string, dto: CreateN8nRandevuDto, ip: string | null) {
+    const yetkili = await this.yetkiliTelefonDogrula(tenantId, dto.talepEdenTelefon);
+    const sonuc = await this.publicRandevuOlustur(tenantId, dto, ip, "n8n");
+    await this.n8nErisimLogu(tenantId, "olustur", yetkili, { donenKayitIdler: [sonuc.id], adet: 1 }, ip);
+    return sonuc;
+  }
+
+  /** §5.3 iptal (K1 + KVKK log) — id VEYA telefon+tarih (Karar 4). iptal_eden=NULL. */
+  async n8nRandevuIptal(tenantId: string, dto: N8nIptalDto, ip: string | null) {
+    const yetkili = await this.yetkiliTelefonDogrula(tenantId, dto.talepEdenTelefon);
+    const client = this.prisma.forTenant(tenantId);
+
+    let hedef: RandevuSatir | null = null;
+    if (dto.id) {
+      hedef = await client.randevu.findFirst({ where: { id: dto.id, deletedAt: null } });
+      if (!hedef) throw new AppError("RANDEVU_BULUNAMADI", "Randevu bulunamadı", undefined, 404);
+    } else if (dto.telefon && dto.tarih) {
+      const e164 = telefonNormalizeEt(dto.telefon);
+      if (!e164) throw new AppError("TELEFON_FORMAT", "Geçersiz telefon numarası", undefined, 422);
+      const hmac = await this.crypto.hmacHesapla(tenantId, "randevu.kisi_telefon", e164);
+      const adaylar = await client.randevu.findMany({
+        where: {
+          kisiTelefonHmac: hmac,
+          randevuTarih: tarihStringToDate(dto.tarih),
+          durum: { in: ["beklemede", "aktif"] },
+          deletedAt: null,
+        },
+        orderBy: { randevuSaat: "asc" },
+      });
+      if (adaylar.length === 0) throw new AppError("RANDEVU_BULUNAMADI", "Randevu bulunamadı", undefined, 404);
+      if (adaylar.length > 1) {
+        const cozulmus = await this.n8nRandevulariCoz(tenantId, client, adaylar);
+        const adaylarOzet = cozulmus.map((a) => ({ id: a.id, saat: a.saat, sebepAd: a.sebepAd, ad: a.ad, soyad: a.soyad }));
+        throw new AppError("BELIRSIZ", "Birden çok randevu bulundu; id ile iptal edin", { adaylar: adaylarOzet }, 422);
+      }
+      hedef = adaylar[0]!;
+    } else {
+      throw validation({ hedef: "id veya telefon+tarih gerekli" }, "İptal hedefi eksik");
+    }
+
+    if (["tamamlandi", "gelmedi", "iptal"].includes(hedef.durum)) {
+      throw new AppError("DURUM_UYGUNSUZ", "Bu randevu zaten sonlanmış", undefined, 422);
+    }
+
+    await client.randevu.update({
+      where: { id: hedef.id },
+      data: { durum: "iptal", iptalEden: null, iptalTarihi: new Date() },
+    });
+    await this.audit.log({
+      action: "randevu.randevu.iptal",
+      resourceType: "randevu",
+      resourceId: hedef.id,
+      actorUserId: null,
+      tenantId,
+      ip,
+    });
+    await this.n8nErisimLogu(tenantId, "iptal", yetkili, { donenKayitIdler: [hedef.id], adet: 1 }, ip);
+    this.realtime.emitToTenant(tenantId, "randevu.randevu.iptal", { id: hedef.id });
+    return { id: hedef.id, durum: "iptal" as const };
+  }
+
+  /** §5.4 ara (K1 + KVKK log) — 3 mod (tarih | telefon | isim); PII çözülü döner. */
+  async n8nRandevuAra(tenantId: string, query: N8nAraQuery, ip: string | null) {
+    const yetkili = await this.yetkiliTelefonDogrula(tenantId, query.talepEdenTelefon);
+    const client = this.prisma.forTenant(tenantId);
+    const { tip, sayfa, adet } = query;
+    const skip = (sayfa - 1) * adet;
+    const sorgu: Record<string, unknown> = { durum: query.durum, baslangic: query.baslangic, bitis: query.bitis };
+
+    let toplam = 0;
+    let satirlar: RandevuSatir[] = [];
+
+    if (tip === "tarih") {
+      if (!query.baslangic || !query.bitis) throw validation({ pencere: "baslangic ve bitis gerekli" }, "Tarih penceresi eksik");
+      const where = {
+        deletedAt: null,
+        randevuTarih: { gte: tarihStringToDate(query.baslangic), lte: tarihStringToDate(query.bitis) },
+        ...(query.durum ? { durum: query.durum } : {}),
+      };
+      toplam = await client.randevu.count({ where });
+      satirlar = await client.randevu.findMany({ where, orderBy: [{ randevuTarih: "asc" }, { randevuSaat: "asc" }], skip, take: adet });
+    } else if (tip === "telefon") {
+      if (!query.telefon) throw validation({ telefon: "telefon gerekli" }, "Telefon eksik");
+      const e164 = telefonNormalizeEt(query.telefon);
+      if (!e164) throw new AppError("TELEFON_FORMAT", "Geçersiz telefon numarası", undefined, 422);
+      const hmac = await this.crypto.hmacHesapla(tenantId, "randevu.kisi_telefon", e164);
+      sorgu.telefonHmac = hmac; // ham telefon DEĞİL — yalnız hmac loglanır (§7.2)
+      const where = { deletedAt: null, kisiTelefonHmac: hmac, ...(query.durum ? { durum: query.durum } : {}) };
+      toplam = await client.randevu.count({ where });
+      satirlar = await client.randevu.findMany({ where, orderBy: [{ randevuTarih: "desc" }, { randevuSaat: "desc" }], skip, take: adet });
+    } else {
+      // isim — şifreli alan; tarih penceresi ZORUNLU (pencere çözülüp TR-duyarsız substring).
+      if (!query.q) throw validation({ q: "arama terimi gerekli" }, "İsim terimi eksik");
+      if (!query.baslangic || !query.bitis) {
+        throw new AppError("ISIM_ARAMA_PENCERE_ZORUNLU", "İsim aramasında tarih penceresi zorunlu", undefined, 422);
+      }
+      sorgu.q = query.q;
+      const where = {
+        deletedAt: null,
+        randevuTarih: { gte: tarihStringToDate(query.baslangic), lte: tarihStringToDate(query.bitis) },
+        ...(query.durum ? { durum: query.durum } : {}),
+      };
+      const pencere = await client.randevu.findMany({ where, orderBy: [{ randevuTarih: "asc" }, { randevuSaat: "asc" }] });
+      const terim = query.q.toLocaleLowerCase("tr");
+      const eslesenler: RandevuSatir[] = [];
+      for (const r of pencere) {
+        const ad = await this.crypto.coz(tenantId, { tablo: "randevu", kolon: "kisi_ad_sifreli", satirId: r.id }, r.kisiAdSifreli);
+        const soyad = await this.crypto.coz(tenantId, { tablo: "randevu", kolon: "kisi_soyad_sifreli", satirId: r.id }, r.kisiSoyadSifreli);
+        if (`${ad} ${soyad}`.toLocaleLowerCase("tr").includes(terim)) eslesenler.push(r);
+      }
+      toplam = eslesenler.length;
+      satirlar = eslesenler.slice(skip, skip + adet);
+    }
+
+    const randevular = await this.n8nRandevulariCoz(tenantId, client, satirlar);
+    await this.n8nErisimLogu(
+      tenantId,
+      "ara",
+      yetkili,
+      { tip, sorgu, donenKayitIdler: randevular.map((r) => r.id), adet: randevular.length },
+      ip,
+    );
+    return { toplam, sayfa, adet, randevular };
+  }
+
+  /** §5.5 rapor (K1 muaf — PII yok). Özet KPI; ops. detay zaman serisi. */
+  async n8nRapor(tenantId: string, query: N8nRaporQuery) {
+    const ozet = await this.raporOzetHesapla(this.prisma.forTenant(tenantId), query.baslangic, query.bitis);
+    if (!query.detay) return { donem: ozet.aralik, kpi: ozet.kpi };
+    // detay: raporDetay forCurrentTenant kullanır → n8n tenantId'siyle ALS bağlamında sar.
+    const detay = await runWithTenant(tenantId, () =>
+      this.raporDetay({ userId: "", tenantId, role: "tenant_user" } as CurrentUser, {
+        baslangic: query.baslangic,
+        bitis: query.bitis,
+        gruplama: "gunluk",
+      }),
+    );
+    return { donem: ozet.aralik, kpi: ozet.kpi, detay };
+  }
+
+  /** §5.6 gün blokla (K1 + KVKK log) — blokla + o günün verisini döndür (Karar 3). */
+  async n8nGunBlokla(tenantId: string, dto: N8nGunBloklaDto, ip: string | null) {
+    const yetkili = await this.yetkiliTelefonDogrula(tenantId, dto.talepEdenTelefon);
+    const client = this.prisma.forTenant(tenantId);
+    const tarih = tarihStringToDate(dto.tarih);
+
+    // Tatil idempotent — yoksa oluştur (createdBy=NULL; oturum yok).
+    const mevcutTatil = await client.randevuTatil.findFirst({ where: { tarih } });
+    if (!mevcutTatil) {
+      await client.randevuTatil.create({ data: { tenantId, tarih, aciklama: dto.aciklama ?? null, createdBy: null } });
+    }
+
+    const etkilenen = await client.randevu.findMany({
+      where: { randevuTarih: tarih, durum: { in: ["beklemede", "aktif"] }, deletedAt: null },
+      orderBy: { randevuSaat: "asc" },
+    });
+
+    let iptalEdilenSayisi: number | null = null;
+    if (dto.iptalEt) {
+      if (etkilenen.length) {
+        await client.randevu.updateMany({
+          where: { id: { in: etkilenen.map((e) => e.id) } },
+          data: { durum: "iptal", iptalEden: null, iptalTarihi: new Date() },
+        });
+        for (const e of etkilenen) this.realtime.emitToTenant(tenantId, "randevu.randevu.iptal", { id: e.id });
+      }
+      iptalEdilenSayisi = etkilenen.length;
+    }
+
+    const cozulmus = await this.n8nRandevulariCoz(tenantId, client, etkilenen);
+    const etkilenenRandevular = cozulmus.map((r) => ({
+      id: r.id,
+      saat: r.saat,
+      ad: r.ad,
+      soyad: r.soyad,
+      telefon: r.telefon,
+      sebepAd: r.sebepAd,
+      durum: dto.iptalEt ? "iptal" : r.durum,
+    }));
+
+    await this.n8nErisimLogu(
+      tenantId,
+      "gun_blokla",
+      yetkili,
+      { tarih: dto.tarih, iptalEt: dto.iptalEt, donenKayitIdler: etkilenen.map((e) => e.id), adet: etkilenen.length },
+      ip,
+    );
+    return { tarih: dto.tarih, bloklandi: true, etkilenenRandevular, iptalEdilenSayisi };
+  }
+
+  /** §5.7 gün bloğunu kaldır (K1). */
+  async n8nGunBlokKaldir(tenantId: string, tarihStr: string, talepEdenTelefon: string, ip: string | null) {
+    const yetkili = await this.yetkiliTelefonDogrula(tenantId, talepEdenTelefon);
+    const client = this.prisma.forTenant(tenantId);
+    const tatil = await client.randevuTatil.findFirst({ where: { tarih: tarihStringToDate(tarihStr) } });
+    if (!tatil) throw new AppError("BLOK_YOK", "Bu tarih için gün bloğu yok", undefined, 404);
+    await client.randevuTatil.delete({ where: { id: tatil.id } });
+    await this.n8nErisimLogu(tenantId, "gun_blok_kaldir", yetkili, { tarih: tarihStr }, ip);
+    return { tarih: tarihStr, bloklandi: false };
   }
 }

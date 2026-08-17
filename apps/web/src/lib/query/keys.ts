@@ -107,6 +107,7 @@ export const queryKeys = {
     sebepler: () => ['randevu', 'sebepler'] as const,
     sebepCeviriler: (sebepId: string) => ['randevu', 'sebep-ceviriler', sebepId] as const,
     calisanlar: () => ['randevu', 'calisanlar'] as const,
+    yetkiliTelefonlar: () => ['randevu', 'yetkiliTelefonlar'] as const,
     etiketler: () => ['randevu', 'etiketler'] as const,
     diller: () => ['randevu', 'diller'] as const,
     kvkk: (dil?: string) => ['randevu', 'kvkk', dil ?? 'tr'] as const,

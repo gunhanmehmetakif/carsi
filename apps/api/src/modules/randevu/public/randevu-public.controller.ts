@@ -263,7 +263,8 @@ export class RandevuPublicController {
 
     // Idempotency eşleşmediyse Turnstile burada doğrulanır (tek kullanımlık token —
     // eşleşen retry'da yeniden doğrulanmaz, PRD §1121-1125 v1.9 kritik karar).
-    const turnstileGecerli = await this.turnstile.dogrula(dto.turnstileToken, ip);
+    // `ip` Turnstile'a GEÇİRİLMEZ (KVKK K12); yalnız randevu kaydının audit'ine gider.
+    const turnstileGecerli = await this.turnstile.dogrula(dto.turnstileToken);
     if (!turnstileGecerli) {
       throw new AppError("TURNSTILE_BASARISIZ", "Turnstile doğrulaması başarısız", undefined, 403);
     }

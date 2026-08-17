@@ -54,9 +54,12 @@ Endpoint-bazlı (Redis sayaç). Aşımda `429 RATE_LIMITED`.
 | `GET /bildirimler*` | kullanıcı/IP: genel API tavanı | Salt-okunur, düşük risk |
 | `GET /public/randevu/*` | IP: makul tavan | Müsait gün/saat/sebep/kvkk-metin — scraping'e karşı GET'ler de limitli |
 | `POST /public/randevu` | IP: sliding-window (platform ayarı) + telefon blind-index (`randevu_ayar.spam_penceresi_gun`, beklemede+aktif sayar) | + Turnstile + Origin (yumuşak) + slot geçerlilik; API key JS'de görünür → çok katman. Idempotency-Key auth zincirinden önce (v1.9) |
+| `/n8n/randevu/*` | anahtar-başına (keyId) Redis sabit-pencere (300/dk) | Güvenilir sunucu (n8n); public'ten yüksek limit |
 | Genel API | kullanıcı/IP: makul tavan | prd.md "tüm API'larda hız sınırı" |
 
 > **Randevu — altyapı notu:** Mevcut `@nestjs/throttler` `ThrottlerGuard` bugün hiçbir yere bağlı değildir (dekoratörler işlevsiz). Randevu public uçları için ya guard global bağlanmalı + Redis storage eklenmeli ya da modül-özel Redis sliding-window sayaç yazılmalıdır — "hazır" varsayılmamalı (prd-randevu.md v1.9 Not #14).
+
+> **Randevu — n8n/otomasyon anahtar sınıfı (`nk_…`; prd-randevu-n8n.md):** Public formun (`rk_…`, bot-yüzeyli, PII döndürmez) yanına **ikinci, yüksek-güven sunucu-only anahtar sınıfı** kuruldu: `randevu_n8n_key` (SHA-256 hash; süper admin yönetir). `N8nKeyGuard` deseni `ApiKeyGuard` ile birebir (bootstrap `prisma.admin` + audit `is_rls_bypass`). **Turnstile/Origin YOK** (n8n tarayıcı değil); yerine opsiyonel **IP allowlist** (`izinli_ipler`, boş=tümü). Anahtar tek başına yetki değildir — savunma derinliği: hassas uçlarda (PII dönen okuma + mutasyonlar) **K1** zorlanır: istekteki `talepEdenTelefon` firmanın `randevu_yetkili_telefon` (PII şifreli + hmac; firma yönetir) listesinde olmalı, yoksa **403 `YETKISIZ_TELEFON`**. Her hassas erişim **KVKK erişim logu**na yazılır (§7.2 KVKK.md — kim/ne zaman/ne/hangi veri). Rate-limit: anahtar-başına Redis sabit-pencere.
 
 ## 5. CORS
 - **Panel/API:** `Access-Control-Allow-Origin` = `my.kodbox.com.tr` (+ dev `*.localhost`). `credentials: true` (cookie). Yalnız bilinen origin'ler.
@@ -115,6 +118,11 @@ Endpoint-bazlı (Redis sayaç). Aşımda `429 RATE_LIMITED`.
   (DPA)** ve aydınlatma metninde bu işlemenin açıklanmasını gerektirir. Şifreleme tek başına
   bu hukuki yükümlülüğü karşılamaz — PII işleyen ilk modül canlıya çıkmadan kapatılmalı
   (kurucu + hukukçu kararı).
+- **Uygulama sözleşmesi (2026-08-16):** Bu maddelerin **nasıl kapatılacağı** `prd-kvkk.md`'de:
+  `core/kvkk` katmanı + `ModulKvkkProvider`, saklama politikası motoru, veri sahibi talep
+  dosyası, PII maskeleme + maskesiz-erişim logu (`<modul>.pii.goruntule`), firma denetim
+  görünümü. PII işleyen modül KVKK sağlayıcısı bildirmeden **boot edemez** (§13 fail-fast
+  disiplininin ikizi).
 - **Kanonik takip:** Bu açık borç (+ retention somut değeri + purge job + tek-müşteri
   erişim/silme akışı) artık modülden bağımsız, platform-geneli `KVKK.md`'de takip edilir
   (CLAUDE.md §0). Yeni bir modül PII işlemeye başlarsa bu maddeleri tekrar açmaz, `KVKK.md`'deki
@@ -171,6 +179,10 @@ işlemle kalıcı olarak okunamaz hale gelir. Satır satır silmeye gerek yoktur
   açık silme (audit + niyet netliği).
 - **Hijyen:** PII asla `audit_log.old_value/new_value`'ya düz metin yazılmaz (append-only tablo;
   aksi halde crypto-shred'i boşa çıkarır).
+  - ⚠️ **Bilinen sapma (2026-08-16 denetimi):** Randevu **reddetme sebebi** serbest metni bu
+    kurala aykırı olarak `new_value`'ya düz yazılıyor (`randevu.service.ts:1401`). Ayrıca
+    `audit_log.ip` ziyaretçi IP'si taşıyor ve tablonun retention'ı yok → crypto-shred sonrası
+    da kalır. Takip: `KVKK.md` madde #5, kanıt: `KVKK-RANDEVU-DENETIM.md` B4/B7/B11.
 
 ### 13.6 DEK erişimi ve audit
 DEK okuma/yazma `RlsBypassService` (bypass'ın tek loglu kapısı) üzerinden gider → her DEK

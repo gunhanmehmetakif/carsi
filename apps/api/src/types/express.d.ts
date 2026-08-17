@@ -19,6 +19,11 @@ declare global {
         apiKeyId: string;
         izinliOriginler: string[];
       };
+      /** N8nKeyGuard tarafından set edilir (n8n/randevu/*) — prd-randevu-n8n.md §2.1. */
+      n8n?: {
+        tenantId: string;
+        keyId: string;
+      };
     }
   }
 }

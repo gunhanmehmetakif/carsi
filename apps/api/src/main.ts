@@ -57,10 +57,11 @@ async function bootstrap(): Promise<void> {
   // sadece JSON olarak servis edilir (interaktif UI herkese açılmaz). Global prefix
   // dışında sabit yol (bkz. FRONTEND API Dokümanları sayfası: /api-dokumanlari).
   const swaggerConfig = new DocumentBuilder()
-    .setTitle("KodBox Public API")
+    .setTitle("KodBox Entegrasyon API")
     .setDescription(
-      "Firma web sitelerine (entegratör) açık B2B uçlar — API-key + Turnstile + Origin ile korunur. " +
-        "Yalnız `/public/*` uçları belgelenir; iç panel API'si bu dokümanda YER ALMAZ.",
+      "Entegratöre açık B2B uçlar. İki yüzey: (1) `/public/*` — firma web sitesi formu " +
+        "(API-key + Turnstile + Origin); (2) `/n8n/*` — sunucu-sunucu otomasyon (n8n/WhatsApp, " +
+        "API-key + yetkili-telefon). İç panel API'si bu dokümanda YER ALMAZ.",
     )
     .setVersion("1.0")
     .addApiKey({ type: "apiKey", name: "X-Api-Key", in: "header" }, "ApiKey")
@@ -68,7 +69,10 @@ async function bootstrap(): Promise<void> {
   const tamDoc = SwaggerModule.createDocument(app, swaggerConfig);
   const publicDoc = {
     ...tamDoc,
-    paths: Object.fromEntries(Object.entries(tamDoc.paths).filter(([yol]) => yol.includes("/public/"))),
+    // Entegratör dokümanı: hem web-formu (`/public/*`) hem otomasyon (`/n8n/*`) yüzeyleri.
+    paths: Object.fromEntries(
+      Object.entries(tamDoc.paths).filter(([yol]) => yol.includes("/public/") || yol.includes("/n8n/")),
+    ),
   };
   app.getHttpAdapter().get("/api/v1/api-docs/public.json", (_req: Request, res: Response) => {
     res.json(publicDoc);

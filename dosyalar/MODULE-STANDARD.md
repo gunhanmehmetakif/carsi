@@ -1,6 +1,20 @@
 # Kodbox — Modül Standardı, Checklist & Şablon (MODULE-STANDARD.md)
 
-> Sürüm: 1.8 · Tarih: 2026-07-20 · Durum: Onay için taslak
+> Sürüm: 1.9 · Tarih: 2026-08-11 · Durum: Onay için taslak
+>
+> Revizyon 1.9: **Modül Dış Bağlantıları** bölümü eklendi (§1.20) — bir modülün bir firmayı
+> harici bir sağlayıcı kaynağına (WhatsApp numarası, Instagram hesabı, ileride Telegram botu /
+> e-posta alanı) bağladığı **süper admin** akışı artık jenerik bir sekmede yönetilir. Sebep:
+> Sohbet modülünde numara bağlama, §1.15'in `ayarSemasi`'ndan **üretilemiyordu** — değer statik
+> değil, sağlayıcıdan **canlı çekilen** bir listeden seçiliyor ve listeyi çekmek için önce bir
+> **kimlik kaynağı** (platform hesabı mı, firmanın kendi hesabı mı) seçilmesi gerekiyor. Çözüm
+> §1.19'un (`ModulApiProvider`) birebir ikizi: modül bağlantılarını manifestinde **veri** olarak
+> ilan eder (`firmaModulBaglantilar`) + bir `ModulBaglantiProvider` sağlar; core render eder,
+> modülü isimle bilmez. **Kilit karar — veri modülde kalır:** core bir "bağlantı" tablosu AÇMAZ;
+> her modül kendi kimlik/secret modelini korur (§1.19 ile aynı gerekçe). Ayrıca §1.14/§1.16
+> DTO'larına opsiyonel **`ModulTablo`** eklendi: özet/rapor ekranları artık etiket-değer
+> kartlarının yanında **satırlı tablo** (örn. "firma başına ücretli mesaj ve tutarı")
+> gösterebilir — bu da modülden bağımsız, jeneriktir.
 >
 > Revizyon 1.8: **Modül Dış API'leri** bölümü eklendi (§1.19) — bir modülün entegratöre
 > (firma web sitesi vb.) açtığı API-key'li dış API'ler artık süper admin firma-modül
@@ -220,12 +234,40 @@ interface ModulOzetHareket {
 interface ModulOzetDto {
   istatistikler: ModulOzetIstatistik[];
   sonHareketler: ModulOzetHareket[];
+  tablolar?: ModulTablo[];                  // ops. — satırlı döküm (bkz. altındaki tip)
 }
 interface ModulOzetProvider {
   readonly modulId: string;                 // manifest id ile birebir
   ozet(): Promise<ModulOzetDto>;
 }
 ```
+
+**`ModulTablo` (§1.14 + §1.16 ortak tipi — 1.9'da eklendi).** Etiket-değer kartı bazı soruları
+cevaplayamaz: "hangi firma ne kadar harcadı" bir sayı değil, bir **listedir**. Bunu istatistik
+kartlarına top-N olarak sıkıştırmak (ya da modüle özel ekran yazmak) yerine tek jenerik tip:
+
+```ts
+interface ModulTabloKolon {
+  key: string;                              // satır nesnesindeki anahtar
+  ad: string;                               // "Firma"
+  tip?: "metin" | "sayi" | "para" | "tarih";  // varsayılan "metin"; "sayi"/"para" sağa yaslanır
+  paraBirimi?: string;                      // tip="para" için ISO kod ("USD") — sabit değil,
+                                            // sağlayıcı ne ile faturalıyorsa o
+}
+interface ModulTablo {
+  baslik: string;                           // "Firma Başına Ücretli Mesaj (bu ay)"
+  kolonlar: ModulTabloKolon[];
+  satirlar: Record<string, string | number | null>[];
+  toplam?: Record<string, string | number | null>;  // ops. — tabloda kalın "Toplam" satırı
+  bosMesaj?: string;                        // ops. — satır yoksa gösterilecek metin
+}
+```
+
+**Kurallar:** Tablo **salt-okunur bir dökümdür** — sıralama/filtre/sayfalama core'da yoktur;
+sağlayıcı zaten sıralanmış ve **makul boyutta** (öneri ≤50 satır) döner, kırptıysa `baslik`'te
+belirtir (§1.17'nin "sessiz kırpma yok" disiplini). Para değerleri **tamsayı minor birimde
+saklanır** (kuruş/cent) ama tabloya **biçimlenmiş** gelir; kayan noktalı para hiçbir katmanda
+tutulmaz.
 
 **Kurallar:**
 - Her modül isterse kendi `<modul>.ozet.ts` dosyasında bir `ModulOzetProvider` sağlar (`@Injectable`), kendi `*.module.ts`'inde `providers`+`exports`'a ekler.
@@ -305,6 +347,10 @@ interface ModulRaporProvider {
   readonly modulId: string;
   /** O firmanın güncel-durum domain KPI'ları (tenant'a filtreli, salt-okunur). */
   firmaKpi(tenantId: string): Promise<ModulRaporKpi[]>;
+  /** Ops. (1.9) — o firmaya ait satırlı döküm (§1.14'teki `ModulTablo` ile aynı tip).
+   *  Örn. "aya göre ücretli mesaj adedi ve tutarı". Uygulamayan modülde sekme yalnız
+   *  KPI kartlarını gösterir; hata değildir. */
+  firmaTablolar?(tenantId: string): Promise<ModulTablo[]>;
 }
 ```
 
@@ -587,6 +633,120 @@ interface ModulApiProvider {
 - Bot-koruma katmanları (Turnstile/rate-limit/origin-guard) bu sözleşmenin **dışındadır**
   — modülün kendi public guard'larında kalır (randevu'da `public/` guard'ları, R4).
 
+### 1.20 Modül Dış Bağlantıları
+
+Bazı modüller çalışabilmek için firmayı **harici bir sağlayıcıdaki bir kaynağa** bağlamak
+zorundadır: Sohbet'te bir **WhatsApp numarası**, yarın bir Instagram hesabı, bir Telegram botu,
+bir e-posta gönderim alanı. Bu bağlama işi **süper admin** tarafından
+`/admin/firmalar/[firmaId]/moduller/[modulId]` ekranında yapılır — firmadan teknik bir adım
+beklenmez.
+
+**Neden §1.15 yetmiyor:** `ayarSemasi` statik alanlar üretir (`sayi`/`switch`/`metin`). Bağlantı
+ise iki aşamalıdır ve ikinci aşama **canlıdır**:
+
+1. **Kimlik kaynağı** seçilir — "kimin hesabı": platformun (KodBox'ın) hesabı mı, firmanın kendi
+   hesabı mı. Firmanın kendi hesabıysa süper admin o hesabın kimlik alanlarını girer.
+2. **Seçenek** seçilir — o kimlikle sağlayıcıdan **o an çekilen** listeden (örn. hesaba bağlı
+   telefon numaraları) biri işaretlenir.
+
+Statik bir şema bunu ifade edemez; core'a `modulId === "sohbet"` bloğu koymak ise §1.1'i kırar
+(bu, §1.19'un doğuşundaki hatanın birebir aynısıdır — orada da `/admin/moduller/[modulId]` içinde
+hardcode `modulId === 'randevu'` bloğu vardı ve sözleşme değildi).
+
+**Kilit ilke — veri modülde kalır (§1.19 ile aynı gerekçe):** Core bir "bağlantı/kimlik" tablosu
+**tutmaz**. Bir modülün "access token + phone_number_id" modeli, başka bir modülün yarın ihtiyaç
+duyacağı "OAuth refresh token + scope" veya "SMTP kimliği" modeliyle aynı olmak zorunda değildir.
+Core yalnız ortak **davranışı** (kaynak seç → listele → bağla → kaldır → durum) standartlaştırır.
+
+**Sözleşme** (`@kodbox/module-contract`):
+```ts
+/** Kimlik kaynağı — "kimin hesabı". */
+interface ModulBaglantiKimlikAlani {
+  key: string; ad: string;
+  tip: "metin" | "sifre";      // "sifre" → maskeli girilir ve YANITTA ASLA geri dönmez
+  zorunlu?: boolean; aciklama?: string;
+}
+interface ModulBaglantiKaynagi {
+  id: string;                  // "platform" | "firma"
+  ad: string;                  // "KodBox Hesabı" / "Firmanın Kendi Hesabı"
+  aciklama?: string;
+  /** Boş/yoksa: platform kimliği kullanılır, süper adminden hiçbir şey istenmez. */
+  kimlikAlanlari?: ModulBaglantiKimlikAlani[];
+}
+
+/** Sağlayıcıdan CANLI çekilen, seçilebilir kaynak. */
+interface ModulBaglantiSecenek {
+  deger: string;               // kaydedilecek teknik id
+  etiket: string;              // insan-okunur ad
+  aciklama?: string;           // yardımcı bilgi (durum/kalite vb.)
+  secilebilir: boolean;        // false → listede GÖRÜNÜR ama seçilemez
+  secilemezSebep?: string;     // "Başka bir firmaya atanmış" — sessizce gizlemek yanlıştır
+}
+
+/** Manifest ilanı. */
+interface ModulBaglantiTanimi {
+  id: string;                  // modül içinde benzersiz, örn. "whatsapp"
+  ad: string;                  // "WhatsApp Numarası"
+  aciklama?: string;
+  icOzellik?: string;          // kapalıysa bu bağlantı hiç render edilmez (§1.4)
+  secimEtiketi?: string;       // "Numara" — seçim kutusunun etiketi
+  kaynaklar: ModulBaglantiKaynagi[];
+  coklu?: boolean;             // birden çok eşzamanlı bağlantı olabilir mi (varsayılan false)
+}
+// ModuleManifest'e opsiyonel alan:
+firmaModulBaglantilar?: ModulBaglantiTanimi[];
+
+interface ModulBaglantiDurum {
+  baglantiId: string;
+  kayitId?: string | null;                             // coklu=true ise kaldırma anahtarı
+  bagli: boolean;
+  kaynakId?: string | null;
+  secim?: { deger: string; etiket: string } | null;
+  uyari?: string | null;                               // "Sağlayıcı bu kaynağı askıya aldı"
+  guncellendiAt?: string | null;
+}
+interface ModulBaglantiProvider {
+  readonly modulId: string;                            // manifest id ile birebir
+  durum(tenantId: string, baglantiId: string): Promise<ModulBaglantiDurum[]>;
+  /** Canlı liste. `kimlik`, seçilen kaynağın `kimlikAlanlari` değerleridir (yoksa boş nesne). */
+  secenekler(tenantId: string, baglantiId: string, kaynakId: string,
+             kimlik: Record<string, string>): Promise<ModulBaglantiSecenek[]>;
+  bagla(tenantId: string, baglantiId: string, kaynakId: string, secim: string,
+        kimlik: Record<string, string>, actor: {userId: string}, ip: string | null): Promise<void>;
+  kaldir(tenantId: string, baglantiId: string, kayitId: string,
+         actor: {userId: string}, ip: string | null): Promise<void>;
+}
+```
+
+**Kurallar:**
+
+- Sağlayıcı, §1.19 ile **birebir aynı** desenle toplanır (`MODUL_BAGLANTI_PROVIDERS` token'ı,
+  `FirmalarModule` ilgili modülü import edip factory'nin `inject` listesine ekler). Core modülü
+  isimle bilmez.
+- **Sekme sırası:** Bağlantı ilan eden modülde bu sekme **ilk** sekmedir (Bağlantı · Ayarlar ·
+  Kullanım & Rapor · İşlem Günlüğü · API'ler) — bağlantı, diğer her şeyin ön koşuludur; kurulmadan
+  ayar/rapor anlamsızdır. İlan etmeyen modülde sekme **hiç render edilmez** ve mevcut sıra
+  değişmez (§1.19 deseni: sessiz atlama, hata değil).
+- Manifest ilan ediyor ama provider bağlanmamışsa core **404** döner ("Bu modül için bağlantı
+  sağlayıcı tanımlı değil") — sessizce boş dönmez, fail-fast (§1.19 ile aynı).
+- **Secret hijyeni:** `tip:"sifre"` alanları modülün kendi servisinde `CryptoService` ile şifreli
+  saklanır (platform kapsamı için `tenant_dek.tenant_id = NULL` — SECURITY.md §13.2) ve
+  `durum`/`secenekler` yanıtlarında **hiçbir biçimde** geri dönmez (maskeli bile). Süper admin
+  değeri değiştirmek isterse yeniden girer.
+- **Audit ayrımı (§1.19 ile aynı, çift kayıt önlenir):** `durum`/`secenekler` platform yetkisiyle
+  yapılan **ayrıcalıklı okumalardır** — core burada bypass audit'i yazar
+  (`core.firma.modul_baglanti_listele`, `isRlsBypass: true`). `bagla`/`kaldir` birer **yazmadır**;
+  audit'ini **modülün kendi servisi** `<modül>.<kaynak>.<aksiyon>` formatında yazar, core tekrar
+  loglamaz.
+- **Dış çağrı disiplini:** `secenekler` bir üçüncü-taraf API çağrısıdır. Sağlayıcı kısa süreli
+  cache uygulayabilir (öneri ≤60 sn) ve **hata durumunda anlamlı bir mesajla** yükselir — core
+  boş liste göstermez, çünkü "hesapta numara yok" ile "token süresi doldu" aynı şey değildir.
+- **Tekillik modülün sorumluluğudur:** Aynı harici kaynağın iki firmaya bağlanmaması gerekiyorsa
+  bunu modül kendi tablosunda benzersizlikle zorlar ve listede `secilebilir: false` +
+  `secilemezSebep` ile gösterir. Core global bir tekillik bilmez.
+- İç-özellik (`icOzellik`) kapalıysa ilgili bağlantı UI'da **hiç görünmez** ve API reddeder
+  (§1.4 üç katman).
+
 ---
 
 ## BÖLÜM 2 — MODÜL CHECKLIST (zorunlu; geçilmeden "bitti" denmez)
@@ -603,6 +763,7 @@ interface ModulApiProvider {
 - [ ] Modül bir `ModulOzetProvider` sağlıyor (§1.14) — `/admin/moduller/[modulId]` detay ekranı otomatik doluyor (sağlamıyorsa gerekçe: örn. henüz operasyonel veri yok).
 - [ ] Firma-bazlı ayar/limit varsa `ayarSemasi` manifestte ilan edildi (§1.15) + enforcement modülün kendi servisinde uygulanıyor (yoksa gerekçe: bu modülün firma-bazlı ayarı yok).
 - [ ] Platform ayarı/kotası varsa `platformAyarSemasi`/`kotaSemasi` manifestte ilan edildi (§1.17) + enforcement `KotaService.kotaKontrolVeUyar` ile modülün kendi servisinde uygulanıyor (yoksa gerekçe: bu modülün platform ayarı/kotası yok).
+- [ ] Harici sağlayıcıya bağlanıyorsa `firmaModulBaglantilar` manifestte ilan edildi (§1.20) + bir `ModulBaglantiProvider` sağlanıp `FirmalarModule`'ün `MODUL_BAGLANTI_PROVIDERS` factory'sine bağlandı; `bagla`/`kaldir` kendi audit'ini `<modül>.<kaynak>.<aksiyon>` formatında yazıyor; `tip:"sifre"` alanları `CryptoService` ile şifreli ve yanıtta dönmüyor (yoksa gerekçe: bu modül harici bir kaynağa bağlanmıyor).
 - [ ] Dış API'si varsa `firmaModulApiler` manifestte ilan edildi (§1.19) + bir `ModulApiProvider` sağlanıp `FirmalarModule`'ün `MODUL_API_PROVIDERS` factory'sine bağlandı; `uret`/`yenile`/`iptal`/`originlerGuncelle` kendi audit'ini `<modül>.<kaynak>.<aksiyon>` formatında yazıyor (yoksa gerekçe: bu modülün dış API'si yok).
 
 ### 2.2 Tenant İzolasyonu & RLS
@@ -727,6 +888,7 @@ export const manifest = {
   platformAyarSemasi: [/* ModulAyarAlani[] — platform (ana) ayarı (§1.17, yoksa boş) */],
   kotaSemasi: [/* {key, ad, pencere, kaynak, action?, uyariEsigi?} — kota (§1.17, yoksa boş) */],
   firmaModulApiler: [/* {id, ad, aciklama?, capability?, originDestekli?} — dış API (§1.19, yoksa boş) */],
+  firmaModulBaglantilar: [/* {id, ad, icOzellik?, secimEtiketi?, kaynaklar[], coklu?} — harici sağlayıcı bağlantısı (§1.20, yoksa boş) */],
 };
 ```
 
@@ -921,6 +1083,50 @@ export class <Modul>ApiProvider implements ModulApiProvider {
 // <modul>.service.ts — kendi kriptonu yazabilir YA DA opsiyonel kiti kullan:
 //   import { uretHamKey, hashle, dogrula, maskele } from "core/api-key/api-key.util";
 // Audit ("<modul>.api_key.uret" vb.) mutasyon metodunun İÇİNDE, sen yazarsın — core yazmaz.
+```
+
+### 3.4.7 Modül Bağlantısı şablonu (§1.20 — süper admin harici kaynak bağlama)
+```ts
+// <modul>.manifest.ts
+firmaModulBaglantilar: [
+  {
+    id: "<baglanti>", ad: "<Görünen Ad>", icOzellik: "<modul>.<kanal>", secimEtiketi: "<Seçim>",
+    kaynaklar: [
+      { id: "platform", ad: "KodBox Hesabı" },                    // kimlikAlanlari YOK → platform kimliği
+      { id: "firma",    ad: "Firmanın Kendi Hesabı", kimlikAlanlari: [
+          { key: "hesapId",     ad: "Hesap ID",     tip: "metin",  zorunlu: true },
+          { key: "erisimToken", ad: "Erişim Token", tip: "sifre",  zorunlu: true },
+      ]},
+    ],
+  },
+],
+
+// <modul>-baglanti.provider.ts — ince uyarlayıcı; iş mantığı + audit modülün KENDİ servisinde
+@Injectable()
+export class <Modul>BaglantiProvider implements ModulBaglantiProvider {
+  readonly modulId = "<modul>";
+  constructor(private readonly service: <Modul>Service) {}
+
+  durum(tenantId: string, baglantiId: string) {
+    return this.service.baglantiDurum(tenantId);
+  }
+  /** Üçüncü-taraf API çağrısı. Hata YUTULMAZ — "kaynak yok" ile "token geçersiz" ayrı şeydir. */
+  secenekler(tenantId: string, baglantiId: string, kaynakId: string, kimlik: Record<string,string>) {
+    return this.service.baglantiSecenekleri(tenantId, kaynakId, kimlik);
+  }
+  bagla(tenantId, baglantiId, kaynakId, secim, kimlik, actor, ip) {
+    return this.service.baglantiKur(tenantId, kaynakId, secim, kimlik, actor, ip);  // audit BURADA
+  }
+  kaldir(tenantId, baglantiId, kayitId, actor, ip) {
+    return this.service.baglantiKaldir(tenantId, kayitId, actor, ip);               // audit BURADA
+  }
+}
+// <modul>.module.ts: providers/exports'a ekle.
+// firmalar.module.ts: modülü import et + MODUL_BAGLANTI_PROVIDERS factory'sinin inject
+// listesine ekle (bu üç satır dışında hiçbir core dosyası değişmez).
+//
+// Secret'lar: kimlik `tip:"sifre"` alanları CryptoService ile şifreli saklanır ve
+// `durum`/`secenekler` yanıtlarında ASLA geri dönmez (maskeli bile) — §1.20.
 ```
 
 ### 3.5 Sayfa iskeleti (frontend — FRONTEND.md ile birebir)

@@ -3,8 +3,12 @@
  *
  * API öneki: /randevu (MODULE-STANDARD §1.13). Randevu CRUD (oluştur/düzenle/iptal/
  * onayla/reddet/tamamla/gelmedi), KVKK uçları ve public API (`/public/randevu/*`)
- * R2→R4'te eklenir. Guard zinciri sabit desen (duyuru/qr-menu emsali):
- *   @UseGuards(JwtAuthGuard, RequireCapGuard) + method-level @RequireCap("randevu.…").
+ * R2→R4'te eklenir. Guard zinciri (duyuru/qr-menu emsali + `prd-kvkk.md` K0):
+ *   @UseGuards(JwtAuthGuard, TenantOnlyGuard, RequireCapGuard) + method-level @RequireCap(…).
+ *
+ * `TenantOnlyGuard`: `platform_admin` capability kapısını geçer ama tenant bağlamı
+ * taşımaz; eskiden servis katmanında fail-closed 500 alıyordu (denetim bulgusu B13).
+ * Artık sınır açıkça **403 TENANT_BAGLAMI_YOK** olarak ifade edilir.
  */
 import {
   Body,
@@ -20,6 +24,7 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
+import { TenantOnlyGuard } from "../../common/guards/tenant-only.guard";
 import { RequireCapGuard } from "../../common/guards/require-cap.guard";
 import { RequireCap } from "../../common/decorators/require-cap.decorator";
 import { CurrentUser, type CurrentUser as CurrentUserType } from "../../common/decorators/current-user.decorator";
@@ -62,6 +67,12 @@ import {
 } from "./dto/randevu-etiket.dto";
 import { CreateDilSchema, type CreateDilDto } from "./dto/randevu-dil.dto";
 import {
+  CreateYetkiliTelefonSchema,
+  UpdateYetkiliTelefonSchema,
+  type CreateYetkiliTelefonDto,
+  type UpdateYetkiliTelefonDto,
+} from "./dto/randevu-yetkili-telefon.dto";
+import {
   CreateRandevuSchema,
   UpdateRandevuSchema,
   ReddetRandevuSchema,
@@ -91,7 +102,7 @@ import {
 } from "./dto/randevu-rapor.dto";
 
 @Controller("randevu")
-@UseGuards(JwtAuthGuard, RequireCapGuard)
+@UseGuards(JwtAuthGuard, TenantOnlyGuard, RequireCapGuard)
 export class RandevuController {
   constructor(private readonly randevuService: RandevuService) {}
 
@@ -296,6 +307,48 @@ export class RandevuController {
     @ClientIp() ip: string | null,
   ) {
     return this.randevuService.calisanSil(id, user, ip);
+  }
+
+  // ===========================================================================
+  // Ayarlar — yetkili telefonlar (n8n K1 auth listesi; prd-randevu-n8n.md §4.3).
+  // Firma (tenant_admin) yönetir; n8n API key'in aksine bu SÜPER ADMIN'de DEĞİL.
+  // ===========================================================================
+
+  @Get("ayarlar/yetkili-telefonlar")
+  @RequireCap("randevu.ayarlar.yonet")
+  async yetkiliTelefonlarGetir(@CurrentUser() user: CurrentUserType) {
+    return { data: await this.randevuService.yetkiliTelefonlarGetir(user) };
+  }
+
+  @Post("ayarlar/yetkili-telefonlar")
+  @RequireCap("randevu.ayarlar.yonet")
+  async yetkiliTelefonEkle(
+    @Body(new ZodValidationPipe(CreateYetkiliTelefonSchema)) dto: CreateYetkiliTelefonDto,
+    @CurrentUser() user: CurrentUserType,
+    @ClientIp() ip: string | null,
+  ) {
+    return this.randevuService.yetkiliTelefonEkle(dto, user, ip);
+  }
+
+  @Patch("ayarlar/yetkili-telefonlar/:id")
+  @RequireCap("randevu.ayarlar.yonet")
+  async yetkiliTelefonGuncelle(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(UpdateYetkiliTelefonSchema)) dto: UpdateYetkiliTelefonDto,
+    @CurrentUser() user: CurrentUserType,
+    @ClientIp() ip: string | null,
+  ) {
+    return this.randevuService.yetkiliTelefonGuncelle(id, dto, user, ip);
+  }
+
+  @Delete("ayarlar/yetkili-telefonlar/:id")
+  @RequireCap("randevu.ayarlar.yonet")
+  async yetkiliTelefonSil(
+    @Param("id", ParseUUIDPipe) id: string,
+    @CurrentUser() user: CurrentUserType,
+    @ClientIp() ip: string | null,
+  ) {
+    return this.randevuService.yetkiliTelefonSil(id, user, ip);
   }
 
   // ===========================================================================

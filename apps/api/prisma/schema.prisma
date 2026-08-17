@@ -698,6 +698,7 @@ enum RandevuDurum {
 enum RandevuKaynak {
   panel
   api
+  n8n
 
   @@map("randevu_kaynak")
 }
@@ -919,6 +920,58 @@ model RandevuApiKey {
   revokedAt       DateTime? @map("revoked_at") @db.Timestamptz(6)
 
   @@map("randevu_api_key")
+}
+
+/**
+ * Firma n8n/otomasyon API anahtarı (`nk_…`) — yalnız super_admin yönetir; tenant
+ * panelinde uç/UI yok (prd-randevu-n8n.md §4.2). `randevu_api_key` ile birebir
+ * aynı desen — tek fark: Origin allowlist yerine opsiyonel IP allowlist (n8n
+ * tarayıcı değildir → Turnstile/Origin YOK, §1). PII DÖNDÜREN güvenilir sunucu-
+ * sunucu yüzeyinin anahtarıdır; hassas uçlarda ayrıca yetkili-telefon (K1) zorlar.
+ */
+model RandevuN8nKey {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String    @unique @map("tenant_id") @db.Uuid
+  /// SHA-256(ham key `nk_…`); ham key yalnız üretimde bir kez gösterilir.
+  apiKeyHash  String    @map("api_key_hash")
+  /// Opsiyonel IP allowlist (boş = tümü). Origin/CORS DEĞİL.
+  izinliIpler String[]  @default([]) @map("izinli_ipler")
+  aktif       Boolean   @default(true)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy   String?   @map("created_by") @db.Uuid
+  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  @@map("randevu_n8n_key")
+}
+
+/**
+ * Firma yetkili personel numaraları (prd-randevu-n8n.md §4.3). WhatsApp/n8n hassas
+ * uçlarında K1 auth: `talepEdenTelefon` bu listede olmalı, yoksa 403 `YETKISIZ_TELEFON`.
+ * PII → telefon şifreli + hmac; hmac `randevu.kisi_telefon` info-string'iyle türer
+ * (randevu telefonuyla AYNI yol — tutarlı eşleşme). `hassasAlanlar`'a ilan edilir,
+ * `id` uygulamada `yeniSatirId()` ile üretilir (AAD). Firma KENDİ Randevu > Ayarlar
+ * sayfasından yönetir (tenant_admin) — API key'ten farklı (o süper admin'de).
+ *
+ * `UNIQUE(tenant_id, telefon_hmac) WHERE deleted_at IS NULL` partial unique
+ * migration'dadır (Prisma partial index ifade edemez; randevu_dil deseni).
+ */
+model RandevuYetkiliTelefon {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String    @map("tenant_id") @db.Uuid
+  telefonSifreli String    @map("telefon_sifreli")
+  /// Blind index — hmacHesapla(tenantId, "randevu.kisi_telefon", e164).
+  telefonHmac    String    @map("telefon_hmac")
+  /// Personel etiketi ("Dr. Ayşe", "Ön büro") — düz metin (randevu_calisan.ad gibi).
+  ad             String?
+  aktif          Boolean   @default(true)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  createdBy      String?   @map("created_by") @db.Uuid
+  updatedBy      String?   @map("updated_by") @db.Uuid
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@index([tenantId, telefonHmac])
+  @@map("randevu_yetkili_telefon")
 }
 
 /**

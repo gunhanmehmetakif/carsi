@@ -75,7 +75,7 @@ alert_severity:  info | uyari | kritik
 trash_tur:       firma | modul_veri
 notification_onem: info | uyari | kritik
 randevu_durum:     beklemede | aktif | tamamlandi | gelmedi | iptal
-randevu_kaynak:    panel | api
+randevu_kaynak:    panel | api | n8n
 randevu_kvkk_tur:  aydinlatma | acik_riza
 randevu_onay_modu: otomatik | manuel
 ```
@@ -582,10 +582,11 @@ Firma izni kapalıyken 2. katman hiç devreye girmez — kullanıcı tercihi DB'
 ## 6. Modül: Randevu (`randevu_*`)
 
 > Kanonik ürün kararı: `prd-randevu.md` (v1.9). Bu bölüm o PRD'nin veri modelini yansıtır.
-> **12 tablo:** `randevu_ayar`, `randevu_calisma_saati`, `randevu_tatil`, `randevu_sebep`,
+> **14 tablo:** `randevu_ayar`, `randevu_calisma_saati`, `randevu_tatil`, `randevu_sebep`,
 > `randevu_sebep_ceviri`, `randevu`, `randevu_api_key`, `randevu_kvkk_metin`, `randevu_calisan`,
-> `randevu_dil`, `randevu_etiket`, `randevu_etiket_iliskisi`. Enum: `randevu_durum` (5 değer),
-> `randevu_kaynak`, `randevu_kvkk_tur`, `randevu_onay_modu` (§0.3).
+> `randevu_dil`, `randevu_etiket`, `randevu_etiket_iliskisi`, `randevu_n8n_key` (§6.13),
+> `randevu_yetkili_telefon` (§6.14 — n8n/otomasyon yüzeyi, prd-randevu-n8n.md). Enum: `randevu_durum`
+> (5 değer), `randevu_kaynak` (**panel/api/n8n**), `randevu_kvkk_tur`, `randevu_onay_modu` (§0.3).
 > **PII şifreleme:** `randevu` tablosu core `CryptoService`'in (SECURITY.md §13) **ilk gerçek
 > tüketicisi**; ad/soyad/telefon/diğer-sebep/not/tamamlama-notu envelope encryption ile şifreli
 > (6 hassas alan), telefon ayrıca per-tenant blind index (HMAC) ile. Manifest `hassasAlanlar`
@@ -795,6 +796,39 @@ Benzersiz: `(sebep_id, dil_kodu)`. `randevu_sebep.ad` varsayılan dildeki addır
 
 **PK:** composite `(randevu_id, etiket_id)` (benzersizliği de sağlar). İndeks: `(tenant_id, etiket_id)`. Standart `tenant_isolation` RLS (§0.2, `USING` + `WITH CHECK`, `ENABLE`+`FORCE`).
 
+### 6.13 `randevu_n8n_key` (firma n8n/otomasyon API key — super_admin yönetir)
+`randevu_api_key` (§6.6) ile **birebir aynı desen** (§1.19 — veri core'a taşınmaz). Tek fark:
+Origin allowlist yerine opsiyonel IP allowlist (n8n tarayıcı değil → Turnstile/Origin YOK).
+PII **döndüren** güvenilir sunucu-sunucu yüzeyinin anahtarı; hassas uçlarda ayrıca yetkili-telefon (K1) zorlar (prd-randevu-n8n.md §4.2).
+
+| Kolon | Tip | Not |
+|---|---|---|
+| id | uuid PK | |
+| tenant_id | uuid UNIQUE NOT NULL → tenant | Firma başına tek n8n key |
+| api_key_hash | text NOT NULL | SHA-256(ham key `nk_…`); ham key üretimde bir kez gösterilir |
+| izinli_ipler | text[] NOT NULL default '{}' | Opsiyonel IP allowlist (boş = tümü). Origin/CORS DEĞİL |
+| aktif | bool NOT NULL default true | |
+| created_at, created_by | | super_admin |
+| revoked_at | timestamptz NULL | |
+
+İndeks: `api_key_hash`, `tenant_id`. Standart `tenant_isolation` RLS. Yönetim: süper admin, firma modül detayı (§1.19 jenerik "API'ler" sekmesi, `RandevuApiProvider` `apiId="n8n"`).
+
+### 6.14 `randevu_yetkili_telefon` (firma yetkili personel numaraları — PII şifreli, firma yönetir)
+n8n/WhatsApp hassas uçlarında **K1 auth**: `talepEdenTelefon` bu listede olmalı, yoksa 403 `YETKISIZ_TELEFON`. Telefon **şifreli + hmac** (`hassasAlanlar`'a ilan edilir; `id` uygulamada `yeniSatirId()`). Firma **kendi** Randevu > Ayarlar'ından yönetir (prd-randevu-n8n.md §4.3).
+
+| Kolon | Tip | Not |
+|---|---|---|
+| id | uuid PK | Uygulamada üretilir (`yeniSatirId()`) |
+| tenant_id | uuid NOT NULL → tenant | RLS |
+| telefon_sifreli | text NOT NULL | `sifrele()` — E.164, PII; `v1:iv:tag:ct` |
+| telefon_hmac | text NOT NULL | `hmacHesapla(tenantId,"randevu.kisi_telefon",e164)` — K1 eşleşme blind index'i (randevu telefonuyla **aynı** info-string) |
+| ad | text NULL | Personel etiketi ("Dr. Ayşe") — düz metin |
+| aktif | bool NOT NULL default true | Pasifleştir = yetkiyi kaldır |
+| created_at, updated_at, created_by, updated_by | | standart |
+| deleted_at | timestamptz NULL | Soft delete |
+
+**Benzersiz:** `UNIQUE(tenant_id, telefon_hmac) WHERE deleted_at IS NULL` (partial). İndeks: `(tenant_id, telefon_hmac)`. Standart `tenant_isolation` RLS.
+
 ---
 
 ## 7. İlişki Özeti (ER — metinsel)
@@ -815,6 +849,8 @@ tenant 1───* randevu ──* randevu_sebep (sebep_id) · randevu_calisan (
 randevu 1───0/1 randevu (takip_randevu_id, self-ref) · randevu *───* randevu_etiket (randevu_etiket_iliskisi)
 randevu_sebep 1───* randevu_sebep_ceviri (dil başına ad)
 tenant 1───1 randevu_api_key
+tenant 1───1 randevu_n8n_key            (n8n/otomasyon anahtarı; §6.13)
+tenant 1───* randevu_yetkili_telefon   (n8n K1 yetkili personel; PII şifreli+hmac; §6.14)
 tenant 0/1─* randevu_kvkk_metin  (platform varsayılanı tenant_id NULL; dil_kodu başına sürüm)
 tenant 0/1─* audit_log   (platform olayları tenant_id NULL)
 tenant 0/1─* trash_item

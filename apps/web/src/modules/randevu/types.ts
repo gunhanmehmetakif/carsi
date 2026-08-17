@@ -52,6 +52,14 @@ export interface RandevuCalisan {
   aktif: boolean;
 }
 
+/** n8n yetkili personel numarası (prd-randevu-n8n.md §4.3) — telefon yalnız maskeli döner. */
+export interface RandevuYetkiliTelefon {
+  id: string;
+  ad: string | null;
+  aktif: boolean;
+  telefonMaskeli: string;
+}
+
 export interface RandevuEtiket {
   id: string;
   ad: string;

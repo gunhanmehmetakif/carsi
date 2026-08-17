@@ -315,6 +315,20 @@ Tüm GET uçları ops. `?dil=` alır (v1.7); verilmezse firmanın `varsayilan_di
 > **beklemede** kayıtlar da sayılır (manuel modda bot bypass'ı kapalı).
 > **v1.6:** `POST /public/randevu/iptal` (müşteri self-servis iptal) **ertelendi** — public iptal yok; iptal yalnız panelden. `randevu` PII envelope encryption (SECURITY.md §13); API key auth (`ApiKeyGuard` + `randevu_api_key`), Turnstile ve çalışan rate-limit guard **bu modülde ilk kez** kurulur (kod tabanında emsali yok).
 
+**n8n / Otomasyon — Randevu** (API key `nk_…` + yetkili-telefon; Turnstile/Origin YOK — prd-randevu-n8n.md)
+Güvenilir sunucu-sunucu (WhatsApp/n8n) yüzeyi; **PII döndürebilir**. Guard: `N8nKeyGuard` → `N8nRateLimitGuard` (anahtar-başına). Hassas uçlarda **K1**: `talepEdenTelefon` firmanın `randevu_yetkili_telefon` listesinde olmalı (yoksa 403 `YETKISIZ_TELEFON`) + her erişim **KVKK loglanır** (`randevu.n8n.<op>`, §7.2).
+| Method | Path | Açıklama |
+|---|---|---|
+| POST | `/n8n/randevu/yetki-kontrol` | **Birincil** (K1 muaf): numara yetkili mi? `{ yetkili, ad }`. PII yok |
+| POST | `/n8n/randevu` | Randevu oluştur (K1). `kaynak='n8n'`, `created_by=NULL`, KVKK; teyit kodu döner |
+| POST | `/n8n/randevu/iptal` | İptal (K1): `id` VEYA `telefon+tarih` (>1 aday → 422 `BELIRSIZ`). `iptal_eden=NULL` |
+| GET | `/n8n/randevu/ara?tip=` | Ara (K1): `tarih` / `telefon` / `isim` (isim → tarih penceresi zorunlu). PII çözülü döner |
+| POST/DELETE | `/n8n/randevu/gun-blokla` | Gün blokla + o günün verisini döndür; `iptalEt=true` iptal eder (K1). DELETE → bloğu kaldır |
+| GET | `/n8n/randevu/rapor` | KPI özeti (K1 muaf; ops. `?detay=true`) |
+| GET | `/n8n/randevu/musait-gunler`·`/musait-saatler`·`/sebepler`·`/calisanlar`·`/diller`·`/kvkk-metin` | §5.8 yardımcı okumalar (K1 muaf; public servisi reuse) |
+
+> **Hata taksonomisi (n8n):** `401 N8N_KEY_GECERSIZ` · `403 IP_IZINSIZ`/`YETKISIZ_TELEFON` · `404 RANDEVU_BULUNAMADI`/`BLOK_YOK` · `409 SLOT_DOLU` · `422 TELEFON_FORMAT`/`SLOT_GECERSIZ`/`BELIRSIZ`/`ISIM_ARAMA_PENCERE_ZORUNLU`/`DURUM_UYGUNSUZ`/KVKK/`VALIDATION` · `429 RATE_LIMIT`. Ortak kodlar public/panel ile paylaşılır. OpenAPI: `/public/*` **ve** `/n8n/*` `public.json`'da belgelenir (main.ts).
+
 ### 5.6 Realtime (Socket.io)
 - Handshake: `auth: { token }` (access JWT). Doğrulanınca `tenant_id` odasına katılır.
 - **Olaylar (örnek):** `qr.garson_cagri.yeni`, `qr.garson_cagri.guncellendi`, `qr.urun.degisti`, `duyuru.yeni`. (Modül manifestinde ilan.)

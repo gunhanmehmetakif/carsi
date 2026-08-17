@@ -40,10 +40,13 @@ export const manifest: ModuleManifest = {
   ],
 
   /**
-   * İç-özellik: Public API'nin firmada açık olup olmadığı. Kapalıysa API key
-   * üretilemez ve public endpoint'ler çalışmaz (R4).
+   * İç-özellik:
+   * - `randevu.public_api.*` — Public API (web formu) firmada açık mı? Kapalıysa
+   *   API key üretilemez ve public endpoint'ler çalışmaz (R4).
+   * - `randevu.n8n_api.*` — n8n/otomasyon API (WhatsApp) firmada açık mı? Kapalıysa
+   *   n8n key üretilemez ve `/n8n/randevu/*` uçları 401 döner (prd-randevu-n8n.md §2.1).
    */
-  icOzellikler: ["randevu.public_api.*"],
+  icOzellikler: ["randevu.public_api.*", "randevu.n8n_api.*"],
 
   sidebar: {
     tip: "grup", // >1 sayfa → açılır grup (MODULE-STANDARD §1.2)
@@ -96,6 +99,9 @@ export const manifest: ModuleManifest = {
     "randevu_dil",
     "randevu_etiket",
     "randevu_etiket_iliskisi",
+    // n8n/otomasyon API yüzeyi (prd-randevu-n8n.md §4) — 12 → 14 tablo.
+    "randevu_n8n_key",
+    "randevu_yetkili_telefon",
   ],
 
   realtimeEventler: [
@@ -144,6 +150,12 @@ export const manifest: ModuleManifest = {
       kolonSifreli: "tamamlama_notu_sifreli",
       aciklama: "Hizmet sonrası tamamlama notu — PII/hassas olabilir",
     },
+    {
+      tablo: "randevu_yetkili_telefon",
+      kolonSifreli: "telefon_sifreli",
+      kolonHmac: "telefon_hmac",
+      aciklama: "Yetkili personel telefonu — PII; hmac K1 eşleşmesi için (prd-randevu-n8n.md §4.3)",
+    },
   ],
 
   dosyaGorunurluk: "yok",
@@ -173,6 +185,13 @@ export const manifest: ModuleManifest = {
       aciklama: "Entegratöre (firma web sitesi) API-key + Turnstile ile randevu alma yüzeyi.",
       capability: "randevu.public_api.*",
       originDestekli: true,
+    },
+    {
+      id: "n8n",
+      ad: "n8n Otomasyon API",
+      aciklama: "Sunucu-sunucu otomasyon (n8n/WhatsApp) için API-key + yetkili-telefon ile randevu yönetimi.",
+      capability: "randevu.n8n_api.*",
+      originDestekli: false,
     },
   ],
 };

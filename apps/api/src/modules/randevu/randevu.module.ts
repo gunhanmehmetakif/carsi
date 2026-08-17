@@ -19,9 +19,17 @@ import { TurnstileService } from "./public/turnstile.service";
 import { ApiKeyGuard } from "./public/api-key.guard";
 import { OriginGuard } from "./public/origin.guard";
 import { IpRateLimitGuard } from "./public/ip-rate-limit.guard";
+import { RandevuN8nController } from "./n8n/randevu-n8n.controller";
+import { N8nKeyGuard } from "./n8n/n8n-key.guard";
+import { N8nRateLimitGuard } from "./n8n/n8n-rate-limit.guard";
 
 @Module({
-  controllers: [RandevuController, RandevuAdminController, RandevuPublicController],
+  controllers: [
+    RandevuController,
+    RandevuAdminController,
+    RandevuPublicController,
+    RandevuN8nController, // n8n/otomasyon API (prd-randevu-n8n.md)
+  ],
   providers: [
     RandevuService,
     RandevuNabizProvider,
@@ -32,6 +40,9 @@ import { IpRateLimitGuard } from "./public/ip-rate-limit.guard";
     ApiKeyGuard,
     OriginGuard,
     IpRateLimitGuard,
+    // n8n API altyapısı (prd-randevu-n8n.md §2) — anahtar guard + anahtar-başına rate-limit.
+    N8nKeyGuard,
+    N8nRateLimitGuard,
   ],
   // Tenant-app katmanı RandevuNabizProvider'ı (hub nabzı, §1.18) kullanır.
   // FirmalarModule RandevuApiProvider'ı (§1.19) kullanır.

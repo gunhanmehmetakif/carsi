@@ -449,7 +449,9 @@ describe("Randevu R4 — TurnstileService", () => {
     delete process.env.TURNSTILE_SECRET_KEY;
     try {
       const turnstile = new TurnstileService();
-      await expect(turnstile.dogrula(undefined, "1.2.3.4")).resolves.toBe(true);
+      // KVKK K12: `dogrula` artık IP parametresi ALMAZ — ziyaretçi IP'si Cloudflare'e
+      // gönderilmiyor (yurt dışı aktarım kaldırıldı).
+      await expect(turnstile.dogrula(undefined)).resolves.toBe(true);
     } finally {
       if (eskiDeger) process.env.TURNSTILE_SECRET_KEY = eskiDeger;
     }

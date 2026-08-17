@@ -568,6 +568,17 @@ export const randevuApi = {
       apiFetch<unknown>(`/randevu/ayarlar/calisanlar/${id}`, { method: 'DELETE' }),
   },
 
+  // n8n yetkili personel numaraları (prd-randevu-n8n.md §4.3) — firma yönetir.
+  yetkiliTelefonlar: {
+    liste: () => apiFetch<unknown[]>('/randevu/ayarlar/yetkili-telefonlar'),
+    olustur: (body: unknown) =>
+      apiFetch<unknown>('/randevu/ayarlar/yetkili-telefonlar', { method: 'POST', body }),
+    guncelle: (id: string, body: unknown) =>
+      apiFetch<unknown>(`/randevu/ayarlar/yetkili-telefonlar/${id}`, { method: 'PATCH', body }),
+    sil: (id: string) =>
+      apiFetch<unknown>(`/randevu/ayarlar/yetkili-telefonlar/${id}`, { method: 'DELETE' }),
+  },
+
   etiketler: {
     liste: () => apiFetch<unknown[]>('/randevu/ayarlar/etiketler'),
     olustur: (body: unknown) =>

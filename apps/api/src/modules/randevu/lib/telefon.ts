@@ -30,3 +30,14 @@ export function telefonGoruntuleFormati(e164: string): string {
   if (!eslesme) return e164;
   return `0${eslesme[1]} ${eslesme[2]} ${eslesme[3]} ${eslesme[4]}`;
 }
+
+/**
+ * Kısmen gizli maske — yalnız operatör kodunun ilk hanesi + son 2 hane görünür:
+ * "+90 5·· ··· ·· 67". Yetkili telefon listesinde (n8n) tam numara ifşa etmeden
+ * "hangi numara" ayırt edilebilsin diye (prd-randevu-n8n.md §10 KK-N1.2 "maskeli").
+ */
+export function telefonMaskele(e164: string): string {
+  const eslesme = e164.match(/^\+90(\d)\d{2}\d{3}\d{2}(\d{2})$/);
+  if (!eslesme) return "+90 ··· ··· ·· ··";
+  return `+90 ${eslesme[1]}·· ··· ·· ${eslesme[2]}`;
+}

@@ -96,12 +96,20 @@ describe("FirmaModulApiService — §1.19 Modül Dış API'leri", () => {
 
   it("randevu — ilan + canlı durum birleşimi (henüz üretilmemiş → 'yok')", async () => {
     const sonuc = await apiService.apiListesi(tenantId, "randevu", actorUserId);
-    expect(sonuc.apiler).toHaveLength(1);
-    expect(sonuc.apiler[0]).toMatchObject({
+    // v-n8n: randevu artık İKİ dış API ilan eder (public + n8n — prd-randevu-n8n.md §4.4).
+    expect(sonuc.apiler).toHaveLength(2);
+    expect(sonuc.apiler.find((a) => a.apiId === "public")).toMatchObject({
       id: "public",
       apiId: "public",
       ad: "Public Randevu API",
       originDestekli: true,
+      durum: "yok",
+    });
+    expect(sonuc.apiler.find((a) => a.apiId === "n8n")).toMatchObject({
+      id: "n8n",
+      apiId: "n8n",
+      ad: "n8n Otomasyon API",
+      originDestekli: false,
       durum: "yok",
     });
   });
@@ -133,7 +141,7 @@ describe("FirmaModulApiService — §1.19 Modül Dış API'leri", () => {
     expect(uretim.apiKey).toMatch(/^rk_[a-f0-9]{48}$/);
 
     const sonuc = await apiService.apiListesi(tenantId, "randevu", actorUserId);
-    expect(sonuc.apiler[0]).toMatchObject({ durum: "aktif", maskeliAnahtar: null });
+    expect(sonuc.apiler.find((a) => a.apiId === "public")).toMatchObject({ durum: "aktif", maskeliAnahtar: null });
   });
 
   it("aktif anahtar varken tekrar üret → 409 CONFLICT (delegasyon)", async () => {

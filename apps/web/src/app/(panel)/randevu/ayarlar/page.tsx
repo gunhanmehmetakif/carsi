@@ -19,6 +19,7 @@ import { SebeplerTab } from '@/modules/randevu/components/SebeplerTab';
 import { EtiketlerTab } from '@/modules/randevu/components/EtiketlerTab';
 import { DillerTab } from '@/modules/randevu/components/DillerTab';
 import { KvkkMetinleriTab } from '@/modules/randevu/components/KvkkMetinleriTab';
+import { YetkiliTelefonlarTab } from '@/modules/randevu/components/YetkiliTelefonlarTab';
 
 export default function RandevuAyarlarPage() {
   const ability = useAbility();
@@ -69,12 +70,14 @@ export default function RandevuAyarlarPage() {
               <TabsTrigger value="sebepler">Sebepler</TabsTrigger>
               <TabsTrigger value="etiketler">Etiketler</TabsTrigger>
               <TabsTrigger value="diller">Diller</TabsTrigger>
+              <TabsTrigger value="yetkili-telefonlar">Yetkili Numaralar</TabsTrigger>
               <TabsTrigger value="kvkk">KVKK Metinleri</TabsTrigger>
             </TabsList>
             <TabsContent value="calisanlar"><CalisanlarTab /></TabsContent>
             <TabsContent value="sebepler"><SebeplerTab /></TabsContent>
             <TabsContent value="etiketler"><EtiketlerTab /></TabsContent>
             <TabsContent value="diller"><DillerTab /></TabsContent>
+            <TabsContent value="yetkili-telefonlar"><YetkiliTelefonlarTab /></TabsContent>
             <TabsContent value="kvkk"><KvkkMetinleriTab /></TabsContent>
           </Tabs>
         </TabsContent>
