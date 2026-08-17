@@ -106,5 +106,12 @@ export const randevuManifest: ModuleManifest = {
       capability: 'randevu.public_api.*',
       originDestekli: true,
     },
+    {
+      id: 'n8n',
+      ad: 'n8n Otomasyon API',
+      aciklama: 'Sunucu-sunucu otomasyon (n8n/WhatsApp) için API-key + yetkili-telefon ile randevu yönetimi.',
+      capability: 'randevu.n8n_api.*',
+      originDestekli: false,
+    },
   ],
 };
