@@ -26,8 +26,8 @@ export const manifest: ModuleManifest = {
   id: "randevu",
   ad: "Randevu",
   ikon: "calendar",
-  aciklama: "Randevu takvimi ve yönetimi. Panel ve public API üzerinden randevu alma.",
-  surum: "1.0.0",
+  aciklama: "Randevu takvimi ve yönetimi. Panel, public API ve n8n/otomasyon (WhatsApp) üzerinden randevu alma.",
+  surum: "1.1.0", // 1.1.0: n8n/otomasyon API yüzeyi (prd-randevu-n8n.md) — 2 yeni tablo + guard'lar
   kategori: "İşletme",
 
   capabilities: [
