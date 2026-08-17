@@ -9,10 +9,10 @@
  */
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { BookText, Globe, KeyRound, AlertCircle, ChevronRight, Copy, Check, ShieldCheck } from 'lucide-react';
+import { BookText, Globe, KeyRound, AlertCircle, ChevronRight, Copy, Check, ShieldCheck, Server, Download } from 'lucide-react';
 
 import { Skeleton } from '@/components/ui/skeleton';
-import type { ModuleManifest } from '@kodbox/module-contract';
+import type { ModuleManifest, ModulApiTanimi } from '@kodbox/module-contract';
 import {
   API_BASE,
   SPEC_URL,
@@ -258,7 +258,7 @@ function UcKarti({ uc }: { uc: UcSatiri }) {
   );
 }
 
-// ── Genel bilgiler (statik, jenerik public-API sözleşmesi) ───────────────────────
+// ── Genel bilgiler (her iki yüzey için ORTAK: base URL + yanıt zarfları) ─────────
 
 export function GenelBilgiler() {
   return (
@@ -268,61 +268,101 @@ export function GenelBilgiler() {
         <h2 className="font-display text-lg font-semibold text-core-fg">Genel Bilgiler</h2>
       </div>
 
-      <div className="space-y-1.5">
-        <AltBaslik>Base URL</AltBaslik>
-        <code className="block break-all rounded-md border border-core-border bg-core-surface-2 px-3 py-2 font-mono text-xs text-core-fg">
-          {API_BASE}
-        </code>
-      </div>
-
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <AltBaslik>Kimlik doğrulama</AltBaslik>
-          <ul className="list-disc space-y-1 pl-4 text-sm text-core-muted">
-            <li>
-              Her isteğe <code className="font-mono text-xs text-core-fg">X-Api-Key: &lt;firma-anahtarı&gt;</code> başlığı eklenir
-              (<code className="font-mono text-xs text-core-fg">Authorization: Bearer &lt;key&gt;</code> de kabul edilir).
-            </li>
-            <li>İstek firmanın izinli <strong className="text-core-fg">origin</strong> listesinden gelmelidir.</li>
-            <li>IP başına dakikalık istek limiti uygulanır.</li>
-            <li>POST için Cloudflare <strong className="text-core-fg">Turnstile</strong> token&apos;ı zorunludur.</li>
-          </ul>
+          <AltBaslik>Base URL</AltBaslik>
+          <code className="block break-all rounded-md border border-core-border bg-core-surface-2 px-3 py-2 font-mono text-xs text-core-fg">
+            {API_BASE}
+          </code>
+          <p className="text-sm text-core-muted">
+            Kimlik doğrulama her yüzey için aşağıda ayrı ayrı açıklanır (web-formu ve n8n farklı korunur).
+          </p>
         </div>
         <div className="space-y-1.5">
           <AltBaslik>Yanıt zarfları</AltBaslik>
           <p className="text-sm text-core-muted">Başarı — tüm yanıtlar <code className="font-mono text-xs text-core-fg">data</code> zarfındadır:</p>
           <KodBloku icerik={'{\n  "data": { /* sonuç */ }\n}'} />
           <p className="text-sm text-core-muted">Hata:</p>
-          <KodBloku icerik={'{\n  "error": {\n    "code": "SLOT_DOLU",\n    "message": "Bu saat aralığında zaten aktif/beklemede bir randevu var",\n    "details": {}\n  }\n}'} />
+          <KodBloku icerik={'{\n  "error": {\n    "code": "SLOT_DOLU",\n    "message": "...",\n    "details": {}\n  }\n}'} />
         </div>
       </div>
+    </section>
+  );
+}
 
-      {/* Cloudflare Turnstile site key — public, firma sitesine gömülür (env'den) */}
-      <div className="space-y-1.5">
-        <div className="flex items-center gap-1.5">
-          <ShieldCheck className="h-4 w-4 text-core-accent-bright" />
-          <AltBaslik>Cloudflare Turnstile — site key</AltBaslik>
-        </div>
-        {TURNSTILE_SITE_KEY ? (
+// ── API-bazlı kimlik doğrulama özeti (public vs n8n ayrı) ───────────────────────
+
+function ApiAuthOzeti({ api }: { api: ModulApiTanimi }) {
+  const sunucu = !api.originDestekli; // n8n = sunucu-sunucu (Turnstile/Origin yok)
+  const hatalar: [string, string, string][] = sunucu
+    ? [
+        ['401', 'N8N_KEY_GECERSIZ', 'n8n anahtarı yok / geçersiz / iptal ya da n8n API kapalı.'],
+        ['403', 'IP_IZINSIZ', 'İstemci IP’si firmanın izinli IP listesinde değil.'],
+        ['403', 'YETKISIZ_TELEFON', 'talepEdenTelefon yetkili personel listesinde değil (K1).'],
+        ['429', 'RATE_LIMIT', 'Anahtar başına dakikalık istek limiti aşıldı.'],
+      ]
+    : [
+        ['401', 'API_KEY_GECERSIZ', 'API anahtarı yok / geçersiz / iptal edilmiş.'],
+        ['403', 'ORIGIN_IZINSIZ', 'İstek origin’i firmanın izinli listesinde değil.'],
+        ['403', 'TURNSTILE_BASARISIZ', 'Turnstile doğrulaması geçmedi (yalnız POST).'],
+        ['429', 'RATE_LIMIT', 'IP başına dakikalık istek limiti aşıldı.'],
+      ];
+
+  return (
+    <div className="space-y-3 rounded-md border border-core-border bg-core-surface-2/40 p-4">
+      <div className="flex items-center gap-1.5">
+        <KeyRound className="h-4 w-4 text-core-accent-bright" />
+        <AltBaslik>Kimlik doğrulama</AltBaslik>
+      </div>
+      <ul className="list-disc space-y-1 pl-4 text-sm text-core-muted">
+        <li>
+          Her isteğe{' '}
+          <code className="font-mono text-xs text-core-fg">X-Api-Key: {sunucu ? 'nk_<n8n-anahtarı>' : '<firma-anahtarı>'}</code>{' '}
+          başlığı eklenir (<code className="font-mono text-xs text-core-fg">Authorization: Bearer</code> de kabul).
+        </li>
+        {sunucu ? (
           <>
-            <KodBloku icerik={TURNSTILE_SITE_KEY} />
-            <p className="text-sm text-core-muted">
-              Firma web sitenizdeki Turnstile widget&apos;ında{' '}
-              <code className="font-mono text-xs text-core-fg">data-sitekey</code> olarak kullanın. Widget&apos;ın ürettiği
-              token, <code className="font-mono text-xs text-core-fg">POST /public/randevu</code> gövdesinde{' '}
-              <code className="font-mono text-xs text-core-fg">turnstileToken</code> alanına gönderilir.
-            </p>
+            <li><strong className="text-core-fg">Turnstile ve Origin YOK</strong> — güvenilir sunucu-sunucu yüzeyi (n8n tarayıcı değildir).</li>
+            <li>Firma isteğe bağlı bir <strong className="text-core-fg">IP allowlist</strong> tanımlayabilir; liste dışı IP → <code className="font-mono text-xs">403 IP_IZINSIZ</code>.</li>
+            <li>
+              Hassas uçlarda (oluştur / iptal / ara / gün-blokla) istekte{' '}
+              <code className="font-mono text-xs text-core-fg">talepEdenTelefon</code> zorunludur ve firmanın{' '}
+              <strong className="text-core-fg">yetkili telefon</strong> listesinde bulunmalıdır; değilse{' '}
+              <code className="font-mono text-xs">403 YETKISIZ_TELEFON</code>. Bu erişimler KVKK için detaylı loglanır.
+            </li>
+            <li>Anahtar başına dakikalık istek limiti uygulanır.</li>
           </>
         ) : (
-          <div className="flex items-start gap-2 rounded-md border border-core-warn/30 bg-core-warn-soft p-3 text-sm text-core-warn">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>
-              Turnstile site key henüz yapılandırılmadı. Sunucuya{' '}
-              <code className="font-mono text-xs">NEXT_PUBLIC_TURNSTILE_SITE_KEY</code> ortam değişkeni girildiğinde burada görünür.
-            </span>
-          </div>
+          <>
+            <li>İstek firmanın izinli <strong className="text-core-fg">origin</strong> listesinden gelmelidir.</li>
+            <li>POST için Cloudflare <strong className="text-core-fg">Turnstile</strong> token’ı zorunludur.</li>
+            <li>IP başına dakikalık istek limiti uygulanır.</li>
+            <li>
+              <code className="font-mono text-xs text-core-fg">Idempotency-Key</code> ile aynı anahtar 10 dk içinde tekrar
+              gönderilirse ilk yanıt döner (double-submit önlemi).
+            </li>
+          </>
         )}
-      </div>
+      </ul>
+
+      {!sunucu && (
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-1.5">
+            <ShieldCheck className="h-4 w-4 text-core-accent-bright" />
+            <AltBaslik>Cloudflare Turnstile — site key</AltBaslik>
+          </div>
+          {TURNSTILE_SITE_KEY ? (
+            <KodBloku icerik={TURNSTILE_SITE_KEY} />
+          ) : (
+            <div className="flex items-start gap-2 rounded-md border border-core-warn/30 bg-core-warn-soft p-3 text-sm text-core-warn">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>
+                Turnstile site key henüz yapılandırılmadı (<code className="font-mono text-xs">NEXT_PUBLIC_TURNSTILE_SITE_KEY</code>).
+              </span>
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="space-y-1.5">
         <AltBaslik>Transport / kimlik hataları</AltBaslik>
@@ -336,12 +376,7 @@ export function GenelBilgiler() {
               </tr>
             </thead>
             <tbody className="divide-y divide-core-border">
-              {[
-                ['401', 'API_KEY_GECERSIZ', 'API anahtarı yok / geçersiz / iptal edilmiş.'],
-                ['403', 'ORIGIN_IZINSIZ', 'İstek origin’i firmanın izinli listesinde değil.'],
-                ['403', 'TURNSTILE_BASARISIZ', 'Turnstile doğrulaması geçmedi (yalnız POST).'],
-                ['429', 'RATE_LIMIT', 'IP başına dakikalık istek limiti aşıldı.'],
-              ].map(([d, k, a]) => (
+              {hatalar.map(([d, k, a]) => (
                 <tr key={k} className="align-top">
                   <td className="whitespace-nowrap px-3 py-2 font-mono text-xs text-core-fg">{d}</td>
                   <td className="whitespace-nowrap px-3 py-2 font-mono text-xs text-core-accent">{k}</td>
@@ -352,52 +387,56 @@ export function GenelBilgiler() {
           </table>
         </div>
       </div>
-
-      <div className="space-y-1.5">
-        <AltBaslik>Idempotency (POST)</AltBaslik>
-        <p className="text-sm text-core-muted">
-          <code className="font-mono text-xs text-core-fg">Idempotency-Key</code> başlığı ile aynı anahtar 10 dakika içinde tekrar
-          gönderilirse ilk yanıt döner — çift gönderim (double-submit) böylece önlenir.
-        </p>
-      </div>
-    </section>
+    </div>
   );
 }
 
-// ── Modül döküman gövdesi (kartlar + uç listesi) ─────────────────────────────────
+// ── Tek dış API bölümü (public / n8n AYRI render edilir) ─────────────────────────
 
-export function ModulDokuman({
-  modul,
+export function ApiBolumu({
+  api,
   ucler,
   durum,
+  onIndir,
 }: {
-  modul: ModuleManifest;
+  api: ModulApiTanimi;
   ucler: UcSatiri[];
   durum: SpecDurum;
+  onIndir: () => void;
 }) {
+  const sunucu = !api.originDestekli;
   return (
-    <section className="space-y-4">
-      {/* Modülün ilan ettiği dış API'ler (§1.19 firmaModulApiler) */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {(modul.firmaModulApiler ?? []).map((api) => (
-          <div key={api.id} className="rounded-md border border-core-border bg-core-surface p-4">
-            <p className="font-medium text-core-fg">{api.ad}</p>
-            {api.aciklama && <p className="mt-1 text-sm text-core-muted">{api.aciklama}</p>}
-            <div className="mt-3 flex flex-wrap gap-2">
-              {api.capability && (
-                <span className="inline-flex items-center gap-1 rounded-sm bg-core-surface-2 px-2 py-0.5 text-xs text-core-muted">
-                  <KeyRound className="h-3 w-3" /> {api.capability}
-                </span>
-              )}
-              {api.originDestekli && (
-                <span className="inline-flex items-center gap-1 rounded-sm bg-core-surface-2 px-2 py-0.5 text-xs text-core-muted">
-                  <Globe className="h-3 w-3" /> Origin allowlist
-                </span>
-              )}
-            </div>
+    <section className="space-y-4 rounded-md border border-core-border bg-core-surface p-5">
+      {/* Başlık: API adı + rozet + kendi Markdown indirmesi */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            {sunucu ? <Server className="h-5 w-5 text-core-accent-bright" /> : <Globe className="h-5 w-5 text-core-accent-bright" />}
+            <h2 className="font-display text-lg font-semibold text-core-fg">{api.ad}</h2>
           </div>
-        ))}
+          {api.aciklama && <p className="mt-1 text-sm text-core-muted">{api.aciklama}</p>}
+          <div className="mt-2 flex flex-wrap gap-2">
+            {api.capability && (
+              <span className="inline-flex items-center gap-1 rounded-sm bg-core-surface-2 px-2 py-0.5 text-xs text-core-muted">
+                <KeyRound className="h-3 w-3" /> {api.capability}
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1 rounded-sm bg-core-surface-2 px-2 py-0.5 text-xs text-core-muted">
+              {sunucu ? <><Server className="h-3 w-3" /> Sunucu-sunucu (n8n)</> : <><Globe className="h-3 w-3" /> Origin allowlist</>}
+            </span>
+          </div>
+        </div>
+        <button
+          type="button"
+          disabled={durum !== 'hazir' || ucler.length === 0}
+          onClick={onIndir}
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-core-border bg-core-surface px-3 py-2 text-sm font-medium text-core-fg hover:bg-core-surface-2 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <Download className="h-4 w-4" /> Markdown indir
+        </button>
       </div>
+
+      <ApiAuthOzeti api={api} />
 
       {/* Uç listesi (OpenAPI) — her uç genişletilebilir tam sözleşme */}
       <div className="rounded-md border border-core-border bg-core-surface">

@@ -107,6 +107,15 @@ export function modulUcleriFiltrele(ucler: UcSatiri[], modul: ApiliModul): UcSat
   );
 }
 
+/**
+ * Tek bir dış API'nin (firmaModulApiler girdisi) uçları — yol öneki `/{apiId}/{modulId}`
+ * (örn. `/public/randevu`, `/n8n/randevu`). Böylece aynı modülün public ve n8n
+ * yüzeyleri AYRI bölümlerde render edilir (karışmaz).
+ */
+export function apiUcleriFiltrele(ucler: UcSatiri[], modulId: string, apiId: string): UcSatiri[] {
+  return ucler.filter((u) => u.yol.includes(`/${apiId}/${modulId}`));
+}
+
 /** application/json medya nesnesinden örneği çıkarır (example | examples.*.value). */
 export function ornekCikar(medya?: Record<string, OpenApiMedya>): unknown {
   const j = medya?.['application/json'];
@@ -131,10 +140,12 @@ export function curlUret(uc: UcSatiri): string {
     ? '?' + queryler.map((p) => `${p.name}=${encodeURIComponent(String(p.example ?? `<${p.name}>`))}`).join('&')
     : '';
   const url = `${API_BASE}${uc.yol}${qs}`;
-  const satirlar = [`curl -X ${uc.method.toUpperCase()} "${url}" \\`, `  -H "X-Api-Key: <FIRMA_API_ANAHTARI>" \\`];
+  const anahtarOrnek = uc.yol.includes('/n8n/') ? 'nk_<FIRMA_N8N_ANAHTARI>' : '<FIRMA_API_ANAHTARI>';
+  const satirlar = [`curl -X ${uc.method.toUpperCase()} "${url}" \\`, `  -H "X-Api-Key: ${anahtarOrnek}" \\`];
   if (uc.method !== 'get') {
     satirlar.push(`  -H "Content-Type: application/json" \\`);
-    satirlar.push(`  -H "Idempotency-Key: <benzersiz-uuid>" \\`);
+    // Idempotency-Key yalnız public web-formu yüzeyinde geçerlidir (n8n kullanmaz).
+    if (uc.yol.includes('/public/')) satirlar.push(`  -H "Idempotency-Key: <benzersiz-uuid>" \\`);
     const govde = ornekCikar(uc.op.requestBody?.content);
     if (govde !== undefined) {
       satirlar.push(`  -d '${JSON.stringify(govde)}'`);
@@ -147,25 +158,38 @@ export function curlUret(uc: UcSatiri): string {
   return satirlar.join('\n');
 }
 
-/** Verilen uç listesini tek bir Markdown belgesine indirger (entegratöre teslim). */
-export function markdownUret(spec: OpenApiSpec, ucler: UcSatiri[], baslik?: string): string {
+/**
+ * Verilen uç listesini tek bir Markdown belgesine indirger (entegratöre teslim).
+ * `apiId` verilirse kimlik-doğrulama bölümü o API yüzeyine göre yazılır:
+ *   - `n8n`  → API-key (`nk_`) + yetkili-telefon (K1); Turnstile/Origin YOK.
+ *   - diğer  → public web-formu: API-key + Origin + Turnstile.
+ */
+export function markdownUret(spec: OpenApiSpec, ucler: UcSatiri[], baslik?: string, apiId?: string): string {
+  const n8nMi = apiId === 'n8n';
   const s: string[] = [];
-  s.push(`# ${baslik ?? spec.info?.title ?? 'Public API'}`);
+  s.push(`# ${baslik ?? spec.info?.title ?? 'Entegrasyon API'}`);
   if (spec.info?.version) s.push(`\n**Sürüm:** ${spec.info.version}`);
-  if (spec.info?.description) s.push(`\n${spec.info.description}`);
   s.push(`\n**Base URL:** \`${API_BASE}\``);
 
   s.push('\n## Kimlik Doğrulama');
-  s.push('- `X-Api-Key: <firma-anahtarı>` başlığı zorunludur (`Authorization: Bearer <key>` de kabul edilir).');
-  s.push('- İstek, firmanın izinli origin listesinden gelmelidir (Origin allowlist).');
-  s.push('- IP başına dakikalık istek limiti uygulanır (aşımda `429 RATE_LIMIT`).');
-
-  s.push('\n## Cloudflare Turnstile');
-  if (TURNSTILE_SITE_KEY) {
-    s.push('POST isteğinde `turnstileToken` zorunludur. Web sitenizdeki Turnstile widget\'ında aşağıdaki site key\'i kullanın (`data-sitekey`):');
-    s.push(`\n\`\`\`\n${TURNSTILE_SITE_KEY}\n\`\`\``);
+  if (n8nMi) {
+    s.push('- `X-Api-Key: nk_<firma-n8n-anahtarı>` başlığı zorunludur (`Authorization: Bearer nk_<key>` de kabul edilir).');
+    s.push('- **Turnstile ve Origin YOKTUR** — n8n güvenilir sunucu-sunucu yüzeyidir.');
+    s.push('- (Opsiyonel) firma bir **IP allowlist** tanımladıysa istek o IP\'lerden gelmelidir (aksi halde `403 IP_IZINSIZ`).');
+    s.push('- **Hassas uçlarda (oluştur/iptal/ara/gün-blokla):** istekte `talepEdenTelefon` zorunludur ve firmanın **yetkili telefon** listesinde olmalıdır; değilse `403 YETKISIZ_TELEFON`. Bu erişimler KVKK için detaylı loglanır.');
+    s.push('- Anahtar-başına dakikalık istek limiti uygulanır (aşımda `429 RATE_LIMIT`).');
   } else {
-    s.push('POST isteğinde `turnstileToken` zorunludur. Turnstile site key henüz yapılandırılmadı.');
+    s.push('- `X-Api-Key: <firma-anahtarı>` başlığı zorunludur (`Authorization: Bearer <key>` de kabul edilir).');
+    s.push('- İstek, firmanın izinli origin listesinden gelmelidir (Origin allowlist).');
+    s.push('- IP başına dakikalık istek limiti uygulanır (aşımda `429 RATE_LIMIT`).');
+
+    s.push('\n## Cloudflare Turnstile');
+    if (TURNSTILE_SITE_KEY) {
+      s.push('POST isteğinde `turnstileToken` zorunludur. Web sitenizdeki Turnstile widget\'ında aşağıdaki site key\'i kullanın (`data-sitekey`):');
+      s.push(`\n\`\`\`\n${TURNSTILE_SITE_KEY}\n\`\`\``);
+    } else {
+      s.push('POST isteğinde `turnstileToken` zorunludur. Turnstile site key henüz yapılandırılmadı.');
+    }
   }
 
   s.push('\n## Yanıt Zarfları');

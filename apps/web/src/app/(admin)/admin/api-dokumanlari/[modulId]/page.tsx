@@ -3,20 +3,21 @@
 /**
  * /admin/api-dokumanlari/[modulId] — Bir modülün tam API dökümanı.
  *
- * Genel Bilgiler (auth zinciri, zarflar, Turnstile site key) + o modülün uçları
- * (her biri genişleyebilir: query/gövde/yanıt/hata/cURL). "Markdown indir" ile
- * tüm sözleşme tek .md olarak entegratöre teslim edilebilir.
+ * Modülün ilan ettiği HER dış API (`firmaModulApiler` — §1.19) AYRI bir bölüm
+ * olarak render edilir: örn. randevu → "Public Randevu API" (web-formu) + "n8n
+ * Otomasyon API" (sunucu-sunucu). Her bölümün kendi kimlik-doğrulama özeti, uç
+ * listesi ve "Markdown indir" düğmesi vardır — yüzeyler karışmaz.
  */
 import { useMemo } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { ArrowLeft, Download, BookText } from 'lucide-react';
+import { ArrowLeft, BookText } from 'lucide-react';
 
 import { PageHeader } from '@/components/core/PageHeader';
 import { EmptyState } from '@/components/ui/empty-state';
 import { moduleManifests } from '@/lib/manifests';
-import { GenelBilgiler, ModulDokuman, useApiSpec } from '@/components/api-docs';
-import { uclariCikar, modulUcleriFiltrele, markdownUret, dosyaIndir } from '@/components/api-docs/helpers';
+import { GenelBilgiler, ApiBolumu, useApiSpec } from '@/components/api-docs';
+import { uclariCikar, apiUcleriFiltrele, markdownUret, dosyaIndir } from '@/components/api-docs/helpers';
 
 export default function AdminModulApiDokumanPage() {
   const params = useParams<{ modulId: string }>();
@@ -25,10 +26,7 @@ export default function AdminModulApiDokumanPage() {
 
   const modul = moduleManifests.find((m) => m.id === modulId && (m.firmaModulApiler?.length ?? 0) > 0);
 
-  const modulUcleri = useMemo(() => {
-    if (!modul) return [];
-    return modulUcleriFiltrele(uclariCikar(spec), modul);
-  }, [spec, modul]);
+  const tumUcler = useMemo(() => uclariCikar(spec), [spec]);
 
   if (!modul) {
     return (
@@ -41,35 +39,38 @@ export default function AdminModulApiDokumanPage() {
     );
   }
 
-  const indirilebilir = durum === 'hazir' && spec !== null && modulUcleri.length > 0;
-
   return (
     <div className="space-y-6">
       <Link href="/admin/api-dokumanlari" className="inline-flex items-center gap-1.5 text-sm text-core-muted hover:text-core-fg">
         <ArrowLeft className="h-4 w-4" /> Modüller
       </Link>
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <PageHeader
-          baslik={`${modul.ad} — API Dokümanı`}
-          aciklama="Entegratöre açık uçlar: firma web sitesi formu (public) ve sunucu-sunucu otomasyon (n8n/WhatsApp). İç panel API'si yer almaz."
-        />
-        <button
-          type="button"
-          disabled={!indirilebilir}
-          onClick={() => spec && dosyaIndir(
-            markdownUret(spec, modulUcleri, `${modul.ad} — Public API`),
-            `kodbox-${modul.id}-api.md`,
-            'text/markdown;charset=utf-8',
-          )}
-          className="inline-flex items-center gap-1.5 rounded-md border border-core-border bg-core-surface px-3 py-2 text-sm font-medium text-core-fg hover:bg-core-surface-2 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <Download className="h-4 w-4" /> Markdown indir
-        </button>
-      </div>
+      <PageHeader
+        baslik={`${modul.ad} — API Dokümanı`}
+        aciklama="Entegratöre açık uçlar, yüzey yüzey ayrı: firma web sitesi formu (public) ve sunucu-sunucu otomasyon (n8n/WhatsApp). İç panel API'si yer almaz."
+      />
 
       <GenelBilgiler />
-      <ModulDokuman modul={modul} ucler={modulUcleri} durum={durum} />
+
+      {(modul.firmaModulApiler ?? []).map((api) => {
+        const ucler = apiUcleriFiltrele(tumUcler, modul.id, api.id);
+        return (
+          <ApiBolumu
+            key={api.id}
+            api={api}
+            ucler={ucler}
+            durum={durum}
+            onIndir={() =>
+              spec &&
+              dosyaIndir(
+                markdownUret(spec, ucler, `${modul.ad} — ${api.ad}`, api.id),
+                `kodbox-${modul.id}-${api.id}-api.md`,
+                'text/markdown;charset=utf-8',
+              )
+            }
+          />
+        );
+      })}
     </div>
   );
 }
