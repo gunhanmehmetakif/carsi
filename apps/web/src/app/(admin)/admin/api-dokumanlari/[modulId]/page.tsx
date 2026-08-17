@@ -42,7 +42,7 @@ export default function AdminModulApiDokumanPage() {
     return (
       <div className="space-y-6">
         <Link href="/admin/api-dokumanlari" className="inline-flex items-center gap-1.5 text-sm text-core-muted hover:text-core-fg">
-          <ArrowLeft className="h-4 w-4" /> API'ler
+          <ArrowLeft className="h-4 w-4" /> API&apos;ler
         </Link>
         <EmptyState ikon={BookText} baslik="API bulunamadı" aciklama="Bu dış API mevcut değil ya da ilan edilmemiş." className="py-16" />
       </div>
@@ -52,7 +52,7 @@ export default function AdminModulApiDokumanPage() {
   return (
     <div className="space-y-6">
       <Link href="/admin/api-dokumanlari" className="inline-flex items-center gap-1.5 text-sm text-core-muted hover:text-core-fg">
-        <ArrowLeft className="h-4 w-4" /> API'ler
+        <ArrowLeft className="h-4 w-4" /> API&apos;ler
       </Link>
 
       <PageHeader
