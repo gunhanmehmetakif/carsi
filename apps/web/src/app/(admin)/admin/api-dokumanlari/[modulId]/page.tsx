@@ -1,12 +1,11 @@
 'use client';
 
 /**
- * /admin/api-dokumanlari/[modulId] — Bir modülün tam API dökümanı.
+ * /admin/api-dokumanlari/[modulId] — Tek bir dış API'nin tam dökümanı.
  *
- * Modülün ilan ettiği HER dış API (`firmaModulApiler` — §1.19) AYRI bir bölüm
- * olarak render edilir: örn. randevu → "Public Randevu API" (web-formu) + "n8n
- * Otomasyon API" (sunucu-sunucu). Her bölümün kendi kimlik-doğrulama özeti, uç
- * listesi ve "Markdown indir" düğmesi vardır — yüzeyler karışmaz.
+ * Route id, `apiRouteId()` ile çözülür: `randevu` → Public Randevu API,
+ * `randevu-n8n` → n8n Otomasyon API. Her yüzey KENDİ sayfasında yaşar (karışmaz);
+ * kendi kimlik-doğrulama özeti, uç listesi ve "Markdown indir" düğmesiyle.
  */
 import { useMemo } from 'react';
 import Link from 'next/link';
@@ -17,24 +16,35 @@ import { PageHeader } from '@/components/core/PageHeader';
 import { EmptyState } from '@/components/ui/empty-state';
 import { moduleManifests } from '@/lib/manifests';
 import { GenelBilgiler, ApiBolumu, useApiSpec } from '@/components/api-docs';
-import { uclariCikar, apiUcleriFiltrele, markdownUret, dosyaIndir } from '@/components/api-docs/helpers';
+import { uclariCikar, apiUcleriFiltrele, apiRouteId, markdownUret, dosyaIndir } from '@/components/api-docs/helpers';
 
 export default function AdminModulApiDokumanPage() {
   const params = useParams<{ modulId: string }>();
-  const modulId = params?.modulId ?? '';
+  const routeId = params?.modulId ?? '';
   const { spec, durum } = useApiSpec();
 
-  const modul = moduleManifests.find((m) => m.id === modulId && (m.firmaModulApiler?.length ?? 0) > 0);
+  // Route id → { modul, api } — örn. "randevu-n8n" = randevu modülü + n8n API'si.
+  const cozum = useMemo(() => {
+    for (const m of moduleManifests) {
+      for (const api of m.firmaModulApiler ?? []) {
+        if (apiRouteId(m.id, api.id) === routeId) return { modul: m, api };
+      }
+    }
+    return null;
+  }, [routeId]);
 
-  const tumUcler = useMemo(() => uclariCikar(spec), [spec]);
+  const ucler = useMemo(() => {
+    if (!cozum) return [];
+    return apiUcleriFiltrele(uclariCikar(spec), cozum.modul.id, cozum.api.id);
+  }, [spec, cozum]);
 
-  if (!modul) {
+  if (!cozum) {
     return (
       <div className="space-y-6">
         <Link href="/admin/api-dokumanlari" className="inline-flex items-center gap-1.5 text-sm text-core-muted hover:text-core-fg">
-          <ArrowLeft className="h-4 w-4" /> Modüller
+          <ArrowLeft className="h-4 w-4" /> API'ler
         </Link>
-        <EmptyState ikon={BookText} baslik="Modül bulunamadı" aciklama="Bu modül dış API ilan etmiyor ya da mevcut değil." className="py-16" />
+        <EmptyState ikon={BookText} baslik="API bulunamadı" aciklama="Bu dış API mevcut değil ya da ilan edilmemiş." className="py-16" />
       </div>
     );
   }
@@ -42,35 +52,29 @@ export default function AdminModulApiDokumanPage() {
   return (
     <div className="space-y-6">
       <Link href="/admin/api-dokumanlari" className="inline-flex items-center gap-1.5 text-sm text-core-muted hover:text-core-fg">
-        <ArrowLeft className="h-4 w-4" /> Modüller
+        <ArrowLeft className="h-4 w-4" /> API'ler
       </Link>
 
       <PageHeader
-        baslik={`${modul.ad} — API Dokümanı`}
-        aciklama="Entegratöre açık uçlar, yüzey yüzey ayrı: firma web sitesi formu (public) ve sunucu-sunucu otomasyon (n8n/WhatsApp). İç panel API'si yer almaz."
+        baslik={`${cozum.api.ad} — API Dokümanı`}
+        aciklama={`${cozum.modul.ad} modülü · entegratöre açık uçlar. İç panel API'si yer almaz.`}
       />
 
       <GenelBilgiler />
 
-      {(modul.firmaModulApiler ?? []).map((api) => {
-        const ucler = apiUcleriFiltrele(tumUcler, modul.id, api.id);
-        return (
-          <ApiBolumu
-            key={api.id}
-            api={api}
-            ucler={ucler}
-            durum={durum}
-            onIndir={() =>
-              spec &&
-              dosyaIndir(
-                markdownUret(spec, ucler, `${modul.ad} — ${api.ad}`, api.id),
-                `kodbox-${modul.id}-${api.id}-api.md`,
-                'text/markdown;charset=utf-8',
-              )
-            }
-          />
-        );
-      })}
+      <ApiBolumu
+        api={cozum.api}
+        ucler={ucler}
+        durum={durum}
+        onIndir={() =>
+          spec &&
+          dosyaIndir(
+            markdownUret(spec, ucler, `${cozum.modul.ad} — ${cozum.api.ad}`, cozum.api.id),
+            `kodbox-${routeId}-api.md`,
+            'text/markdown;charset=utf-8',
+          )
+        }
+      />
     </div>
   );
 }

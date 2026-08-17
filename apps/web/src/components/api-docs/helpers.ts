@@ -116,6 +116,16 @@ export function apiUcleriFiltrele(ucler: UcSatiri[], modulId: string, apiId: str
   return ucler.filter((u) => u.yol.includes(`/${apiId}/${modulId}`));
 }
 
+/**
+ * Bir dış API'nin döküman sayfası route id'si. Her yüzey AYRI sayfada yaşar:
+ *   - public → `<modulId>`            (örn. `/admin/api-dokumanlari/randevu`)
+ *   - diğer  → `<modulId>-<apiId>`    (örn. `/admin/api-dokumanlari/randevu-n8n`)
+ * `public` bilinçli olarak çıplak modül id'sini korur (geriye uyumlu link).
+ */
+export function apiRouteId(modulId: string, apiId: string): string {
+  return apiId === 'public' ? modulId : `${modulId}-${apiId}`;
+}
+
 /** application/json medya nesnesinden örneği çıkarır (example | examples.*.value). */
 export function ornekCikar(medya?: Record<string, OpenApiMedya>): unknown {
   const j = medya?.['application/json'];

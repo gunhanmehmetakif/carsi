@@ -16,7 +16,7 @@ import { BookText } from 'lucide-react';
 import { PageHeader } from '@/components/core/PageHeader';
 import { EmptyState } from '@/components/ui/empty-state';
 import { moduleManifests } from '@/lib/manifests';
-import { ModulKartListesi } from '@/components/api-docs';
+import { ApiKartListesi } from '@/components/api-docs';
 
 export default function AdminApiDokumanlariPage() {
   const apiliModuller = moduleManifests.filter((m) => (m.firmaModulApiler?.length ?? 0) > 0);
@@ -25,13 +25,13 @@ export default function AdminApiDokumanlariPage() {
     <div className="space-y-6">
       <PageHeader
         baslik="API Dokümanları"
-        aciklama="Entegratöre (firma web sitesi) açık modül API'leri. Bir modül seçerek tam sözleşmeyi görüntüleyin."
+        aciklama="Entegratöre açık dış API'ler. Her yüzey (web-formu / n8n otomasyon) ayrı belgelenir — birini seçin."
       />
 
       {apiliModuller.length === 0 ? (
         <EmptyState ikon={BookText} baslik="Dış API yok" aciklama="Henüz dış API ilan eden bir modül bulunmuyor." className="py-16" />
       ) : (
-        <ModulKartListesi moduller={apiliModuller} />
+        <ApiKartListesi moduller={apiliModuller} />
       )}
     </div>
   );

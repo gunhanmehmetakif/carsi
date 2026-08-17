@@ -9,10 +9,11 @@
  */
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { BookText, Globe, KeyRound, AlertCircle, ChevronRight, Copy, Check, ShieldCheck, Server, Download } from 'lucide-react';
+import { Globe, KeyRound, AlertCircle, ChevronRight, Copy, Check, ShieldCheck, Server, Download } from 'lucide-react';
 
 import { Skeleton } from '@/components/ui/skeleton';
-import type { ModuleManifest, ModulApiTanimi } from '@kodbox/module-contract';
+import type { ModulApiTanimi } from '@kodbox/module-contract';
+import { apiRouteId } from './helpers';
 import {
   API_BASE,
   SPEC_URL,
@@ -466,24 +467,43 @@ export function ApiBolumu({
   );
 }
 
-// ── Modül seçici (ana sayfa) ────────────────────────────────────────────────────
+// ── API seçici (ana sayfa) — her dış API AYRI kart/AYRI sayfa ────────────────────
 
-export function ModulKartListesi({ moduller }: { moduller: ModuleManifest[] }) {
+interface KartModul {
+  id: string;
+  ad: string;
+  firmaModulApiler?: ModulApiTanimi[];
+}
+
+/**
+ * Her modülün HER dış API'sini ayrı kart olarak listeler — örn. randevu → iki kart:
+ * "Public Randevu API" (`/admin/api-dokumanlari/randevu`) ve "n8n Otomasyon API"
+ * (`/admin/api-dokumanlari/randevu-n8n`). Yüzeyler ayrı sayfalarda yaşar.
+ */
+export function ApiKartListesi({ moduller }: { moduller: KartModul[] }) {
+  const girdiler = moduller.flatMap((m) =>
+    (m.firmaModulApiler ?? []).map((api) => ({ routeId: apiRouteId(m.id, api.id), modulAd: m.ad, api })),
+  );
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-      {moduller.map((modul) => {
-        const apiSayisi = modul.firmaModulApiler?.length ?? 0;
+      {girdiler.map((g) => {
+        const sunucu = !g.api.originDestekli;
         return (
           <Link
-            key={modul.id}
-            href={`/admin/api-dokumanlari/${modul.id}`}
+            key={g.routeId}
+            href={`/admin/api-dokumanlari/${g.routeId}`}
             className="group flex items-start gap-3 rounded-md border border-core-border bg-core-surface p-4 transition-colors hover:border-core-accent/40 hover:bg-core-surface-2"
           >
-            <BookText className="mt-0.5 h-5 w-5 shrink-0 text-core-accent-bright" />
+            {sunucu ? (
+              <Server className="mt-0.5 h-5 w-5 shrink-0 text-core-accent-bright" />
+            ) : (
+              <Globe className="mt-0.5 h-5 w-5 shrink-0 text-core-accent-bright" />
+            )}
             <div className="min-w-0 flex-1">
-              <p className="font-medium text-core-fg">{modul.ad}</p>
+              <p className="font-medium text-core-fg">{g.api.ad}</p>
               <p className="mt-0.5 text-sm text-core-muted">
-                {apiSayisi} dış API · {(modul.firmaModulApiler ?? []).map((a) => a.ad).join(', ')}
+                {g.modulAd}
+                {g.api.aciklama ? ` · ${g.api.aciklama}` : ''}
               </p>
             </div>
             <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-core-muted transition-transform group-hover:translate-x-0.5" />
