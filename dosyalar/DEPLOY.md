@@ -1,6 +1,8 @@
 # Kodbox — Altyapı & Dağıtım (DEPLOY.md)
 
-> Sürüm: 1.3 · Tarih: 2026-07-19 · Durum: Onay için taslak
+> Sürüm: 1.4 · Tarih: 2026-08-18 · Durum: Onay için taslak
+>
+> Revizyon 1.4: **Randevu n8n API — iç-ağ izolasyonu** (prd-randevu-n8n.md kararı, 2026-08-18). `/api/v1/n8n/*` yüzeyi halka açık Traefik router'ından çıkarıldı; yalnız Coolify **iç Docker ağından** erişilir (§5.1). Sebep: n8n güvenilir sunucu-sunucu yüzeyi PII döndürür; kod katmanı (`nk_` anahtarı + K1 yetkili-telefon + KVKK log) yerinde kalır, üstüne **ağ katmanı "dışarı erişemez" garantisi** eklenir. Uygulama katmanında IP ile "local" ayrımı **GÜVENSİZDİR** (`X-Forwarded-For` istemci-kontrollü + `main.ts`'te `trust proxy` yok → spoof edilebilir); bu yüzden kararı ağ katmanı verir, kod değil.
 >
 > Revizyon 1.3: **Randevu Modülü** (prd-randevu.md v1.6) senkronu — env tablosuna `TURNSTILE_SECRET_KEY` (api, secret) + `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (web, public) eklendi; PII envelope encryption kök anahtarı `KODBOX_KEK_V{n}` (+ `KODBOX_KEK_AKTIF_VERSIYON`) tabloya işlendi (§3). Deploy sırası notu: `hassasAlanlar` boot doğrulaması için `migrate deploy` app boot'undan ÖNCE (mevcut Dockerfile CMD zaten böyle).
 >
@@ -76,6 +78,7 @@ pnpm dev                        # turbo: api + web + worker watch
 | `SENTRY_DSN` | api/web | |
 | `APP_DOMAIN` (`kodbox.com.tr`) / `PANEL_HOST` (`my.kodbox.com.tr`) | hepsi | Host çözümleme |
 | `NEXT_PUBLIC_API_BASE` / `NEXT_PUBLIC_SOCKET_URL` / `NEXT_PUBLIC_R2_PUBLIC_BASE` | web | |
+| `NEXT_PUBLIC_N8N_API_BASE` | web | Randevu **n8n** API'sinin iç-ağ base URL'i (ör. `http://<api-servis-adı>:3001/api/v1`) — API dokümanları sayfasında n8n yüzeyi için gösterilir (§5.1). Sır değil (iç Docker adı). Boşsa doküman "yapılandırılmadı" uyarısı verir; public adrese düşmez |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | web | İstemci `PushManager.subscribe` için public anahtar (public — sır değil) |
 | `APP_BUILD_ID` | web | Sürüm/cache invalidation (FRONTEND.md §4.10) |
 
@@ -110,6 +113,38 @@ pnpm dev                        # turbo: api + web + worker watch
 > **Bildirim realtime notu (gelecek sağlamlaştırma):** `emitToUser`/`emitToTenant` bugünkü haliyle Socket.io'nun mevcut Redis adapter'ı üzerinden çalışır (tek `server.to(oda).emit()` çağrısı, adapter sayesinde tüm instance'lara yayılır); ancak yeni `user:{userId}` odasının da bu adapter altında doğru yayıldığı **ölçekte (çok-instance) doğrulanmalıdır**. Bu, v1'de mevcut tek-instance/az-instance desenin bir uzantısıdır — ayrı bir mimari değişiklik gerektirmez, yalnız ölçek büyüdüğünde regresyon testine konu edilecek bir kalemdir.
 
 - **Ölçek:** dikey (prd.md — 50-100 firma); yatay erken optimizasyon değil. Worker tek instance yeter (BullMQ kilitli işler).
+
+### 5.1 Randevu n8n API — iç-ağ izolasyonu (Rev. 1.4)
+
+**Bağlam:** n8n aynı VPS'te **ayrı Coolify projesi** (prd-randevu-n8n.md §0.1). `/api/v1/n8n/randevu/*` yüzeyi PII döndürür ve **halka açık olmamalıdır** — yalnız iç Docker ağından çağrılır. Bu, kapının **birincil** koruma katmanıdır; koddaki `N8nKeyGuard`/K1/KVKK-log savunma derinliğidir.
+
+> **Neden kod değil ağ?** API Traefik arkasında; uygulama "içeriden mi dışarıdan mı" geldiğini IP'ye bakarak **ayırt edemez** (iç ve dış trafik aynı proxy IP'siyle görünür). Üstelik IP okuması `X-Forwarded-For` header'ından yapılıyor ve `trust proxy` ayarlı değil → koda "sadece 127.0.0.1'e izin ver" yazmak, dışarıdan `X-Forwarded-For: 127.0.0.1` gönderen saldırgan için **sahte kilittir**. Bu yüzden kısıt Traefik/ağ katmanında verilir.
+
+**1. Ortak ağ.** `api` ve `n8n` servisleri aynı Coolify/Docker ağına bağlanır (Coolify → resource → *Connect to predefined network* / *Networks*).
+
+**2. n8n yönlendirmesi.** n8n'deki HTTP Request node'larının base URL'i `https://api.kodbox.com.tr/...` yerine **iç servis adı** olur:
+```
+http://<api-servis-adı>:3001/api/v1/n8n/randevu/...
+```
+(API iç portu — `apps/api/src/main.ts`: `API_PORT ?? 3001`. `<api-servis-adı>` Coolify'daki `api` resource'unun Docker container/DNS adıdır.)
+
+**3. Public router'da path bloğu (Traefik).** `api` resource'una, ana router'dan **daha yüksek öncelikli** bir deny-router eklenir (Coolify → `api` → *Custom Traefik Labels*):
+```
+traefik.http.routers.n8n-deny.rule=Host(`api.kodbox.com.tr`) && PathPrefix(`/api/v1/n8n`)
+traefik.http.routers.n8n-deny.priority=100
+traefik.http.routers.n8n-deny.entrypoints=https
+traefik.http.routers.n8n-deny.middlewares=n8n-deny-mw
+traefik.http.middlewares.n8n-deny-mw.ipallowlist.sourcerange=127.0.0.1/32
+```
+`ipAllowList` **gerçek TCP kaynak IP'sini** değerlendirir (XFF'i değil) → internetten gelen her istek **403**; iç Docker trafiği Traefik'e hiç uğramadığı için etkilenmez. (Traefik sürümüne göre etiket `ipallowlist` yerine `ipwhitelist` olabilir — Coolify'ın Traefik sürümüne göre doğrula.)
+Alternatif: ana router kuralını `... && !PathPrefix(`/api/v1/n8n`)` yapmak (public'te 404). Ancak Coolify auto-label'ı ezebileceğinden ek **deny-router** daha dayanıklıdır.
+
+**4. Doğrulama (deploy sonrası — şart).**
+- **Dışarıdan:** `curl -i https://api.kodbox.com.tr/api/v1/n8n/randevu/musait-gunler` → **403/404** (erişilemez olmalı).
+- **İçeriden** (n8n test workflow, iç URL): geçerli `nk_` anahtarıyla **200**, anahtarsız **401** → erişilebilir olmalı.
+- Bu iki test geçmeden kapı "kapandı" sayılmaz.
+
+**Not — mevcut `izinli_ipler`:** `randevu_n8n_key.izinli_ipler` app-level allowlist'i XFF-spoof'a açık olduğundan (yukarıdaki kutu) **birincil kontrol değildir**; birincil kontrol bu ağ izolasyonudur. XFF/`trust proxy` sağlamlaştırması ayrı bir kalem olarak durur (SECURITY.md kapsamı).
 
 ---
 

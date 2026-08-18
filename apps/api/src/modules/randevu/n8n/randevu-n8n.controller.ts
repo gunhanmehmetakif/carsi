@@ -6,6 +6,12 @@
  * erişim logu SERVİS katmanında uygulanır (yetkiliTelefonDogrula + n8nErisimLogu).
  *
  * API öneki: `/n8n/randevu` (global prefix `/api/v1` → `/api/v1/n8n/randevu/*`).
+ *
+ * DAĞITIM SÖZLEŞMESİ (DEPLOY.md §5.1): Bu yüzey HALKA AÇIK DEĞİLDİR. Traefik public
+ * router'ında `/api/v1/n8n` bloklanır; n8n API'ye YALNIZ iç Docker ağından ulaşır.
+ * Buradaki guard zinciri (nk_ anahtarı + K1 + KVKK log) savunma DERİNLİĞİDİR, tek
+ * kontrol değil — birincil kontrol ağ izolasyonudur. App katmanında IP ile "local"
+ * ayrımı yapMA: X-Forwarded-For istemci-kontrollü + `trust proxy` yok → spoof edilir.
  */
 import { Body, Controller, Delete, Get, Post, Query, Req, UseGuards } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiHeader, ApiResponse } from "@nestjs/swagger";

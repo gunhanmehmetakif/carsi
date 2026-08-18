@@ -15,7 +15,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import type { ModulApiTanimi } from '@kodbox/module-contract';
 import { apiRouteId } from './helpers';
 import {
-  API_BASE,
+  N8N_API_BASE,
+  apiBase,
   SPEC_URL,
   TURNSTILE_SITE_KEY,
   METOT_RENK,
@@ -136,6 +137,7 @@ function GovdeAlanlari({ sema }: { sema: OpenApiSema }) {
 
 function UcKarti({ uc }: { uc: UcSatiri }) {
   const [acik, setAcik] = useState(false);
+  const sunucu = uc.yol.includes('/n8n/'); // n8n = iç-ağ base (DEPLOY.md §5.1)
   const queryler = (uc.op.parameters ?? []).filter((p) => p.in === 'query');
   const govdeSema = govdeSemasi(uc.op);
   const govdeOrnek = ornekCikar(uc.op.requestBody?.content);
@@ -166,7 +168,7 @@ function UcKarti({ uc }: { uc: UcSatiri }) {
           <div className="space-y-1.5">
             <AltBaslik>İstek</AltBaslik>
             <code className="block break-all rounded-md border border-core-border bg-core-surface px-3 py-2 font-mono text-xs text-core-fg">
-              {uc.method.toUpperCase()} {API_BASE}{uc.yol}
+              {uc.method.toUpperCase()} {apiBase(sunucu)}{uc.yol}
             </code>
           </div>
 
@@ -261,7 +263,8 @@ function UcKarti({ uc }: { uc: UcSatiri }) {
 
 // ── Genel bilgiler (her iki yüzey için ORTAK: base URL + yanıt zarfları) ─────────
 
-export function GenelBilgiler() {
+export function GenelBilgiler({ sunucu = false }: { sunucu?: boolean }) {
+  const n8nAdresYok = sunucu && !N8N_API_BASE;
   return (
     <section className="space-y-4 rounded-md border border-core-border bg-core-surface p-5">
       <div className="flex items-center gap-2">
@@ -271,13 +274,31 @@ export function GenelBilgiler() {
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <AltBaslik>Base URL</AltBaslik>
+          <AltBaslik>Base URL{sunucu ? ' (iç ağ — n8n)' : ''}</AltBaslik>
           <code className="block break-all rounded-md border border-core-border bg-core-surface-2 px-3 py-2 font-mono text-xs text-core-fg">
-            {API_BASE}
+            {apiBase(sunucu)}
           </code>
-          <p className="text-sm text-core-muted">
-            Kimlik doğrulama her yüzey için aşağıda ayrı ayrı açıklanır (web-formu ve n8n farklı korunur).
-          </p>
+          {sunucu ? (
+            n8nAdresYok ? (
+              <div className="flex items-start gap-2 rounded-md border border-core-warn/30 bg-core-warn-soft p-3 text-sm text-core-warn">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>
+                  n8n iç-ağ adresi henüz yapılandırılmadı (<code className="font-mono text-xs">NEXT_PUBLIC_N8N_API_BASE</code>).
+                  Yukarıdaki değer yalnız biçim örneğidir — Coolify api servis adıyla değiştirilir (DEPLOY.md §5.1).
+                </span>
+              </div>
+            ) : (
+              <p className="text-sm text-core-muted">
+                <strong className="text-core-fg">Bu yüzey halka açık değildir.</strong> n8n, API&apos;ye yalnız
+                sunucunun iç ağından ulaşır; public <code className="font-mono text-xs text-core-fg">api.kodbox.com.tr</code>{' '}
+                üzerinden <code className="font-mono text-xs text-core-fg">/n8n/*</code> bloklanır (DEPLOY.md §5.1).
+              </p>
+            )
+          ) : (
+            <p className="text-sm text-core-muted">
+              Kimlik doğrulama her yüzey için aşağıda ayrı ayrı açıklanır (web-formu ve n8n farklı korunur).
+            </p>
+          )}
         </div>
         <div className="space-y-1.5">
           <AltBaslik>Yanıt zarfları</AltBaslik>
@@ -324,7 +345,8 @@ function ApiAuthOzeti({ api }: { api: ModulApiTanimi }) {
         {sunucu ? (
           <>
             <li><strong className="text-core-fg">Turnstile ve Origin YOK</strong> — güvenilir sunucu-sunucu yüzeyi (n8n tarayıcı değildir).</li>
-            <li>Firma isteğe bağlı bir <strong className="text-core-fg">IP allowlist</strong> tanımlayabilir; liste dışı IP → <code className="font-mono text-xs">403 IP_IZINSIZ</code>.</li>
+            <li><strong className="text-core-fg">Birincil koruma ağ izolasyonudur:</strong> bu yüzey halka açık değildir; yalnız sunucunun iç ağından erişilir (üstte Base URL).</li>
+            <li>(İkincil, opsiyonel) firma bir <strong className="text-core-fg">IP allowlist</strong> tanımlayabilir; liste dışı IP → <code className="font-mono text-xs">403 IP_IZINSIZ</code>.</li>
             <li>
               Hassas uçlarda (oluştur / iptal / ara / gün-blokla) istekte{' '}
               <code className="font-mono text-xs text-core-fg">talepEdenTelefon</code> zorunludur ve firmanın{' '}

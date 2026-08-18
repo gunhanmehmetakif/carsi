@@ -77,6 +77,25 @@ export const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? 'http://localhost:30
 export const SPEC_URL = `${API_BASE}/api-docs/public.json`;
 
 /**
+ * n8n (sunucu-sunucu) yüzeyinin base URL'i. DEPLOY.md §5.1: bu yüzey HALKA AÇIK
+ * DEĞİLDİR — n8n, API'ye yalnız Coolify iç Docker ağından ulaşır; public
+ * `api.kodbox.com.tr` üzerinden `/n8n/*` bloklanır. Değer dağıtıma özgüdür
+ * (Coolify api servis adı) → koda gömülmez, env'den gelir. BOŞSA public API_BASE'e
+ * DÜŞMEZ (yanlış/bloklu adres vermemek için) — `apiBase()` placeholder döner ve UI
+ * "yapılandırılmadı" uyarısı gösterir.
+ */
+export const N8N_API_BASE = process.env.NEXT_PUBLIC_N8N_API_BASE ?? '';
+
+/** Env verilmediğinde dokümanda gösterilen iç-adres iskeleti (yalnız biçim örneği). */
+export const N8N_API_BASE_PLACEHOLDER = 'http://<api-servis-adı>:3001/api/v1';
+
+/** Bir yüzeyin base URL'i: sunucu(n8n) → iç base (yoksa placeholder); değilse public. */
+export function apiBase(sunucu: boolean): string {
+  if (!sunucu) return API_BASE;
+  return N8N_API_BASE || N8N_API_BASE_PLACEHOLDER;
+}
+
+/**
  * Cloudflare Turnstile site key — platform geneli TEK site/secret çiftinin public
  * yarısı (DEPLOY.md §3; PRD-randevu Not #5). Public — sır değil; firma web sitesindeki
  * Turnstile widget'ına `data-sitekey` olarak gömülür. Boşsa henüz sağlanmamış demektir.
@@ -149,8 +168,9 @@ export function curlUret(uc: UcSatiri): string {
   const qs = queryler.length
     ? '?' + queryler.map((p) => `${p.name}=${encodeURIComponent(String(p.example ?? `<${p.name}>`))}`).join('&')
     : '';
-  const url = `${API_BASE}${uc.yol}${qs}`;
-  const anahtarOrnek = uc.yol.includes('/n8n/') ? 'nk_<FIRMA_N8N_ANAHTARI>' : '<FIRMA_API_ANAHTARI>';
+  const sunucu = uc.yol.includes('/n8n/');
+  const url = `${apiBase(sunucu)}${uc.yol}${qs}`;
+  const anahtarOrnek = sunucu ? 'nk_<FIRMA_N8N_ANAHTARI>' : '<FIRMA_API_ANAHTARI>';
   const satirlar = [`curl -X ${uc.method.toUpperCase()} "${url}" \\`, `  -H "X-Api-Key: ${anahtarOrnek}" \\`];
   if (uc.method !== 'get') {
     satirlar.push(`  -H "Content-Type: application/json" \\`);
@@ -179,13 +199,21 @@ export function markdownUret(spec: OpenApiSpec, ucler: UcSatiri[], baslik?: stri
   const s: string[] = [];
   s.push(`# ${baslik ?? spec.info?.title ?? 'Entegrasyon API'}`);
   if (spec.info?.version) s.push(`\n**Sürüm:** ${spec.info.version}`);
-  s.push(`\n**Base URL:** \`${API_BASE}\``);
+  s.push(`\n**Base URL:** \`${apiBase(n8nMi)}\``);
+  if (n8nMi) {
+    s.push(
+      '\n> **Erişim yalnız iç ağdan.** Bu yüzey halka açık değildir; n8n, Kodbox API\'sine ' +
+        'sunucunun iç ağından (Coolify Docker) ulaşır. Public adres (`api.kodbox.com.tr`) ' +
+        'üzerinden `/n8n/*` bloklanır (DEPLOY.md §5.1).',
+    );
+  }
 
   s.push('\n## Kimlik Doğrulama');
   if (n8nMi) {
     s.push('- `X-Api-Key: nk_<firma-n8n-anahtarı>` başlığı zorunludur (`Authorization: Bearer nk_<key>` de kabul edilir).');
     s.push('- **Turnstile ve Origin YOKTUR** — n8n güvenilir sunucu-sunucu yüzeyidir.');
-    s.push('- (Opsiyonel) firma bir **IP allowlist** tanımladıysa istek o IP\'lerden gelmelidir (aksi halde `403 IP_IZINSIZ`).');
+    s.push('- **Birincil koruma ağ izolasyonudur:** yüzey yalnız iç ağdan erişilir (yukarı bkz.).');
+    s.push('- (İkincil, opsiyonel) firma bir **IP allowlist** (`izinli_ipler`) tanımlayabilir; liste dışı IP → `403 IP_IZINSIZ`.');
     s.push('- **Hassas uçlarda (oluştur/iptal/ara/gün-blokla):** istekte `talepEdenTelefon` zorunludur ve firmanın **yetkili telefon** listesinde olmalıdır; değilse `403 YETKISIZ_TELEFON`. Bu erişimler KVKK için detaylı loglanır.');
     s.push('- Anahtar-başına dakikalık istek limiti uygulanır (aşımda `429 RATE_LIMIT`).');
   } else {

@@ -60,7 +60,7 @@ export default function AdminModulApiDokumanPage() {
         aciklama={`${cozum.modul.ad} modülü · entegratöre açık uçlar. İç panel API'si yer almaz.`}
       />
 
-      <GenelBilgiler />
+      <GenelBilgiler sunucu={!cozum.api.originDestekli} />
 
       <ApiBolumu
         api={cozum.api}
