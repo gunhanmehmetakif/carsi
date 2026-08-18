@@ -2755,7 +2755,7 @@ export class RandevuService {
   /** §7.2 KVKK erişim logu — her hassas n8n erişiminde kim/ne zaman/ne/hangi veri. */
   private async n8nErisimLogu(
     tenantId: string,
-    op: "ara" | "olustur" | "iptal" | "gun_blokla" | "gun_blok_kaldir",
+    op: "ara" | "olustur" | "iptal" | "gun_blokla" | "gun_blok_kaldir" | "rapor",
     yetkili: { hmac: string; ad: string | null },
     meta: Record<string, unknown>,
     ip: string | null,
@@ -2769,6 +2769,32 @@ export class RandevuService {
       // audit_log.newValue (JSON) = §7.2 "meta": kim (hmac+ad), ne (tip/sorgu),
       // hangi veri (donenKayitIdler+adet). Ham telefon YAZILMAZ — yalnız hmac.
       newValue: { yetkiliTelefonHmac: yetkili.hmac, yetkiliAd: yetkili.ad, ...meta },
+    });
+  }
+
+  /**
+   * Katalog okuması çağrı logu (Dengeli model, Rev 0.5). PII döndürmeyen yardımcı
+   * okumalarda (§5.8) "kim sordu" izini bırakır: `talepEdenTelefon` biçimini doğrular
+   * (422 `TELEFON_FORMAT`) ve hafif `randevu.n8n.katalog` logu yazar. Yetkili listesine
+   * BAKMAZ / REDDETMEZ — müşteri akışı da bu uçları kullanır (kurucu kararı 2026-08-18).
+   */
+  private async n8nKatalogErisim(
+    tenantId: string,
+    uc: string,
+    talepEdenTelefon: string,
+    ip: string | null,
+  ): Promise<void> {
+    const e164 = telefonNormalizeEt(talepEdenTelefon);
+    if (!e164) throw new AppError("TELEFON_FORMAT", "Geçersiz telefon numarası", undefined, 422);
+    const hmac = await this.crypto.hmacHesapla(tenantId, "randevu.kisi_telefon", e164);
+    await this.audit.log({
+      action: "randevu.n8n.katalog",
+      resourceType: "randevu",
+      actorUserId: null,
+      tenantId,
+      ip,
+      // Hafif iz — PII/veri dönmez; yalnız çağıran hmac + hangi uç. Ham telefon YAZILMAZ.
+      newValue: { cagiranHmac: hmac, uc },
     });
   }
 
@@ -2942,9 +2968,20 @@ export class RandevuService {
     return { toplam, sayfa, adet, randevular };
   }
 
-  /** §5.5 rapor (K1 muaf — PII yok). Özet KPI; ops. detay zaman serisi. */
-  async n8nRapor(tenantId: string, query: N8nRaporQuery) {
+  /**
+   * §5.5 rapor — Dengeli model (Rev 0.5): işletme KPI'sı → K1 (yetkili telefon)
+   * ZORUNLU + KVKK log. Yetkisiz numara 403 `YETKISIZ_TELEFON`. Özet KPI; ops. detay.
+   */
+  async n8nRapor(tenantId: string, query: N8nRaporQuery, ip: string | null) {
+    const yetkili = await this.yetkiliTelefonDogrula(tenantId, query.talepEdenTelefon);
     const ozet = await this.raporOzetHesapla(this.prisma.forTenant(tenantId), query.baslangic, query.bitis);
+    await this.n8nErisimLogu(
+      tenantId,
+      "rapor",
+      yetkili,
+      { baslangic: ozet.aralik.baslangic, bitis: ozet.aralik.bitis, detay: query.detay },
+      ip,
+    );
     if (!query.detay) return { donem: ozet.aralik, kpi: ozet.kpi };
     // detay: raporDetay forCurrentTenant kullanır → n8n tenantId'siyle ALS bağlamında sar.
     const detay = await runWithTenant(tenantId, () =>
@@ -2955,6 +2992,39 @@ export class RandevuService {
       }),
     );
     return { donem: ozet.aralik, kpi: ozet.kpi, detay };
+  }
+
+  // ── §5.8 katalog okumaları — çağrı telefonu zorunlu + hafif log (reddetmez) ──────
+  // Her biri: n8nKatalogErisim (doğrula+logla) → mevcut public okuma metodu.
+
+  async n8nMusaitGunler(tenantId: string, talepEdenTelefon: string, ip: string | null) {
+    await this.n8nKatalogErisim(tenantId, "musait-gunler", talepEdenTelefon, ip);
+    return this.publicMusaitGunler(tenantId);
+  }
+
+  async n8nMusaitSaatler(tenantId: string, tarih: string, talepEdenTelefon: string, ip: string | null) {
+    await this.n8nKatalogErisim(tenantId, "musait-saatler", talepEdenTelefon, ip);
+    return this.publicMusaitSaatler(tenantId, tarih);
+  }
+
+  async n8nSebepler(tenantId: string, dil: string | undefined, talepEdenTelefon: string, ip: string | null) {
+    await this.n8nKatalogErisim(tenantId, "sebepler", talepEdenTelefon, ip);
+    return this.publicSebepler(tenantId, dil);
+  }
+
+  async n8nCalisanlar(tenantId: string, talepEdenTelefon: string, ip: string | null) {
+    await this.n8nKatalogErisim(tenantId, "calisanlar", talepEdenTelefon, ip);
+    return this.publicCalisanlar(tenantId);
+  }
+
+  async n8nDiller(tenantId: string, talepEdenTelefon: string, ip: string | null) {
+    await this.n8nKatalogErisim(tenantId, "diller", talepEdenTelefon, ip);
+    return this.publicDiller(tenantId);
+  }
+
+  async n8nKvkkMetin(tenantId: string, dil: string | undefined, talepEdenTelefon: string, ip: string | null) {
+    await this.n8nKatalogErisim(tenantId, "kvkk-metin", talepEdenTelefon, ip);
+    return this.publicKvkkMetin(tenantId, dil);
   }
 
   /** §5.6 gün blokla (K1 + KVKK log) — blokla + o günün verisini döndür (Karar 3). */

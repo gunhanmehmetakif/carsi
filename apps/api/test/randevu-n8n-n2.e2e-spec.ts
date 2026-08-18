@@ -275,11 +275,41 @@ describe("Randevu n8n — N2 uçlar + guard + K1 + KVKK log", () => {
     });
   });
 
-  describe("rapor (§5.5) — K1 muaf, PII yok", () => {
-    it("özet KPI döner", async () => {
-      const r = await svc.n8nRapor(tenantId, { detay: false });
+  describe("rapor (§5.5) — K1 + KVKK log (Dengeli model Rev 0.5)", () => {
+    it("yetkili numarayla özet KPI döner + randevu.n8n.rapor logu yazılır", async () => {
+      const r = await svc.n8nRapor(tenantId, { talepEdenTelefon: YETKILI_E164, detay: false }, null);
       expect(r.kpi).toHaveProperty("toplam");
       expect(r.kpi).toHaveProperty("iptal");
+      const log = await admin.auditLog.findFirst({
+        where: { tenantId, action: "randevu.n8n.rapor" },
+        orderBy: { createdAt: "desc" },
+      });
+      expect((log!.newValue as Record<string, unknown>).yetkiliTelefonHmac).toBeTruthy();
+    });
+    it("yetkisiz numara → 403 YETKISIZ_TELEFON", async () => {
+      await expect(
+        svc.n8nRapor(tenantId, { talepEdenTelefon: YETKISIZ, detay: false }, null),
+      ).rejects.toMatchObject({ code: "YETKISIZ_TELEFON" });
+    });
+  });
+
+  describe("katalog okumaları (§5.8) — Dengeli: çağrı telefonu zorunlu + log, reddetmez", () => {
+    it("yetkili numarayla müsait-günler döner + randevu.n8n.katalog logu yazılır", async () => {
+      const r = await svc.n8nMusaitGunler(tenantId, YETKILI_E164, null);
+      expect(Array.isArray(r.gunler)).toBe(true);
+      const log = await admin.auditLog.findFirst({
+        where: { tenantId, action: "randevu.n8n.katalog" },
+        orderBy: { createdAt: "desc" },
+      });
+      expect((log!.newValue as Record<string, unknown>).cagiranHmac).toBeTruthy();
+      expect((log!.newValue as Record<string, unknown>).uc).toBe("musait-gunler");
+    });
+    it("YETKİSİZ (müşteri) numara da katalog okuyabilir — 403 ATMAZ", async () => {
+      await expect(svc.n8nSebepler(tenantId, "tr", MUSTERI_A, null)).resolves.toBeDefined();
+      await expect(svc.n8nDiller(tenantId, MUSTERI_A, null)).resolves.toBeDefined();
+    });
+    it("geçersiz telefon biçimi → 422 TELEFON_FORMAT", async () => {
+      await expect(svc.n8nMusaitGunler(tenantId, "abc", null)).rejects.toMatchObject({ code: "TELEFON_FORMAT" });
     });
   });
 });

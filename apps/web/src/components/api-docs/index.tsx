@@ -348,10 +348,16 @@ function ApiAuthOzeti({ api }: { api: ModulApiTanimi }) {
             <li><strong className="text-core-fg">Birincil koruma ağ izolasyonudur:</strong> bu yüzey halka açık değildir; yalnız sunucunun iç ağından erişilir (üstte Base URL).</li>
             <li>(İkincil, opsiyonel) firma bir <strong className="text-core-fg">IP allowlist</strong> tanımlayabilir; liste dışı IP → <code className="font-mono text-xs">403 IP_IZINSIZ</code>.</li>
             <li>
-              Hassas uçlarda (oluştur / iptal / ara / gün-blokla) istekte{' '}
+              Hassas uçlarda (oluştur / iptal / ara / gün-blokla / <strong className="text-core-fg">rapor</strong>) istekte{' '}
               <code className="font-mono text-xs text-core-fg">talepEdenTelefon</code> zorunludur ve firmanın{' '}
               <strong className="text-core-fg">yetkili telefon</strong> listesinde bulunmalıdır; değilse{' '}
               <code className="font-mono text-xs">403 YETKISIZ_TELEFON</code>. Bu erişimler KVKK için detaylı loglanır.
+            </li>
+            <li>
+              Katalog okumalarında (müsait gün/saat, sebep, çalışan, dil, kvkk-metin) da{' '}
+              <code className="font-mono text-xs text-core-fg">talepEdenTelefon</code> zorunludur ve{' '}
+              <strong className="text-core-fg">her çağrı loglanır</strong>; ancak PII dönmediğinden yetkisiz numara{' '}
+              <strong className="text-core-fg">reddedilmez</strong> (müşteri akışı da kullanır).
             </li>
             <li>Anahtar başına dakikalık istek limiti uygulanır.</li>
           </>

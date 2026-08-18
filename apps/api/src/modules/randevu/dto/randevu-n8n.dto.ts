@@ -46,8 +46,13 @@ export const N8nAraQuerySchema = z.object({
 });
 export type N8nAraQuery = z.infer<typeof N8nAraQuerySchema>;
 
-/** §5.5 GET /rapor — 2 tarih aralıklı özet (K1 muaf; PII yok). */
+/**
+ * §5.5 GET /rapor — 2 tarih aralıklı özet. Dengeli model (Rev 0.5): rapor işletme
+ * KPI'sı olduğundan K1 (yetkili telefon) ZORUNLU + KVKK log. `talepEdenTelefon`
+ * yetkili listede yoksa 403.
+ */
 export const N8nRaporQuerySchema = z.object({
+  talepEdenTelefon: z.string().min(1, "Çağrı telefonu zorunludur").max(20),
   baslangic: z.string().regex(TARIH_REGEX).optional(),
   bitis: z.string().regex(TARIH_REGEX).optional(),
   detay: z.coerce.boolean().optional().default(false),
@@ -70,11 +75,28 @@ export const N8nGunBlokKaldirQuerySchema = z.object({
 });
 export type N8nGunBlokKaldirQuery = z.infer<typeof N8nGunBlokKaldirQuerySchema>;
 
-/** §5.8 opsiyonel yardımcı okumalar — dil parametresi (public ile aynı). */
-export const N8nDilQuerySchema = z.object({ dil: z.string().max(5).optional() });
+/**
+ * §5.8 yardımcı okumalar — Dengeli model (Rev 0.5): PII döndürmezler ama her
+ * çağrıda `talepEdenTelefon` ZORUNLUDUR ve loglanır (kim sorduğu iz bırakır).
+ * Katalog okumalarıdır → yetkili listesinde OLMASA da REDDEDİLMEZ (müşteri akışı
+ * kendi randevusunu alırken bu uçları kullanır); yalnız hafif çağrı logu yazılır.
+ */
+
+/** Yalnız çağrı telefonu isteyen okumalar (musait-gunler, calisanlar, diller). */
+export const N8nCagiranQuerySchema = z.object({
+  talepEdenTelefon: z.string().min(1, "Çağrı telefonu zorunludur").max(20),
+});
+export type N8nCagiranQuery = z.infer<typeof N8nCagiranQuerySchema>;
+
+/** dil + çağrı telefonu (sebepler, kvkk-metin). */
+export const N8nDilQuerySchema = z.object({
+  talepEdenTelefon: z.string().min(1, "Çağrı telefonu zorunludur").max(20),
+  dil: z.string().max(5).optional(),
+});
 export type N8nDilQuery = z.infer<typeof N8nDilQuerySchema>;
 
 export const N8nMusaitSaatlerQuerySchema = z.object({
+  talepEdenTelefon: z.string().min(1, "Çağrı telefonu zorunludur").max(20),
   tarih: z.string().regex(TARIH_REGEX, "YYYY-MM-DD formatında olmalı"),
   dil: z.string().max(5).optional(),
 });

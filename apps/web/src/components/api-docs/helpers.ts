@@ -214,7 +214,8 @@ export function markdownUret(spec: OpenApiSpec, ucler: UcSatiri[], baslik?: stri
     s.push('- **Turnstile ve Origin YOKTUR** — n8n güvenilir sunucu-sunucu yüzeyidir.');
     s.push('- **Birincil koruma ağ izolasyonudur:** yüzey yalnız iç ağdan erişilir (yukarı bkz.).');
     s.push('- (İkincil, opsiyonel) firma bir **IP allowlist** (`izinli_ipler`) tanımlayabilir; liste dışı IP → `403 IP_IZINSIZ`.');
-    s.push('- **Hassas uçlarda (oluştur/iptal/ara/gün-blokla):** istekte `talepEdenTelefon` zorunludur ve firmanın **yetkili telefon** listesinde olmalıdır; değilse `403 YETKISIZ_TELEFON`. Bu erişimler KVKK için detaylı loglanır.');
+    s.push('- **Hassas uçlarda (oluştur/iptal/ara/gün-blokla/rapor):** istekte `talepEdenTelefon` zorunludur ve firmanın **yetkili telefon** listesinde olmalıdır; değilse `403 YETKISIZ_TELEFON`. Bu erişimler KVKK için detaylı loglanır.');
+    s.push('- **Katalog okumalarında (müsait gün/saat, sebep, çalışan, dil, kvkk-metin):** `talepEdenTelefon` yine zorunludur ve her çağrı loglanır; ancak PII dönmediğinden yetkisiz numara **reddedilmez** (müşteri akışı da bu uçları kullanır).');
     s.push('- Anahtar-başına dakikalık istek limiti uygulanır (aşımda `429 RATE_LIMIT`).');
   } else {
     s.push('- `X-Api-Key: <firma-anahtarı>` başlığı zorunludur (`Authorization: Bearer <key>` de kabul edilir).');
