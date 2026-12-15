@@ -77,6 +77,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @carsi/api prisma:generate
+      - name: Paylaşılan paketleri derle (capability dist)
+        run: pnpm --filter @carsi/capability build
 
       - name: Postgres rollerini kur (db/init/00-init.sql)
         env:
