@@ -88,6 +88,9 @@ jobs:
       - name: Migrationları uygula (app rolü)
         run: pnpm --filter @carsi/api migrate:deploy
 
+      - name: Modül ve şablon seed'i
+        run: pnpm --filter @carsi/api seed
+
       - name: Şifreleme anahtarı üret (KEK — CI'ya özel, kalıcı değil)
         run: echo "CARSI_KEK_V1=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
 
