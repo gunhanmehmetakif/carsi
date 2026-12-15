@@ -30,7 +30,7 @@ jobs:
       - run: pnpm --filter @carsi/api prisma:generate
       - name: Typecheck (tüm paketler)
         run: pnpm typecheck
-      - name: HassasAlan migration taraması (SECURITY §13 — v1: şifreli kolon sözleşmesi)
+      - name: "HassasAlan migration taraması (SECURITY §13 — v1: şifreli kolon sözleşmesi)"
         run: pnpm --filter @carsi/api check:hassas-alan
       - name: Build
         run: pnpm build
