@@ -1,4 +1,4 @@
-// Kodbox — Prisma şeması (ÇEKİRDEK tablolar; SCHEMA.md §1-3).
+// Çarşı — Prisma şeması (ÇEKİRDEK tablolar; SCHEMA.md §1-3).
 // Modül tabloları (qr_*, duyuru) Faz 0 kapsamı DIŞI — burada YOK.
 // Rezerve sözcükler: `user`, `grant` → PascalCase model + @@map (SCHEMA.md §0.0).
 // RLS politikaları Prisma migration'ıyla GELMEZ → ayrı raw SQL migration

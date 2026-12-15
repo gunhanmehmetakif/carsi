@@ -7,21 +7,21 @@
  * çekilip Zustand snapshot'ta tutulur.
  *
  * - abilities=['*']  → platform_admin; can() her zaman true
- * - anyMatch(@kodbox/capability) → joker ("qr.urun.*") destekli karşılaştırma
+ * - anyMatch(@carsi/capability) → joker ("qr.urun.*") destekli karşılaştırma
  * - Yetkisiz öğe display:none ile değil, DOM'a hiç basılmayarak gizlenir
  *
  * MODÜL DURUMU (MODULE-STANDARD §1.4): Dondurulmuş modül salt-okunurdur — o modülün
  * YAZMA capability'leri burada da `false` döner, böylece yazma butonu/sayfası hiç
  * basılmaz. Bu bir güvenlik katmanı DEĞİL, tutarlılık katmanıdır: son söz sunucundur
  * (403). Gizli/silindi modüller zaten `abilities` listesine hiç girmez (sunucu düşürür).
- * Okuma/yazma ayrımı `@kodbox/capability`de tek yerde durur → API ile drift olmaz.
+ * Okuma/yazma ayrımı `@carsi/capability`de tek yerde durur → API ile drift olmaz.
  */
 import {
   anyMatch,
   visibleFor,
   modulIdOf,
   yazmaCapabilityMi,
-} from '@kodbox/capability';
+} from '@carsi/capability';
 import { useAuthStore } from './store';
 
 export interface AbilityHandle {

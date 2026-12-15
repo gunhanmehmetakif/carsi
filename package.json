@@ -1,8 +1,8 @@
 {
-  "name": "kodbox",
+  "name": "carsi",
   "version": "0.0.0",
   "private": true,
-  "description": "Kodbox — Çok-Kiracılı Modüler B2B SaaS Platformu (monorepo)",
+  "description": "Çarşı — Çok-Kiracılı Modüler B2B SaaS Platformu (monorepo)",
   "engines": {
     "node": ">=20 <23"
   },

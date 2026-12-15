@@ -11,7 +11,7 @@
  * jenerik `ModulNabizSayfasi` KULLANMAZ — ama `anaSayfa` yine ilan edilir (sidebar
  * grup başlığı bu yola gider) ve `sayfalar[]` içinde tekrarlanmaz.
  */
-import type { ModuleManifest } from '@kodbox/module-contract';
+import type { ModuleManifest } from '@carsi/module-contract';
 
 export const randevuManifest: ModuleManifest = {
   id: 'randevu',

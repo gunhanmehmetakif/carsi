@@ -12,7 +12,7 @@ import {
   setAccessToken as setTokenInClient,
   subscribeAccessToken,
 } from './api/token';
-import type { UserRol } from '@kodbox/shared-types';
+import type { UserRol } from '@carsi/shared-types';
 
 // BUILD-CONTRACT §2 CurrentUser tipi (web kısmı — eposta + ad ek alanlar)
 export interface CurrentUser {

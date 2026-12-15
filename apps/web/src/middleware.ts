@@ -29,7 +29,7 @@ export function middleware(req: NextRequest): NextResponse {
   if (host.kind === "guest") {
     const res = NextResponse.next();
     const slug = slugFromGuestPath(pathname);
-    if (slug) res.headers.set("x-kodbox-tenant-slug", slug);
+    if (slug) res.headers.set("x-carsi-tenant-slug", slug);
     return res;
   }
 

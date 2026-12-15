@@ -79,7 +79,7 @@ export const SPEC_URL = `${API_BASE}/api-docs/public.json`;
 /**
  * n8n (sunucu-sunucu) yüzeyinin base URL'i. DEPLOY.md §5.1: bu yüzey HALKA AÇIK
  * DEĞİLDİR — n8n, API'ye yalnız Coolify iç Docker ağından ulaşır; public
- * `api.kodbox.com.tr` üzerinden `/n8n/*` bloklanır. Değer dağıtıma özgüdür
+ * `api.example.com` üzerinden `/n8n/*` bloklanır. Değer dağıtıma özgüdür
  * (Coolify api servis adı) → koda gömülmez, env'den gelir. BOŞSA public API_BASE'e
  * DÜŞMEZ (yanlış/bloklu adres vermemek için) — `apiBase()` placeholder döner ve UI
  * "yapılandırılmadı" uyarısı gösterir.
@@ -202,8 +202,8 @@ export function markdownUret(spec: OpenApiSpec, ucler: UcSatiri[], baslik?: stri
   s.push(`\n**Base URL:** \`${apiBase(n8nMi)}\``);
   if (n8nMi) {
     s.push(
-      '\n> **Erişim yalnız iç ağdan.** Bu yüzey halka açık değildir; n8n, Kodbox API\'sine ' +
-        'sunucunun iç ağından (Coolify Docker) ulaşır. Public adres (`api.kodbox.com.tr`) ' +
+      '\n> **Erişim yalnız iç ağdan.** Bu yüzey halka açık değildir; n8n, Çarşı API\'sine ' +
+        'sunucunun iç ağından (Coolify Docker) ulaşır. Public adres (`api.example.com`) ' +
         'üzerinden `/n8n/*` bloklanır (DEPLOY.md §5.1).',
     );
   }

@@ -1,5 +1,5 @@
 /**
- * @kodbox/capability — Capability formatı ve yetki eşleşme motoru.
+ * @carsi/capability — Capability formatı ve yetki eşleşme motoru.
  *
  * Capability formatı: `<modül>.<kaynak>.<aksiyon>` (SCHEMA.md §2.5)
  * Örn: `qr.urun.olustur`, `qr.garson_cagri.*`, `duyuru.duyuru.sil`

@@ -50,7 +50,7 @@ import { Badge } from '@/components/ui/badge';
 import { ayarlarApi } from '@/lib/api/endpoints';
 import { ApiRequestError } from '@/lib/api/client';
 import { queryKeys } from '@/lib/query/keys';
-import type { EmailTemplateDto } from '@kodbox/shared-types';
+import type { EmailTemplateDto } from '@carsi/shared-types';
 
 // ── Zod şeması ────────────────────────────────────────────────────────────────
 
@@ -64,9 +64,9 @@ type SablonForm = z.infer<typeof sablonSchema>;
 // ── Önizleme placeholder değiştirme ──────────────────────────────────────────
 
 const ORNEK_DEGERLER: Record<string, string> = {
-  '{{ad}}': 'Mehmet Akif',
+  '{{ad}}': 'Ayşe Yılmaz',
   '{{eposta}}': 'mehmet@ornek.com',
-  '{{link}}': 'https://my.kodbox.com.tr/ornek',
+  '{{link}}': 'https://my.example.com/ornek',
   '{{token}}': 'ABC123XYZ',
   '{{firma}}': 'Örnek Firma A.Ş.',
   '{{tarih}}': new Date().toLocaleDateString('tr-TR'),

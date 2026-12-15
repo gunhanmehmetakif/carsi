@@ -1,5 +1,5 @@
 /**
- * @kodbox/module-contract
+ * @carsi/module-contract
  *
  * Modül manifest TİPİ — MODULE-STANDARD.md §3.2 şablonundaki şeklin TypeScript
  * karşılığı. Bu paket SADECE sözleşmeyi (tip) tanımlar; Faz 0'da hiçbir modül
@@ -75,7 +75,7 @@ export interface ModuleSidebar {
  * Modül misafir yüzeyi sunmuyorsa manifest'te `misafirYuzey: null`.
  */
 export interface ModuleMisafirYuzey {
-  /** Misafir yol öneki, örn. "/menu" → qr.kodbox.com.tr/{slug}/menu/... */
+  /** Misafir yol öneki, örn. "/menu" → qr.example.com/{slug}/menu/... */
   yolOneki: string;
   /** Public (misafire açık) veri kümeleri, örn. ["menu", "kategori", "urun"]. */
   publicVeri: string[];

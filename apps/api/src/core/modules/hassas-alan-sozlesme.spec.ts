@@ -10,7 +10,7 @@
  * aittir; burada yalnız isim konvansiyonu + tablo tutarlılığı test edilir.
  */
 import { registeredModules } from "./registered-modules";
-import type { HassasAlan } from "@kodbox/module-contract";
+import type { HassasAlan } from "@carsi/module-contract";
 
 /** validateHassasAlanKonvansiyonu()'nun kuralı — tek alan için. Geçerse null. */
 function konvansiyonIhlali(

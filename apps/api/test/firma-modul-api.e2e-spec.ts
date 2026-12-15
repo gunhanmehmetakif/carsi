@@ -26,7 +26,7 @@ import { RandevuApiProvider } from "../src/modules/randevu/randevu-api.provider"
 import { FirmaModulApiService } from "../src/core/platform/firmalar/firma-modul-api.service";
 import { registeredModules } from "../src/core/modules/registered-modules";
 import { ModulApiOriginlerSchema } from "../src/core/platform/firmalar/dto/firmalar.zod";
-import type { ModulApiProvider } from "@kodbox/module-contract";
+import type { ModulApiProvider } from "@carsi/module-contract";
 import type { ModulesRegistryService } from "../src/core/modules/modules-registry.service";
 
 const SLUG = "__firma_modul_api__";

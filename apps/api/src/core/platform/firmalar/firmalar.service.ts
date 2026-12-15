@@ -771,7 +771,7 @@ export class FirmalarService {
       },
     });
 
-    const webBase = process.env.WEB_BASE_URL ?? "https://my.kodbox.com.tr";
+    const webBase = process.env.WEB_BASE_URL ?? "http://localhost:3000";
     const kurulumLinki = `${webBase}/kurulum/${hamToken}`;
 
     await this.auditService.log({
@@ -928,7 +928,7 @@ export class FirmalarService {
       isRlsBypass: true,
     });
 
-    const webBase = process.env.WEB_BASE_URL ?? "https://my.kodbox.com.tr";
+    const webBase = process.env.WEB_BASE_URL ?? "http://localhost:3000";
     this.logger.log(
       `Davet linki yenilendi (platform): userId=${userId} tenant=${id}`,
     );

@@ -29,7 +29,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog } from "@/components/core/ConfirmDialog";
 import { EmptyState } from "@/components/ui/empty-state";
-import type { OturumDto } from "@kodbox/shared-types";
+import type { OturumDto } from "@carsi/shared-types";
 
 // ── Yardımcılar ────────────────────────────────────────────────────────────────
 

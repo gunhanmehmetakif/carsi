@@ -1,7 +1,7 @@
 -- 0012_tenant_dek — Firma bazlı veri şifreleme anahtarı (DEK) — SECURITY.md §13.
 --
 -- Envelope encryption'ın "zarf" katmanı:
---   KEK (env: KODBOX_KEK_V<n>, DB'de ASLA yok)  --sarar-->  DEK (firma başına rastgele 32 byte)
+--   KEK (env: CARSI_KEK_V<n>, DB'de ASLA yok)  --sarar-->  DEK (firma başına rastgele 32 byte)
 --   DEK  --şifreler-->  PII kolonları (*_sifreli) ve HKDF ile türetilen blind index (*_hmac)
 --
 -- Tehdit modeli: DB'ye erişen (dump/yedek/replica/DBA) yalnız `dek_sifreli`'yi görür;

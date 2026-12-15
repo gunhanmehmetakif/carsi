@@ -111,7 +111,7 @@ export default function FirmaDetayLayout({
                       : 'Pasif'}
                 </Badge>
               </div>
-              <p className="font-mono text-sm text-core-muted">qr.kodbox.com.tr/{firmaData.slug}</p>
+              <p className="font-mono text-sm text-core-muted">qr.example.com/{firmaData.slug}</p>
             </div>
           </>
         ) : null}

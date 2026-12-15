@@ -5,8 +5,8 @@
  *   - randevu_n8n_key         (süper admin yönetir; app rolü görmez)
  *
  * GERÇEK Postgres ile çalışır (mock değil):
- *   - base  (DATABASE_URL)        → RLS'e tabi app rolü (kodbox_app)
- *   - admin (DATABASE_URL_ADMIN)  → BYPASSRLS rolü (kodbox_admin)
+ *   - base  (DATABASE_URL)        → RLS'e tabi app rolü (carsi_app)
+ *   - admin (DATABASE_URL_ADMIN)  → BYPASSRLS rolü (carsi_admin)
  *
  * KK-N0.1: yetkili_telefon fail-closed (tenant A ↮ B).
  * KK-N0.2: n8n key yalnız bypass (prisma.admin) ile okunur; app rolü göremez +

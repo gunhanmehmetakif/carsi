@@ -25,7 +25,7 @@ import { RealtimeService } from "../../core/realtime/realtime.service";
 import { FilesService } from "../../core/files/files.service";
 import { NotificationService } from "../../core/notifications/notification.service";
 import { KotaService } from "../../core/kota/kota.service";
-import { anyMatch } from "@kodbox/capability";
+import { anyMatch } from "@carsi/capability";
 import {
   notFound,
   conflict,
@@ -424,7 +424,7 @@ export class QrMenuService implements OnModuleInit, OnModuleDestroy {
   // ─────────────────────────────────────────────────────────────────────────
 
   private misafirUrl(slug: string, masaKodu: string): string {
-    const appDomain = process.env.APP_DOMAIN ?? "kodbox.com.tr";
+    const appDomain = process.env.APP_DOMAIN ?? "example.com";
     // Path-based misafir yüzeyi: tek proxy'li subdomain + firma slug'ı path'te.
     return `https://qr.${appDomain}/${slug}/menu/${masaKodu}`;
   }
@@ -770,7 +770,7 @@ export class QrMenuService implements OnModuleInit, OnModuleDestroy {
 
   /** Host header'dan slug çıkar; APP_DOMAIN env'den. */
   private slugFromHost(host: string): string | null {
-    const appDomain = process.env.APP_DOMAIN ?? "kodbox.com.tr";
+    const appDomain = process.env.APP_DOMAIN ?? "example.com";
     const hostWithoutPort = host.split(":")[0];
     const suffix = `.${appDomain}`;
     if (!hostWithoutPort.endsWith(suffix)) return null;
@@ -778,7 +778,7 @@ export class QrMenuService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Misafir tenant slug çözümü — `x-kodbox-tenant-slug` header'ı (veya
+   * Misafir tenant slug çözümü — `x-carsi-tenant-slug` header'ı (veya
    * `?slug=`) verilmişse ÖNCELİKLİDİR; yoksa Host header'ından çözülür.
    * Web tarafı, misafir menü fetch'lerini sabit bir API domain'ine yaptığı
    * için Host header her zaman gerçek tenant subdomain'ini yansıtmaz —
@@ -792,7 +792,7 @@ export class QrMenuService implements OnModuleInit, OnModuleDestroy {
 
   /**
    * Yayınlanmış menüyü döndürür (misafir — auth yok).
-   * Host'tan (veya `x-kodbox-tenant-slug` header/`?slug=` override'ından)
+   * Host'tan (veya `x-carsi-tenant-slug` header/`?slug=` override'ından)
    * tenant çözülür; forTenant ile RLS korumalı okuma.
    * DuyuruGate ile aktif duyurular eklenir (cross-module kapı).
    */
@@ -889,7 +889,7 @@ export class QrMenuService implements OnModuleInit, OnModuleDestroy {
 
   /**
    * Misafir garson çağırır (auth yok).
-   * Host'tan (veya `x-kodbox-tenant-slug` header/`?slug=` override'ından)
+   * Host'tan (veya `x-carsi-tenant-slug` header/`?slug=` override'ından)
    * tenant çözülür. Entitlement kontrolü + Redis cooldown (masa başına ~60sn)
    * + realtime.
    */

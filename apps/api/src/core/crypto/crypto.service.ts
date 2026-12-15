@@ -191,7 +191,7 @@ export class CryptoService {
   ): Promise<string> {
     const dek = await this.dekAl(tenantId);
     const subkey = Buffer.from(
-      hkdfSync("sha256", dek, Buffer.alloc(0), `kodbox:hmac:${amac}`, 32),
+      hkdfSync("sha256", dek, Buffer.alloc(0), `carsi:hmac:${amac}`, 32),
     );
     return createHmac("sha256", subkey).update(duzMetin, "utf8").digest("hex");
   }

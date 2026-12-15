@@ -125,7 +125,7 @@ function KurtarmaKodlari({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'kodbox-2fa-kurtarma-kodlari.txt';
+    a.download = 'carsi-2fa-kurtarma-kodlari.txt';
     a.click();
     URL.revokeObjectURL(url);
   }

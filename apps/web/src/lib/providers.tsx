@@ -59,7 +59,7 @@ function ThemeProvider({ children }: { children: ReactNode }) {
 
   // İlk yüklemede localStorage veya sistem tercihi
   useEffect(() => {
-    const saved = localStorage.getItem('kodbox-theme') as
+    const saved = localStorage.getItem('carsi-theme') as
       | 'light'
       | 'dark'
       | null;
@@ -76,7 +76,7 @@ function ThemeProvider({ children }: { children: ReactNode }) {
   // Tema değişince <html> attribute'u güncelle + localStorage'a yaz
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('kodbox-theme', theme);
+    localStorage.setItem('carsi-theme', theme);
   }, [theme]);
 
   return <>{children}</>;

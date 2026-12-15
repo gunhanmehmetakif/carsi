@@ -76,7 +76,7 @@ import type {
   ModulGunlukKaydiDto,
   ModulApiTanimiDto,
   ModulApiDurumDto,
-} from '@kodbox/shared-types';
+} from '@carsi/shared-types';
 
 type ModulApiKarti = ModulApiTanimiDto & ModulApiDurumDto;
 

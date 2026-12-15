@@ -17,7 +17,7 @@
  * (fail-closed, §1.4: son söz API'nin). Kart bazlı ince gizleme istemcide.
  */
 import { Inject, Injectable } from "@nestjs/common";
-import type { ModulNabizDto, ModulNabizProvider } from "@kodbox/module-contract";
+import type { ModulNabizDto, ModulNabizProvider } from "@carsi/module-contract";
 import { AbilityService } from "../../../common/ability.service";
 import { forbidden } from "../../../common/errors";
 import type { CurrentUser } from "../../../common/decorators/current-user.decorator";

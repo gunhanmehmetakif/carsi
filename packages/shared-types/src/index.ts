@@ -1,5 +1,5 @@
 /**
- * @kodbox/shared-types — ortak TS sözleşmesi.
+ * @carsi/shared-types — ortak TS sözleşmesi.
  * API yanıt zarfı + enum'lar + çekirdek endpoint DTO tipleri (BACKEND.md §5.5).
  * Faz 0: yalnızca TİP sözleşmesi; controller/handler bu pakette yoktur.
  */

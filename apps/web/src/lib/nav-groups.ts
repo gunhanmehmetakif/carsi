@@ -34,7 +34,7 @@ import { moduleManifests } from '@/lib/manifests';
 import { ikonuCoz } from '@/lib/icon-map';
 import { gorunurMu } from '@/lib/ability';
 import { useNavBadges } from '@/lib/nav-badges';
-import type { ModuleManifest } from '@kodbox/module-contract';
+import type { ModuleManifest } from '@carsi/module-contract';
 
 export type SidebarVaryant = 'platform' | 'tenant';
 

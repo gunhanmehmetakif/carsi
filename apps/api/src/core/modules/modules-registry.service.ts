@@ -1,6 +1,6 @@
 import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
-import { anyMatch } from "@kodbox/capability";
+import { anyMatch } from "@carsi/capability";
 import { PrismaService } from "../prisma/prisma.service";
 import { AuditService } from "../../common/audit.service";
 import { type ModuleManifest, registeredModules } from "./registered-modules";

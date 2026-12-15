@@ -33,7 +33,7 @@ import { NotificationBell } from './NotificationBell';
 import { useAuthStore } from '@/lib/store';
 import { logout } from '@/lib/auth/session';
 import { cn } from '@/lib/utils';
-import type { UserRol } from '@kodbox/shared-types';
+import type { UserRol } from '@carsi/shared-types';
 
 // ── Breadcrumb ────────────────────────────────────────────────────────────────
 

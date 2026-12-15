@@ -3,7 +3,7 @@
  * address, phone, website, rating, reviews, gps_coordinates). Bu bilgiler işletmenin
  * kendi web sitesinin ana sayfasından best-effort regex ile çıkarılır.
  *
- * Regex mantığı eski bul.kodbox.com.tr n8n workflow'unun ("Sosyal Medya Bulucu1"
+ * Regex mantığı eski müşteri bulucu n8n workflow'unun ("Sosyal Medya Bulucu1"
  * node'u) `href`-tabanlı yaklaşımından portlanmıştır: gövde metninde herhangi bir
  * URL değil, YALNIZ `href="..."` içindeki linkler eşleştirilir — CDN/paylaş-butonu
  * gibi yanlış pozitifleri eler (örn. facebook "Paylaş" butonu linki facebook.com
@@ -128,7 +128,7 @@ async function tekSiteZenginlestir(website: string): Promise<WebsiteZenginlestir
     const res = await fetch(url, {
       signal: controller.signal,
       redirect: "follow",
-      headers: { "user-agent": "Mozilla/5.0 (compatible; KodboxBot/1.0)" },
+      headers: { "user-agent": "Mozilla/5.0 (compatible; CarsiBot/1.0)" },
     });
     if (!res.ok || !res.body) return BOS_ZENGINLESTIRME;
 

@@ -1,4 +1,4 @@
-const r2PublicHost = new URL(process.env.R2_PUBLIC_BASE ?? "https://dosya.kodbox.com.tr").hostname;
+const r2PublicHost = new URL(process.env.R2_PUBLIC_BASE ?? "https://dosya.example.com").hostname;
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -7,7 +7,7 @@ const nextConfig = {
   // → .next/standalone; imaj küçük, node_modules taşımaya gerek yok.
   output: "standalone",
   // Workspace paketleri kaynak TS olarak tüketilir (build adımı yok).
-  transpilePackages: ["@kodbox/shared-types", "@kodbox/module-contract", "@kodbox/capability"],
+  transpilePackages: ["@carsi/shared-types", "@carsi/module-contract", "@carsi/capability"],
   // Düşük RAM'li VPS'te (Coolify) build sırasında webpack bellek zirvesini düşürür.
   experimental: {
     webpackMemoryOptimizations: true,

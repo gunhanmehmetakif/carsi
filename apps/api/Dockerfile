@@ -1,4 +1,4 @@
-# Kodbox API (NestJS + Prisma) — Coolify imajı.
+# Çarşı API (NestJS + Prisma) — Coolify imajı.
 # ÖNEMLİ: Build context = REPO KÖKÜ (pnpm workspace için şart).
 #   Coolify → Build Pack: Dockerfile · Dockerfile Location: apps/api/Dockerfile · Base Directory: /
 #
@@ -42,14 +42,14 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
 FROM deps AS build
 ENV NODE_ENV=production
 COPY . .
-# @kodbox/capability runtime'da require edilir → derlenmiş JS (dist) şart.
+# @carsi/capability runtime'da require edilir → derlenmiş JS (dist) şart.
 # (module-contract/shared-types API'de yalnız `import type` → runtime gerekmez.)
-RUN pnpm --filter @kodbox/capability build \
- && pnpm --filter @kodbox/api prisma:generate \
- && pnpm --filter @kodbox/api build
+RUN pnpm --filter @carsi/capability build \
+ && pnpm --filter @carsi/api prisma:generate \
+ && pnpm --filter @carsi/api build
 WORKDIR /app/apps/api
 EXPOSE 3001
 # Coolify "Pre-deployment Command" YALNIZ çalışan container varken çalışır → ilk
 # deploy'da atlanır. Bu yüzden migration'ı container başlangıcında çalıştırıyoruz
 # (migrate deploy idempotent'tir; tablolar varsa no-op).
-CMD ["sh", "-c", "pnpm --filter @kodbox/api migrate:deploy && node dist/main.js"]
+CMD ["sh", "-c", "pnpm --filter @carsi/api migrate:deploy && node dist/main.js"]

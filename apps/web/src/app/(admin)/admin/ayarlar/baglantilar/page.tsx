@@ -41,7 +41,7 @@ import {
 import { ayarlarApi } from '@/lib/api/endpoints';
 import { apiFetch } from '@/lib/api/client';
 import { queryKeys } from '@/lib/query/keys';
-import type { BaglantilarDto } from '@kodbox/shared-types';
+import type { BaglantilarDto } from '@carsi/shared-types';
 
 // ── Şemalar ───────────────────────────────────────────────────────────────────
 

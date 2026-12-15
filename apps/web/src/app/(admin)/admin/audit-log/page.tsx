@@ -31,7 +31,7 @@ import {
 } from '@/components/ui/select';
 import { auditLogApi } from '@/lib/api/endpoints';
 import { queryKeys } from '@/lib/query/keys';
-import type { AuditLogDto } from '@kodbox/shared-types';
+import type { AuditLogDto } from '@carsi/shared-types';
 
 const SAYFA_BOYUTU = 20;
 

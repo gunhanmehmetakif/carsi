@@ -40,7 +40,7 @@ export interface FirmaOzetDto {
 
 /** Davet/kurulum linki yanıtı — admin'e gösterilir, otomatik mail YOK (prd.md). */
 export interface DavetLinkiDto {
-  /** my.kodbox.com.tr/kurulum/<token> */
+  /** my.example.com/kurulum/<token> */
   kurulumLinki: string;
   /** ISO tarih — link son kullanma (öneri 72s). */
   expiresAt: string;

@@ -10,7 +10,7 @@
  * salt-okunur sayımlar; tenant'a özel mutasyon yapılmaz.
  */
 import { Injectable } from "@nestjs/common";
-import type { ModulRaporProvider, ModulRaporKpi } from "@kodbox/module-contract";
+import type { ModulRaporProvider, ModulRaporKpi } from "@carsi/module-contract";
 import { PrismaService } from "../../core/prisma/prisma.service";
 
 @Injectable()

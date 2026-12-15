@@ -1,7 +1,7 @@
 /**
  * PublicQrController — misafir yüzey endpointleri (BACKEND.md §5.5, prd.md §Anonim/public).
  *
- * Auth YOK. Tenant çözümü: `x-kodbox-tenant-slug` header'ı (veya `?slug=`)
+ * Auth YOK. Tenant çözümü: `x-carsi-tenant-slug` header'ı (veya `?slug=`)
  * verilmişse ÖNCELİKLİ kabul edilir; yoksa Host header'ından çözülür
  * (prisma.admin). Web tarafı sabit bir API domain'ine fetch yaptığından Host
  * her zaman gerçek tenant subdomain'ini yansıtmayabilir — bu yüzden açık
@@ -32,7 +32,7 @@ export class PublicQrController {
 
   /**
    * GET /public/menu/:masaKodu
-   * Tenant, `x-kodbox-tenant-slug` header'ı / `?slug=` (öncelikli) ya da
+   * Tenant, `x-carsi-tenant-slug` header'ı / `?slug=` (öncelikli) ya da
    * Host'tan çözülür; yayınlanmış menü + duyurular döner.
    * Rate limit: 60 istek/dakika (IP başına).
    */
@@ -41,7 +41,7 @@ export class PublicQrController {
   getirPublicMenu(
     @Param("masaKodu") masaKodu: string,
     @Headers("host") host: string,
-    @Headers("x-kodbox-tenant-slug") slugHeader: string | undefined,
+    @Headers("x-carsi-tenant-slug") slugHeader: string | undefined,
     @Query("slug") slugQuery: string | undefined,
   ) {
     return this.qrMenuService.publicMenuGetir(
@@ -63,7 +63,7 @@ export class PublicQrController {
   garsonCagir(
     @Param("masaKodu") masaKodu: string,
     @Headers("host") host: string,
-    @Headers("x-kodbox-tenant-slug") slugHeader: string | undefined,
+    @Headers("x-carsi-tenant-slug") slugHeader: string | undefined,
     @Query("slug") slugQuery: string | undefined,
   ) {
     return this.qrMenuService.publicGarsonCagir(

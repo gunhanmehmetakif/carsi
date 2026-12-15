@@ -4,7 +4,7 @@ import { Topbar } from "@/components/core/Topbar";
 import { BottomNav } from "@/components/core/BottomNav";
 
 /**
- * (admin) kabuğu — Platform paneli (platform_admin), my.kodbox.com.tr/admin.
+ * (admin) kabuğu — Platform paneli (platform_admin), my.example.com/admin.
  * DESIGN.md §8.1/§8.2; FRONTEND.md §5.2.
  * Masaüstü: yüzen koyu rail (Sidebar). Mobil (<lg): rail gizlenir, BottomNav devralır —
  * `main`'e pb-28 ile bottom-nav'ın altında içerik kaybolmaz.

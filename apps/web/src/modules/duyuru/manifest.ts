@@ -3,7 +3,7 @@
  * Tek sayfa → sidebar'da düz link (tip: "link").
  * API öneki: /duyurular (id="duyuru").
  */
-import type { ModuleManifest } from '@kodbox/module-contract';
+import type { ModuleManifest } from '@carsi/module-contract';
 
 export const duyuruManifest: ModuleManifest = {
   id: 'duyuru',

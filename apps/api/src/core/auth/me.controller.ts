@@ -40,7 +40,7 @@ import type {
   Disable2FaDto,
 } from "./dto/me.dto";
 
-const COOKIE_NAME = "kodbox_rt";
+const COOKIE_NAME = "carsi_rt";
 
 @Controller("me")
 @UseGuards(JwtAuthGuard)

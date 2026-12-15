@@ -1,12 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
-  <defs>
-    <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" style="stop-color:#0B1F4D;stop-opacity:1" />
-      <stop offset="55%" style="stop-color:#175AC5;stop-opacity:1" />
-      <stop offset="100%" style="stop-color:#A0BEEE;stop-opacity:1" />
-    </linearGradient>
-  </defs>
-  <rect width="128" height="128" rx="22" fill="url(#grad)"/>
-  <!-- K harfi -->
-  <text x="64" y="90" font-family="Arial Black, Arial, sans-serif" font-size="76" font-weight="900" fill="#ffffff" text-anchor="middle">K</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="128" height="128"><rect width="40" height="40" rx="9" fill="#175ac5"/><g transform="translate(4 4) scale(.8)"><path d="M7 9.5a1.5 1.5 0 0 1 1.5-1.5h23a1.5 1.5 0 0 1 1.5 1.5V15a3.25 3.25 0 0 1-6.5 0 3.25 3.25 0 0 1-6.5 0 3.25 3.25 0 0 1-6.5 0A3.25 3.25 0 0 1 7 15z" fill="#fff"/><path d="M13.5 9v6M20 9v6M26.5 9v6" stroke="#175ac5" stroke-opacity=".35" stroke-width="1.2"/><rect x="9" y="20" width="3" height="12" rx="1" fill="#fff"/><rect x="28" y="20" width="3" height="12" rx="1" fill="#fff"/><rect x="16.5" y="23" width="7" height="9" rx="1.2" fill="#fff"/><rect x="7" y="31" width="26" height="2.5" rx="1.25" fill="#fff"/></g></svg>

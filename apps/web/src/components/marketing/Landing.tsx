@@ -1,14 +1,14 @@
 "use client";
 
 /**
- * Landing — Kodbox tanıtım bileşeni.
+ * Landing — Çarşı tanıtım bileşeni.
  *
  * Kullanım:
  *   (panel)/page.tsx host apex kontrolünden dinamik import ile yüklenir.
  *   Panel agent bu kontrolü sağlar; bu bileşen yalnız görsel içeriği sunar.
  *
  * Tasarım: DESIGN.md token'ları, light/dark, responsive.
- * İçerik: Kodbox hero + kısa açıklama + "Panele Giriş" butonu + footer.
+ * İçerik: Çarşı hero + kısa açıklama + "Panele Giriş" butonu + footer.
  *
  * ÖNEMLI: (panel)/page.tsx `m.default` olarak import eder →
  *   bu dosyada default export ZORUNLUDUR.
@@ -16,37 +16,9 @@
 
 import Link from "next/link";
 
+import { CarsiLogo } from '@/components/core/CarsiMark';
 // ── Logo ──────────────────────────────────────────────────────────────────────
 
-function KodboxLogo({ size = 48 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 40 40"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-label="Kodbox logosu"
-      role="img"
-    >
-      <rect width="40" height="40" rx="10" fill="#175ac5" />
-      <rect x="9" y="9" width="4" height="22" rx="2" fill="white" />
-      <path
-        d="M13 20 L22 10"
-        stroke="white"
-        strokeWidth="4"
-        strokeLinecap="round"
-      />
-      <path
-        d="M13 20 L22 30"
-        stroke="white"
-        strokeWidth="4"
-        strokeLinecap="round"
-      />
-      <rect x="24" y="22" width="7" height="7" rx="2" fill="white" opacity="0.6" />
-    </svg>
-  );
-}
 
 // ── Ana Bileşen ───────────────────────────────────────────────────────────────
 
@@ -56,9 +28,9 @@ export function Landing() {
       {/* ── Topbar ─────────────────────────────────────────────────────────── */}
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-core-border bg-core-surface px-6 sm:px-12">
         <div className="flex items-center gap-2.5">
-          <KodboxLogo size={32} />
+          <CarsiLogo size={32} />
           <span className="font-display text-base font-semibold tracking-tight text-core-fg">
-            Kodbox
+            Çarşı
           </span>
         </div>
         <Link
@@ -73,11 +45,11 @@ export function Landing() {
       <main className="flex flex-1 flex-col items-center justify-center px-6 py-16 text-center sm:px-12">
         <div className="flex max-w-2xl flex-col items-center gap-6">
           {/* Logo büyük */}
-          <KodboxLogo size={64} />
+          <CarsiLogo size={64} />
 
           {/* Başlık */}
           <h1 className="font-display text-[32px] font-semibold leading-tight tracking-tight text-core-fg sm:text-[40px]">
-            Kodbox
+            Çarşı
           </h1>
 
           {/* Alt başlık */}
@@ -119,12 +91,12 @@ export function Landing() {
       <footer className="border-t border-core-border bg-core-surface px-6 py-5 sm:px-12">
         <div className="flex flex-col items-center gap-2 text-center sm:flex-row sm:justify-between sm:text-left">
           <div className="flex items-center gap-2">
-            <KodboxLogo size={20} />
-            <span className="text-sm font-medium text-core-fg">Kodbox</span>
+            <CarsiLogo size={20} />
+            <span className="text-sm font-medium text-core-fg">Çarşı</span>
           </div>
           <div className="flex items-center gap-4 text-[13px] text-core-muted">
             <span>
-              © {new Date().getFullYear()} Kodbox. Tüm hakları saklıdır.
+              © {new Date().getFullYear()} Çarşı. Tüm hakları saklıdır.
             </span>
             <span aria-hidden="true" className="hidden sm:inline">
               ·

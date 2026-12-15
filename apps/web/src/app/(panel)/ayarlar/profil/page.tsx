@@ -41,7 +41,7 @@ import {
 } from "@/components/ui/form";
 import { Spinner } from "@/components/ui/spinner";
 import { Separator } from "@/components/ui/separator";
-import type { FirmaProfilDto } from "@kodbox/shared-types";
+import type { FirmaProfilDto } from "@carsi/shared-types";
 
 // ── Şema ─────────────────────────────────────────────────────────────────────
 

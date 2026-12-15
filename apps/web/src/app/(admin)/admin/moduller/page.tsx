@@ -14,7 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { modullerApi } from '@/lib/api/endpoints';
 import { queryKeys } from '@/lib/query/keys';
-import type { ModuleRegistryDto } from '@kodbox/shared-types';
+import type { ModuleRegistryDto } from '@carsi/shared-types';
 
 export default function AdminModullerPage() {
   const {

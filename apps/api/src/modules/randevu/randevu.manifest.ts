@@ -10,7 +10,7 @@
  *   entegratöre (firma web sitesi) sunulan bir B2B API yüzeyi (R4'te kurulur:
  *   ApiKeyGuard + randevu_api_key + Turnstile siteverify + Redis rate-limit —
  *   kod tabanında emsalsiz, net-yeni altyapı). `ModuleManifest.misafirYuzey`
- *   tipi tenant-branded subdomain misafir deseni içindir (qr.kodbox.com.tr/{slug}/...)
+ *   tipi tenant-branded subdomain misafir deseni içindir (qr.example.com/{slug}/...)
  *   ve bu yüzeye uymadığından burada kasıtlı olarak kullanılmadı; public uç listesi
  *   PRD §"API Sözleşmesi"nde ve R4'te yazılacak gerçek controller'da yaşar.
  *
@@ -20,7 +20,7 @@
  * duymuyor; cross-module bağımlılık çıkarsa `randevu.gate.ts` o zaman eklenir
  * (MODULE-STANDARD §3.4, "ops.").
  */
-import type { ModuleManifest } from "@kodbox/module-contract";
+import type { ModuleManifest } from "@carsi/module-contract";
 
 export const manifest: ModuleManifest = {
   id: "randevu",

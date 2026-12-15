@@ -16,7 +16,7 @@ import type {
   MeDto,
   AbilitiesDto,
   LoginResponseDto,
-} from '@kodbox/shared-types';
+} from '@carsi/shared-types';
 
 // ── Bootstrap ────────────────────────────────────────────────────────────────
 

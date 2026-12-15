@@ -5,7 +5,7 @@
  *
  * Yüzey adlandırması: id="qr", panel route öneki="/qr-menu", API öneki="/qr".
  */
-import type { ModuleManifest } from '@kodbox/module-contract';
+import type { ModuleManifest } from '@carsi/module-contract';
 
 export const qrMenuManifest: ModuleManifest = {
   id: 'qr',

@@ -4,7 +4,7 @@
  * filtreli salt-okunur sayımlar; tenant'a özel mutasyon yapılmaz.
  */
 import { Injectable } from "@nestjs/common";
-import type { ModulRaporProvider, ModulRaporKpi } from "@kodbox/module-contract";
+import type { ModulRaporProvider, ModulRaporKpi } from "@carsi/module-contract";
 import { PrismaService } from "../../core/prisma/prisma.service";
 import { KotaService } from "../../core/kota/kota.service";
 import { MODUL_ID, KOTA_KEY } from "./musteri-bulma.service";

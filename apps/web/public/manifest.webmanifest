@@ -1,6 +1,6 @@
 {
-  "name": "Kodbox",
-  "short_name": "Kodbox",
+  "name": "Çarşı",
+  "short_name": "Çarşı",
   "description": "Çok-kiracılı modüler B2B SaaS platformu",
   "start_url": "/",
   "display": "standalone",
@@ -39,7 +39,7 @@
     {
       "name": "Giriş Yap",
       "url": "/giris",
-      "description": "Kodbox'a giriş yap"
+      "description": "Çarşı'ya giriş yap"
     }
   ]
 }

@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Misafir QR Dijital Menü — qr.kodbox.com.tr/{firmaSlug}/menu/[masaKodu]
+ * Misafir QR Dijital Menü — qr.example.com/{firmaSlug}/menu/[masaKodu]
  * (FRONTEND.md §6.G, §5.5; DESIGN.md §9-10; prd.md "Anonim/public erişim").
  *
  * Katman 2 — Tenant-Branded Surface:
@@ -97,10 +97,10 @@ interface PublicMenuDto {
 // ─── Sabitler ─────────────────────────────────────────────────────────────────
 
 const GARSON_COOLDOWN_MS = 60_000; // 60 saniye
-const GORUNUM_STORAGE_KEY = 'kodbox-menu-gorunum';
+const GORUNUM_STORAGE_KEY = 'carsi-menu-gorunum';
 
 function garsonCooldownKey(masaKodu: string): string {
-  return `kodbox-garson-cooldown-${masaKodu}`;
+  return `carsi-garson-cooldown-${masaKodu}`;
 }
 
 function getGarsonCooldownRemainingMs(masaKodu: string): number {
@@ -233,9 +233,9 @@ export default function MisafirMenuPage() {
     misafirYolu.length === 3 && misafirYolu[1] === 'menu';
   const masaKodu: string | null = isMenuRoute ? (misafirYolu[2] ?? null) : null;
 
-  // Tenant slug — path'in ilk segmentinden gelir (qr.kodbox.com.tr/{slug}/menu/..).
+  // Tenant slug — path'in ilk segmentinden gelir (qr.example.com/{slug}/menu/..).
   // Web sabit bir API domain'ine fetch yaptığından Host backend'de gerçek tenant'ı
-  // yansıtmaz; bu yüzden slug açık `x-kodbox-tenant-slug` header'ı ile gönderilir
+  // yansıtmaz; bu yüzden slug açık `x-carsi-tenant-slug` header'ı ile gönderilir
   // (bkz. lib/api/endpoints.ts publicApi).
   const tenantSlug: string | undefined = isMenuRoute
     ? (misafirYolu[0] ?? undefined)
@@ -886,18 +886,18 @@ export default function MisafirMenuPage() {
           )}
         </main>
 
-        {/* ── Alt Funnel — Kodbox ile hazırlandı (FRONTEND.md §6.G) ── */}
+        {/* ── Alt Funnel — Çarşı ile hazırlandı (FRONTEND.md §6.G) ── */}
         {/* flex-none: flex kolonun son öğesi; main flex-1 olduğundan bu her
             zaman sayfanın dibine oturur (az üründe boşlukta asılı kalmaz). */}
         <footer className="flex-none border-t border-[color:var(--guest-border)] bg-[color:var(--guest-surface-2)] px-4 py-5 text-center">
           <a
-            href="https://kodbox.com.tr"
+            href="https://example.com"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs text-[color:var(--guest-muted)] transition-colors hover:text-[color:var(--guest-fg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[color:var(--guest-icon-muted)]"
           >
             <span>
-              Bu menü <span className="font-semibold">Kodbox</span> ile hazırlandı
+              Bu menü <span className="font-semibold">Çarşı</span> ile hazırlandı
             </span>
             <span aria-hidden="true">→</span>
           </a>

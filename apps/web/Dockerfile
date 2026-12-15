@@ -1,4 +1,4 @@
-# Kodbox Web (Next.js 15, standalone) — Coolify imajı.
+# Çarşı Web (Next.js 15, standalone) — Coolify imajı.
 # ÖNEMLİ: Build context = REPO KÖKÜ (pnpm workspace için şart).
 #   Coolify → Build Pack: Dockerfile · Dockerfile Location: apps/web/Dockerfile · Base Directory: /
 #
@@ -39,9 +39,9 @@ ENV NEXT_PUBLIC_API_BASE=$NEXT_PUBLIC_API_BASE \
     NEXT_TELEMETRY_DISABLED=1 \
     NODE_OPTIONS=--max-old-space-size=4096
 COPY . .
-# @kodbox/capability artık dist'ten yayınlanıyor → web build'inden önce derle.
-RUN pnpm --filter @kodbox/capability build \
- && pnpm --filter @kodbox/web build
+# @carsi/capability artık dist'ten yayınlanıyor → web build'inden önce derle.
+RUN pnpm --filter @carsi/capability build \
+ && pnpm --filter @carsi/web build
 
 # --- 3) Runner (standalone) ---
 FROM base AS runner

@@ -9,7 +9,7 @@ import type {
   ModuleSidebar,
   ModuleMisafirYuzey,
   ModuleDosyaGorunurluk,
-} from "@kodbox/module-contract";
+} from "@carsi/module-contract";
 import { JwtAuthGuard } from "../../../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../../../common/guards/roles.guard";
 import { Roles } from "../../../common/decorators/roles.decorator";
@@ -30,7 +30,7 @@ import {
 } from "./dto/moduller.zod";
 
 /**
- * Yerel DTO tanımları — @kodbox/shared-types apps/api'nin bağımlılığı değildir
+ * Yerel DTO tanımları — @carsi/shared-types apps/api'nin bağımlılığı değildir
  * (yalnız apps/web tüketir); şekil orada bire bir aynadır (registered-modules.ts
  * ile aynı gerekçe — circular/gereksiz paket bağımlılığı önleme).
  */

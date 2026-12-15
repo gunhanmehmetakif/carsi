@@ -1,4 +1,4 @@
-# Kodbox — Test Stratejisi (TESTING.md)
+# Çarşı — Test Stratejisi (TESTING.md)
 
 > Sürüm: 1.0 · Tarih: 2026-06-30 · Durum: Onay için taslak
 >

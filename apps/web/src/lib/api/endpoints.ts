@@ -3,7 +3,7 @@
 /**
  * Tipli API sarmalayıcılar — apiFetch üstüne (FRONTEND.md §4.6, BACKEND.md §5.5).
  * Her fonksiyon birebir BACKEND.md §5.5 path'ini kullanır; zarflama apiFetch'te.
- * DTO tipleri @kodbox/shared-types'tan; eksik alan varsa modül kendi tanımlar.
+ * DTO tipleri @carsi/shared-types'tan; eksik alan varsa modül kendi tanımlar.
  */
 
 import { apiFetch, apiFetchWithMeta, getAccessToken } from './client';
@@ -86,7 +86,7 @@ import type {
   EmailTemplateDto,
   EmailTemplateListeDto,
   UpdateEmailTemplateRequestDto,
-} from '@kodbox/shared-types';
+} from '@carsi/shared-types';
 
 // ── Auth ─────────────────────────────────────────────────────────────────────
 
@@ -452,7 +452,7 @@ export const qrApi = {
 
 // ── Bildirimler (core, girişli — ek capability gerekmez, BACKEND.md §5.5) ────
 
-// DTO'lar @kodbox/shared-types'ta yoktur (yalnız apps/api içinde tanımlı) —
+// DTO'lar @carsi/shared-types'ta yoktur (yalnız apps/api içinde tanımlı) —
 // qrApi deseninde olduğu gibi modül kendi tipini lib/notifications/types.ts'te tanımlar.
 export const bildirimlerApi = {
   /** GET /bildirimler — sayfalama (BACKEND.md §5.3: page/limit); meta da döner. */
@@ -686,12 +686,12 @@ export const musteriBulmaApi = {
 };
 
 // ── Public (misafir, auth yok) ────────────────────────────────────────────────
-// `tenantSlug` verilirse `x-kodbox-tenant-slug` header'ı olarak iletilir —
+// `tenantSlug` verilirse `x-carsi-tenant-slug` header'ı olarak iletilir —
 // backend bunu Host header'a ÖNCELİKLİ kabul eder (web sabit bir API domain'ine
 // fetch yaptığından Host her zaman gerçek tenant subdomain'ini yansıtmaz).
 
 function tenantSlugHeaders(tenantSlug?: string): HeadersInit | undefined {
-  return tenantSlug ? { 'x-kodbox-tenant-slug': tenantSlug } : undefined;
+  return tenantSlug ? { 'x-carsi-tenant-slug': tenantSlug } : undefined;
 }
 
 export const publicApi = {

@@ -12,7 +12,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 export class FilesService {
   private readonly logger = new Logger(FilesService.name);
   private readonly client: S3Client | null;
-  private readonly bucket = process.env.R2_BUCKET ?? "kodbox-dev";
+  private readonly bucket = process.env.R2_BUCKET ?? "carsi-dev";
   private readonly publicBase = process.env.R2_PUBLIC_BASE ?? "";
 
   constructor() {

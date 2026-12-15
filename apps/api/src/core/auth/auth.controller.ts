@@ -3,7 +3,7 @@
  * POST /auth/login | refresh | logout | forgot | reset | setup
  *
  * Rate-limit ve kilit mantığı AuthService içindedir (Redis).
- * Cookie yönetimi burada yapılır: httpOnly 'kodbox_rt'.
+ * Cookie yönetimi burada yapılır: httpOnly 'carsi_rt'.
  */
 import {
   Controller,
@@ -33,7 +33,7 @@ import {
 import type { LoginDto, ForgotDto, ResetDto, SetupDto } from "./dto/auth.dto";
 
 /** Cookie adı — SECURITY.md §1, BUILD CONTRACT §2. */
-const COOKIE_NAME = "kodbox_rt";
+const COOKIE_NAME = "carsi_rt";
 
 /** Cookie seçenekleri yardımcısı. */
 function cookieOptions(ttlSec: number): {

@@ -23,7 +23,7 @@
  *   gürültüdür, teşhis değeri katmaz.
  */
 import { Inject, Injectable } from "@nestjs/common";
-import type { ModulApiProvider } from "@kodbox/module-contract";
+import type { ModulApiProvider } from "@carsi/module-contract";
 import { PrismaService } from "../../prisma/prisma.service";
 import { AuditService } from "../../../common/audit.service";
 import { notFound, validation } from "../../../common/errors";

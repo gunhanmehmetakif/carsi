@@ -1,4 +1,4 @@
-# Kodbox — Güvenlik Detayları (SECURITY.md)
+# Çarşı — Güvenlik Detayları (SECURITY.md)
 
 > Sürüm: 1.4 · Tarih: 2026-07-19 · Durum: Onay için taslak
 >
@@ -11,7 +11,7 @@
 >
 > Revizyon 1.2: **Bildirim Çekirdek Servisi** kapsamında Web Push (VAPID) gizli anahtar politikası + abonelik sahiplik doğrulaması eklendi (§10.1); `/bildirimler*` ve `/push/*` uçları rate-limit tablosuna eklendi (§4); realtime `user:{userId}` oda izolasyonunun `userId`'yi istemciden değil JWT'den alması notu eklendi (§8).
 >
-> Revizyon 1.1 (doküman denetimi düzeltmeleri): Misafir CORS v1 = yalnız `*.kodbox.com.tr`; özel domain + `firma_domain` allowlist **v1 dışı / ileri-dönük** olarak etiketlendi. "super_admin" = `platform_admin` terim notu eklendi (§8).
+> Revizyon 1.1 (doküman denetimi düzeltmeleri): Misafir CORS v1 = yalnız `*.example.com`; özel domain + `firma_domain` allowlist **v1 dışı / ileri-dönük** olarak etiketlendi. "super_admin" = `platform_admin` terim notu eklendi (§8).
 >
 > Bu belge `prd.md`'nin güvenlik prensiplerini **uygulanabilir detaylara** indirger: CORS, CSRF, CSP, rate-limit, şifre/oturum politikaları. İlgili: `prd.md` (NFR, Kimlik & Oturum), `BACKEND.md`, `DEPLOY.md`.
 
@@ -62,10 +62,10 @@ Endpoint-bazlı (Redis sayaç). Aşımda `429 RATE_LIMITED`.
 > **Randevu — n8n/otomasyon anahtar sınıfı (`nk_…`; prd-randevu-n8n.md):** Public formun (`rk_…`, bot-yüzeyli, PII döndürmez) yanına **ikinci, yüksek-güven sunucu-only anahtar sınıfı** kuruldu: `randevu_n8n_key` (SHA-256 hash; süper admin yönetir). `N8nKeyGuard` deseni `ApiKeyGuard` ile birebir (bootstrap `prisma.admin` + audit `is_rls_bypass`). **Turnstile/Origin YOK** (n8n tarayıcı değil); yerine opsiyonel **IP allowlist** (`izinli_ipler`, boş=tümü). Anahtar tek başına yetki değildir — savunma derinliği: hassas uçlarda (PII dönen okuma + mutasyonlar) **K1** zorlanır: istekteki `talepEdenTelefon` firmanın `randevu_yetkili_telefon` (PII şifreli + hmac; firma yönetir) listesinde olmalı, yoksa **403 `YETKISIZ_TELEFON`**. Her hassas erişim **KVKK erişim logu**na yazılır (§7.2 KVKK.md — kim/ne zaman/ne/hangi veri). Rate-limit: anahtar-başına Redis sabit-pencere.
 
 ## 5. CORS
-- **Panel/API:** `Access-Control-Allow-Origin` = `my.kodbox.com.tr` (+ dev `*.localhost`). `credentials: true` (cookie). Yalnız bilinen origin'ler.
-- **Misafir (v1):** Yalnız `*.kodbox.com.tr` wildcard origin'leri. Misafir public endpoint'leri **cookie'siz** olduğundan joker origin + credentials çelişkisi yaşanmaz.
+- **Panel/API:** `Access-Control-Allow-Origin` = `my.example.com` (+ dev `*.localhost`). `credentials: true` (cookie). Yalnız bilinen origin'ler.
+- **Misafir (v1):** Yalnız `*.example.com` wildcard origin'leri. Misafir public endpoint'leri **cookie'siz** olduğundan joker origin + credentials çelişkisi yaşanmaz.
 - **Özel domain CORS (v1 dışı — ileri-dönük):** Firma kendi domainini bağladığında (CNAME) onaylı domainler bir `firma_domain` allowlist'inden **dinamik** doğrulanacaktır. Bu tablo ve akış **v1 kapsamında değildir** (bkz. prd.md Kapsam Dışı; `SCHEMA.md`'de `firma_domain` tablosu v1'de tanımlı değildir) — mimari host→tenant çözümlemesiyle buna hazırdır, ancak v1'de uygulanmaz.
-- **Randevu Public API (`/public/randevu/*`) — her origin'e açık (prd-randevu.md v1.9):** Bu uçlar firmanın **kendi (3. taraf) web sitesinden** tarayıcıyla çağrılır ve **cookie/credential taşımaz** (kimlik `Authorization: Bearer <api_key>` ile). Bu yüzden `Access-Control-Allow-Origin: *` verilir — yukarıdaki `*.kodbox.com.tr` kısıtı bu rota ailesine uygulanmaz. Güvenlik CORS'a değil **Turnstile + DB constraint + rate-limit** katmanlarına dayanır; `randevu_api_key.izinli_originler` yalnız **sunucu-tarafı yumuşak kontroldür** (CORS'u zorlamaz, Origin/Referer spoof edilebilir → güvenlik sınırı sayılmaz). Bu, "özel domain CORS v1 dışı" kuralına bilinçli bir istisnadır: allowlist değil, tam açık `*`.
+- **Randevu Public API (`/public/randevu/*`) — her origin'e açık (prd-randevu.md v1.9):** Bu uçlar firmanın **kendi (3. taraf) web sitesinden** tarayıcıyla çağrılır ve **cookie/credential taşımaz** (kimlik `Authorization: Bearer <api_key>` ile). Bu yüzden `Access-Control-Allow-Origin: *` verilir — yukarıdaki `*.example.com` kısıtı bu rota ailesine uygulanmaz. Güvenlik CORS'a değil **Turnstile + DB constraint + rate-limit** katmanlarına dayanır; `randevu_api_key.izinli_originler` yalnız **sunucu-tarafı yumuşak kontroldür** (CORS'u zorlamaz, Origin/Referer spoof edilebilir → güvenlik sınırı sayılmaz). Bu, "özel domain CORS v1 dışı" kuralına bilinçli bir istisnadır: allowlist değil, tam açık `*`.
 - Preflight cache makul; izinli method/header sınırlı.
 
 ## 6. CSRF
@@ -102,7 +102,7 @@ Endpoint-bazlı (Redis sayaç). Aşımda `429 RATE_LIMITED`.
 - Yalnız `{to, subject, html}` gönderilir; PII minimumda; teslim hatası → retry + dead-letter + super admin uyarısı.
 
 ## 11. Sırlar & Denetim
-- Sırlar (DB, R2, JWT, TOTP key, webhook secret, **`TURNSTILE_SECRET_KEY`** — Randevu public bot koruması) ortam/secret yöneticisinde; koda **gömülmez** (prd.md NFR). Turnstile **site key** (widget) sır değildir, firma web sitesine gömülür. Platform geneli tek site/secret çifti; yeni tenant domaini widget'ın izinli hostname listesine eklenmeli (veya hostname doğrulaması bilinçli gevşek bırakılmalı — bkz. prd-randevu.md Mimari #5). PII şifreleme KEK'i: **`KODBOX_KEK_V{n}`** (§13).
+- Sırlar (DB, R2, JWT, TOTP key, webhook secret, **`TURNSTILE_SECRET_KEY`** — Randevu public bot koruması) ortam/secret yöneticisinde; koda **gömülmez** (prd.md NFR). Turnstile **site key** (widget) sır değildir, firma web sitesine gömülür. Platform geneli tek site/secret çifti; yeni tenant domaini widget'ın izinli hostname listesine eklenmeli (veya hostname doğrulaması bilinçli gevşek bırakılmalı — bkz. prd-randevu.md Mimari #5). PII şifreleme KEK'i: **`CARSI_KEK_V{n}`** (§13).
 - Bağımlılık güvenlik taraması (CI: `pnpm audit` / Dependabot).
 - Tüm güvenlik olayları (giriş hatası, kilit, bypass, iptal, yıkıcı işlem) `audit_log` + gerekiyorsa `system_alert`.
 
@@ -113,7 +113,7 @@ Endpoint-bazlı (Redis sayaç). Aşımda `429 RATE_LIMITED`.
 - Audit append-only (denetlenebilirlik); soft-delete ile "kim yaptı" bağı korunur.
 - **Veri işleyen–veri sorumlusu ilişkisi (AÇIK BORÇ):** Modül, bir firmanın kendi
   müşterisinin PII'sini işlediğinde (örn. randevu alan hasta), KVKK'da **veri sorumlusu
-  firmadır, KodBox veri işleyendir**. §13'teki mimari platform operatörünün PII'yi teknik
+  firmadır, Çarşı veri işleyendir**. §13'teki mimari platform operatörünün PII'yi teknik
   olarak çözebildiğini kabul eder; KVKK bunun için firmayla **yazılı veri işleme sözleşmesi
   (DPA)** ve aydınlatma metninde bu işlemenin açıklanmasını gerektirir. Şifreleme tek başına
   bu hukuki yükümlülüğü karşılamaz — PII işleyen ilk modül canlıya çıkmadan kapatılmalı
@@ -144,11 +144,11 @@ Endpoint-bazlı (Redis sayaç). Aşımda `429 RATE_LIMITED`.
 
 ### 13.2 Anahtar hiyerarşisi
 ```
-KEK (env: KODBOX_KEK_V<n>, 64 hex)              — DB'de YOK; firma DEK'lerini sarar
+KEK (env: CARSI_KEK_V<n>, 64 hex)              — DB'de YOK; firma DEK'lerini sarar
   └─ AES-256-GCM(KEK, DEK) → tenant_dek.dek_sifreli
        DEK (firma başına rastgele 32 byte)      — cache'te düz, DB'de sarılı
          ├─ AES-256-GCM(DEK, PII) → *_sifreli   — kolon başına AAD ile
-         └─ HKDF(DEK, "kodbox:hmac:<amaç>") → HMAC-SHA256 → *_hmac  — blind index
+         └─ HKDF(DEK, "carsi:hmac:<amaç>") → HMAC-SHA256 → *_hmac  — blind index
 ```
 - `tenant_dek.tenant_id = NULL` → **platform kapsamı** (firmaya ait olmayan sırlar; TOTP).
   Partial unique index ile en fazla bir platform satırı (yarış durumunda ikilenmez).
@@ -192,7 +192,7 @@ yazılmaz); asıl sık çağrılan `coz()` DB'ye hiç gitmez. Böylece audit hem
 insider/adli senaryoda "hangi firmanın DEK'i ne zaman açıldı" sinyalini verir.
 
 ### 13.7 KEK rotasyonu
-Yeni `KODBOX_KEK_V<n+1>` eklenir, `KODBOX_KEK_AKTIF_VERSIYON` kaydırılır. Yalnız `tenant_dek`
+Yeni `CARSI_KEK_V<n+1>` eklenir, `CARSI_KEK_AKTIF_VERSIYON` kaydırılır. Yalnız `tenant_dek`
 satırları yeniden sarılır (PII verisine **hiç** dokunulmaz; DEK'in ham baytları değişmez → cache
 invalidation gerekmez). Geçiş penceresinde her iki KEK env'de bulunur; **eski KEK, tüm DEK'ler
 yeni KEK ile sarılana kadar imha edilmez** (aksi halde o DEK'ler ve dolayısıyla PII okunamaz olur).
@@ -211,6 +211,6 @@ durduğu için fark edilmesi gecikir.
   prod'a çıkılmaz. Her KEK rotasyonunda (kağıt kopya güncellenir!) + yılda bir tekrarlanır.
 
 ### 13.9 Fail-fast
-`KODBOX_KEK_V1` yoksa veya 64 hex değilse `EnvKekProvider` **boot'ta throw eder — dev dahil**.
+`CARSI_KEK_V1` yoksa veya 64 hex değilse `EnvKekProvider` **boot'ta throw eder — dev dahil**.
 Eski `TOTP_ENC_KEY`'in "dev'de sessizce sıfır anahtara düş" davranışı bilinçli olarak
 tekrarlanmaz: sessiz zayıf anahtar, şifreli sanılan veriyi fiilen korumasız bırakır.

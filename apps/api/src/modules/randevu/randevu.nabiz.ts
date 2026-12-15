@@ -10,7 +10,7 @@
  * `prisma.forTenant()` (RLS'li) kullanır — `prisma.admin` bu yolda YASAK (§1.18).
  */
 import { Injectable } from "@nestjs/common";
-import type { ModulNabizDto, ModulNabizProvider } from "@kodbox/module-contract";
+import type { ModulNabizDto, ModulNabizProvider } from "@carsi/module-contract";
 import { PrismaService } from "../../core/prisma/prisma.service";
 import { dateToTarihString, istanbulSimdi } from "./lib/istanbul-time";
 

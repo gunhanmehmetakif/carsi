@@ -528,15 +528,15 @@ CREATE POLICY tenant_isolation ON "randevu_etiket_iliskisi"
 -- 14) GRANT — bypass rolüne yeni tablolar açılır (0002_rls/0009 deseniyle uyumlu).
 -- ---------------------------------------------------------------------------
 
-GRANT ALL ON TABLE "randevu_ayar"              TO kodbox_admin;
-GRANT ALL ON TABLE "randevu_calisma_saati"     TO kodbox_admin;
-GRANT ALL ON TABLE "randevu_tatil"             TO kodbox_admin;
-GRANT ALL ON TABLE "randevu_sebep"             TO kodbox_admin;
-GRANT ALL ON TABLE "randevu_sebep_ceviri"      TO kodbox_admin;
-GRANT ALL ON TABLE "randevu_calisan"           TO kodbox_admin;
-GRANT ALL ON TABLE "randevu_dil"               TO kodbox_admin;
-GRANT ALL ON TABLE "randevu_etiket"            TO kodbox_admin;
-GRANT ALL ON TABLE "randevu_kvkk_metin"        TO kodbox_admin;
-GRANT ALL ON TABLE "randevu_api_key"           TO kodbox_admin;
-GRANT ALL ON TABLE "randevu"                   TO kodbox_admin;
-GRANT ALL ON TABLE "randevu_etiket_iliskisi"   TO kodbox_admin;
+GRANT ALL ON TABLE "randevu_ayar"              TO carsi_admin;
+GRANT ALL ON TABLE "randevu_calisma_saati"     TO carsi_admin;
+GRANT ALL ON TABLE "randevu_tatil"             TO carsi_admin;
+GRANT ALL ON TABLE "randevu_sebep"             TO carsi_admin;
+GRANT ALL ON TABLE "randevu_sebep_ceviri"      TO carsi_admin;
+GRANT ALL ON TABLE "randevu_calisan"           TO carsi_admin;
+GRANT ALL ON TABLE "randevu_dil"               TO carsi_admin;
+GRANT ALL ON TABLE "randevu_etiket"            TO carsi_admin;
+GRANT ALL ON TABLE "randevu_kvkk_metin"        TO carsi_admin;
+GRANT ALL ON TABLE "randevu_api_key"           TO carsi_admin;
+GRANT ALL ON TABLE "randevu"                   TO carsi_admin;
+GRANT ALL ON TABLE "randevu_etiket_iliskisi"   TO carsi_admin;

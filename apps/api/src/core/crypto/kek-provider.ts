@@ -32,16 +32,16 @@ export interface KekProvider {
 
 /** 32 byte = 64 hex karakter (AES-256). */
 const KEK_HEX_UZUNLUK = 64;
-const ENV_ONEKI = "KODBOX_KEK_V";
-const ENV_AKTIF = "KODBOX_KEK_AKTIF_VERSIYON";
+const ENV_ONEKI = "CARSI_KEK_V";
+const ENV_AKTIF = "CARSI_KEK_AKTIF_VERSIYON";
 
 /**
  * Env tabanlı KEK sağlayıcı.
  *
  * Beklenen değişkenler:
- *   KODBOX_KEK_V1=<64 hex>          (zorunlu — `openssl rand -hex 32`)
- *   KODBOX_KEK_V2=<64 hex>          (rotasyon penceresinde; opsiyonel)
- *   KODBOX_KEK_AKTIF_VERSIYON=1     (opsiyonel — yoksa en yüksek bulunan sürüm)
+ *   CARSI_KEK_V1=<64 hex>          (zorunlu — `openssl rand -hex 32`)
+ *   CARSI_KEK_V2=<64 hex>          (rotasyon penceresinde; opsiyonel)
+ *   CARSI_KEK_AKTIF_VERSIYON=1     (opsiyonel — yoksa en yüksek bulunan sürüm)
  */
 export class EnvKekProvider implements KekProvider {
   private readonly logger = new Logger(EnvKekProvider.name);

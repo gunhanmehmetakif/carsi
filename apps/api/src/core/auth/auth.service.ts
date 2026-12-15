@@ -12,7 +12,7 @@
  *   - Tüm user/session/auth_token işlemleri .admin client ile (auth bağlamında
  *     tenant bağlamı yoktur; platform_admin her zaman bypass gerektirir).
  *   - Şifre: bcryptjs cost 12 (SECURITY.md §2).
- *   - Refresh token: rotating, httpOnly cookie 'kodbox_rt', DB'de hash'li.
+ *   - Refresh token: rotating, httpOnly cookie 'carsi_rt', DB'de hash'li.
  *   - TOTP secret: CryptoService ile şifreli (platform kapsamı, KEK — SECURITY.md §13).
  *   - Recovery code: bcrypt hash'li, tek kullanım (8 adet, 10 hex char).
  *   - Rate limit: Redis sayaç (IP+email), login 5/dk, forgot 3/sa.
@@ -399,7 +399,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
       },
     });
 
-    const webBase = process.env.WEB_BASE_URL ?? "https://my.kodbox.com.tr";
+    const webBase = process.env.WEB_BASE_URL ?? "http://localhost:3000";
     const link = `${webBase}/sifre-sifirla/${token}`;
 
     void this.mailService
@@ -740,7 +740,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
 
     const secret = otpGenerateSecret();
     // otplib v13 generateURI: label = hesap, issuer = uygulama adı
-    const otpauthUri = otpGenerateURI({ label: user.eposta, issuer: "Kodbox", secret });
+    const otpauthUri = otpGenerateURI({ label: user.eposta, issuer: "Çarşı", secret });
     const qrDataUrl = await QRCode.toDataURL(otpauthUri);
 
     // TOTP secret platform kapsamında şifrelenir (tenantId=null) — SECURITY.md §13.

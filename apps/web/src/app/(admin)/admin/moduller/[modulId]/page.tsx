@@ -54,7 +54,7 @@ import type {
   ModulOzetIstatistikDto,
   ModulAyarAlaniDto,
   ModulKotaTanimiDto,
-} from '@kodbox/shared-types';
+} from '@carsi/shared-types';
 
 // ── İkon Haritası (manifest.ikon → lucide) ──────────────────────────────────
 

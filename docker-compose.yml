@@ -1,18 +1,18 @@
-# Kodbox — yerel geliştirme altyapısı (DEPLOY.md §2)
+# Çarşı — yerel geliştirme altyapısı (DEPLOY.md §2)
 # postgres:16 + redis:7. Postgres init script'i (db/init) RLS için iki rol kurar:
-#   - kodbox_app   : RLS'e TABİ uygulama rolü (DATABASE_URL)        — BYPASSRLS YOK
-#   - kodbox_admin : super_admin bypass rolü (DATABASE_URL_ADMIN)   — BYPASSRLS VAR
+#   - carsi_app   : RLS'e TABİ uygulama rolü (DATABASE_URL)        — BYPASSRLS YOK
+#   - carsi_admin : super_admin bypass rolü (DATABASE_URL_ADMIN)   — BYPASSRLS VAR
 # citext extension'ı da burada (superuser bağlamında) kurulur.
 services:
   db:
     image: postgres:16
-    container_name: kodbox-db
+    container_name: carsi-db
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: dev
-      POSTGRES_DB: kodbox
-    # Yerelde 5432/6379 başka bir proje (kodbox_saas) tarafından kullanıldığı için
+      POSTGRES_DB: carsi
+    # Yerelde 5432/6379 başka bir proje tarafından kullanıldığı için
     # host portları çakışmayı önlemek üzere kaydırıldı: 5544→5432, 6399→6379.
     ports:
       - "5544:5432"
@@ -20,14 +20,14 @@ services:
       - pgdata:/var/lib/postgresql/data
       - ./db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d kodbox"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d carsi"]
       interval: 5s
       timeout: 5s
       retries: 10
 
   redis:
     image: redis:7
-    container_name: kodbox-redis
+    container_name: carsi-redis
     restart: unless-stopped
     ports:
       - "6399:6379"

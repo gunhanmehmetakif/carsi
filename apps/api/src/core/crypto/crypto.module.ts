@@ -14,7 +14,7 @@ import { EnvKekProvider, KEK_PROVIDER } from "./kek-provider";
  * KEK sağlayıcı bir token arkasında: ileride KMS'e geçilecekse yalnız bu satır
  * değişir (`useClass: KmsKekProvider`), CryptoService'e dokunulmaz.
  *
- * ⚠️ Boot'ta KODBOX_KEK_V1 yoksa EnvKekProvider **throw eder ve uygulama açılmaz**.
+ * ⚠️ Boot'ta CARSI_KEK_V1 yoksa EnvKekProvider **throw eder ve uygulama açılmaz**.
  * Bu bilinçlidir: sessizce zayıf/sıfır anahtara düşmek, şifreli sanılan veriyi
  * fiilen korumasız bırakır (eski TOTP_ENC_KEY davranışının tekrarlanmaması).
  */

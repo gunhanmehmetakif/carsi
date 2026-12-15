@@ -71,7 +71,7 @@ export interface ModulKaldirRequestDto extends IkinciFaktorDto {
 
 /**
  * Firma-bazlı modül ayar/limit alanı (MODULE-STANDARD "Modül Ayar Şeması").
- * `@kodbox/module-contract`'taki `ModulAyarAlani` ile birebir eşdeğer — aynı
+ * `@carsi/module-contract`'taki `ModulAyarAlani` ile birebir eşdeğer — aynı
  * gerekçeyle (paketler arası bağımlılık eklenmez) burada yerel kopya.
  */
 export interface ModulAyarAlaniDto {

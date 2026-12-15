@@ -70,7 +70,7 @@ export default function AdminModulApiDokumanPage() {
           spec &&
           dosyaIndir(
             markdownUret(spec, ucler, `${cozum.modul.ad} — ${cozum.api.ad}`, cozum.api.id),
-            `kodbox-${routeId}-api.md`,
+            `carsi-${routeId}-api.md`,
             'text/markdown;charset=utf-8',
           )
         }

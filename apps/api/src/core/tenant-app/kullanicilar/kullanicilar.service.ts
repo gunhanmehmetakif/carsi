@@ -12,7 +12,7 @@
 import { Injectable, Optional } from "@nestjs/common";
 import { createHash, randomBytes } from "node:crypto";
 import { Prisma } from "@prisma/client";
-import { anyMatch } from "@kodbox/capability";
+import { anyMatch } from "@carsi/capability";
 
 import { PrismaService } from "../../prisma/prisma.service";
 import { AuditService } from "../../../common/audit.service";
@@ -42,7 +42,7 @@ export interface KullaniciOzetDto {
 }
 
 export interface DavetLinkiResponseDto {
-  /** my.kodbox.com.tr/kurulum/<raw_token> */
+  /** my.example.com/kurulum/<raw_token> */
   kurulumLinki: string;
   /** ISO datetime — 72 saat geçerlilik */
   expiresAt: string;
@@ -192,7 +192,7 @@ export class KullanicilarService {
     });
 
     const appUrl =
-      process.env.APP_URL ?? "https://my.kodbox.com.tr";
+      process.env.APP_URL ?? "http://localhost:3000";
     return {
       kurulumLinki: `${appUrl}/kurulum/${rawToken}`,
       expiresAt: expiresAt.toISOString(),

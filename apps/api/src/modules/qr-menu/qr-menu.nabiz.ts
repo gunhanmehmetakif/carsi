@@ -9,7 +9,7 @@
  * katmanında zorlanır, servis filtresine güvenilmez (kuşak + kemer, §1.3).
  */
 import { Injectable } from "@nestjs/common";
-import type { ModulNabizDto, ModulNabizProvider } from "@kodbox/module-contract";
+import type { ModulNabizDto, ModulNabizProvider } from "@carsi/module-contract";
 import { PrismaService } from "../../core/prisma/prisma.service";
 
 @Injectable()

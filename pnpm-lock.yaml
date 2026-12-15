@@ -23,10 +23,10 @@ importers:
       '@aws-sdk/s3-request-presigner':
         specifier: ^3.1077.0
         version: 3.1077.0
-      '@kodbox/capability':
+      '@carsi/capability':
         specifier: workspace:*
         version: link:../../packages/capability
-      '@kodbox/module-contract':
+      '@carsi/module-contract':
         specifier: workspace:*
         version: link:../../packages/module-contract
       '@nestjs/common':
@@ -165,18 +165,18 @@ importers:
 
   apps/web:
     dependencies:
+      '@carsi/capability':
+        specifier: workspace:*
+        version: link:../../packages/capability
+      '@carsi/module-contract':
+        specifier: workspace:*
+        version: link:../../packages/module-contract
+      '@carsi/shared-types':
+        specifier: workspace:*
+        version: link:../../packages/shared-types
       '@hookform/resolvers':
         specifier: ^5.4.0
         version: 5.4.0(react-hook-form@7.80.0(react@19.2.7))
-      '@kodbox/capability':
-        specifier: workspace:*
-        version: link:../../packages/capability
-      '@kodbox/module-contract':
-        specifier: workspace:*
-        version: link:../../packages/module-contract
-      '@kodbox/shared-types':
-        specifier: workspace:*
-        version: link:../../packages/shared-types
       '@lottiefiles/dotlottie-react':
         specifier: ^0.13.0
         version: 0.13.5(react@19.2.7)

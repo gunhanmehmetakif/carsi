@@ -18,7 +18,7 @@ import { apiFetch } from "@/lib/api/client";
 import { queryKeys } from "@/lib/query/keys";
 import { useAuthStore } from "@/lib/store";
 import { moduleManifests } from "@/lib/manifests";
-import type { KullaniciFirmaEntitlementsResponseDto } from "@kodbox/shared-types";
+import type { KullaniciFirmaEntitlementsResponseDto } from "@carsi/shared-types";
 import { PageHeader } from "@/components/core/PageHeader";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";

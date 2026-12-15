@@ -7,7 +7,7 @@
 --     kullanıcılar soft-delete ile silinir, FK hiçbir zaman ihlal edilmez; SET NULL değil,
 --     SCHEMA.md §0.1).
 -- qr_garson_cagri: created_by/updated_by YOK; yalnız created_at + handled_at (SCHEMA §4.4).
--- GRANT ALL → kodbox_admin (bypass rolü için).
+-- GRANT ALL → carsi_admin (bypass rolü için).
 
 -- ---------------------------------------------------------------------------
 -- 1) Enum'lar
@@ -230,8 +230,8 @@ CREATE POLICY tenant_isolation ON "duyuru"
 --    sonraki tablolar için açıkça tekrar grant gerekir.
 -- ---------------------------------------------------------------------------
 
-GRANT ALL ON TABLE "qr_kategori"     TO kodbox_admin;
-GRANT ALL ON TABLE "qr_urun"         TO kodbox_admin;
-GRANT ALL ON TABLE "qr_masa"         TO kodbox_admin;
-GRANT ALL ON TABLE "qr_garson_cagri" TO kodbox_admin;
-GRANT ALL ON TABLE "duyuru"          TO kodbox_admin;
+GRANT ALL ON TABLE "qr_kategori"     TO carsi_admin;
+GRANT ALL ON TABLE "qr_urun"         TO carsi_admin;
+GRANT ALL ON TABLE "qr_masa"         TO carsi_admin;
+GRANT ALL ON TABLE "qr_garson_cagri" TO carsi_admin;
+GRANT ALL ON TABLE "duyuru"          TO carsi_admin;

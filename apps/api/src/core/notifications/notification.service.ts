@@ -26,7 +26,7 @@
  */
 import { Injectable, Logger, Optional } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
-import { anyMatch } from "@kodbox/capability";
+import { anyMatch } from "@carsi/capability";
 
 import { PrismaService } from "../prisma/prisma.service";
 import type { TenantClient } from "../prisma/tenant-extension";
@@ -38,7 +38,7 @@ import { notFound } from "../../common/errors";
  * Frontend deep-link kökü — push payload'ındaki `url` alanı için (SECURITY.md §10.1).
  * Mevcut desenle birebir (auth.service.ts / firmalar.service.ts → WEB_BASE_URL).
  */
-const WEB_BASE_URL = process.env.WEB_BASE_URL ?? "https://my.kodbox.com.tr";
+const WEB_BASE_URL = process.env.WEB_BASE_URL ?? "http://localhost:3000";
 
 /* ------------------------------------------------------------------ */
 /* NotifyParams / BildirimHedef — imza SABİT (BACKEND.md §5.5)          */

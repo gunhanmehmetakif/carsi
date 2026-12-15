@@ -9,7 +9,7 @@
 -- NULLIF ile '' → NULL → hiçbir satırla eşleşmez → gerçek fail-closed, havuzdan
 -- (pool) gelen kirli bağlantıda da. (prd.md Risk #1'in tam olarak öngördüğü incelik;
 -- Faz 0 PoC Test B bunu yakaladı.) Okuma + INSERT (WITH CHECK) ikisinde de.
--- super_admin (kodbox_admin) BYPASSRLS ile atlar; her kullanım
+-- super_admin (carsi_admin) BYPASSRLS ile atlar; her kullanım
 -- audit_log.is_rls_bypass=true ile loglanır.
 -- Rezerve sözcükler (`user`, `grant`) çift tırnaklı (SCHEMA.md §0.0).
 
@@ -71,7 +71,7 @@ CREATE POLICY tenant_isolation ON "email_log"
 -- ---------------------------------------------------------------------------
 -- 3) audit_log — append-only: yalnız SELECT + INSERT politikası (SCHEMA.md §3.1).
 --    UPDATE/DELETE politikası YOK → app rolüne kapalı. Platform geneli okuma +
---    tenant_id IS NULL yazma yalnız bypass (kodbox_admin).
+--    tenant_id IS NULL yazma yalnız bypass (carsi_admin).
 -- ---------------------------------------------------------------------------
 ALTER TABLE "audit_log" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "audit_log" FORCE  ROW LEVEL SECURITY;
@@ -84,6 +84,6 @@ CREATE POLICY audit_tenant_insert ON "audit_log" FOR INSERT
 -- 4) Bypass rolüne açık yetki (kemer+kuşak; init'teki default privileges'a ek).
 --    BYPASSRLS yalnız RLS'i atlar; tablo ayrıcalıklarını ayrıca vermek gerekir.
 -- ---------------------------------------------------------------------------
-GRANT USAGE ON SCHEMA public TO kodbox_admin;
-GRANT ALL ON ALL TABLES IN SCHEMA public TO kodbox_admin;
-GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO kodbox_admin;
+GRANT USAGE ON SCHEMA public TO carsi_admin;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO carsi_admin;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO carsi_admin;

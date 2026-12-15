@@ -1,7 +1,7 @@
 /**
  * registered-modules.ts — Kayıtlı iş modülü manifestlerinin tek listesi.
  *
- * Manifest tipleri **@kodbox/module-contract**'tan (kanonik sözleşme) gelir.
+ * Manifest tipleri **@carsi/module-contract**'tan (kanonik sözleşme) gelir.
  * Daha önce burada birebir bir yerel kopya duruyordu; tip iki yerde elle senkron
  * tutulduğu için drift üretiyordu (dosyanın kendi yorumu da zaten birleştirmeyi
  * planlıyordu). SECURITY.md §13 kripto işi `hassasAlanlar`'ı `string[]`'ten
@@ -17,7 +17,7 @@ import type {
   ModuleManifest,
   ModulAyarAlani,
   ModulKotaTanimi,
-} from "@kodbox/module-contract";
+} from "@carsi/module-contract";
 
 // Kanonik tipleri yeniden ihraç et — mevcut tüketiciler (modules-registry.service,
 // *.manifest.ts) yollarını değiştirmeden çalışmaya devam eder.
@@ -31,7 +31,7 @@ export type {
   ModulAyarAlani,
   ModulKotaTanimi,
   HassasAlan,
-} from "@kodbox/module-contract";
+} from "@carsi/module-contract";
 
 /**
  * `ayarSemasi`/`platformAyarSemasi`'nı `kotaSemasi`'yla birleştirir (MODULE-STANDARD §1.17).

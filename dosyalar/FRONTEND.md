@@ -1,4 +1,4 @@
-# Kodbox — Frontend Spesifikasyonu (FRONTEND.md)
+# Çarşı — Frontend Spesifikasyonu (FRONTEND.md)
 
 > Sürüm: 1.3 · Tarih: 2026-07-20 · Durum: Onay için taslak
 >
@@ -20,13 +20,13 @@
 
 ## 1. Genel Bakış & Belgeler Arası İlişki
 
-Kodbox tek bir **Next.js (App Router)** uygulamasıdır; `Host` bilgisine göre dallanır:
+Çarşı tek bir **Next.js (App Router)** uygulamasıdır; `Host` bilgisine göre dallanır:
 
 | Yüzey | Domain | Katman (DESIGN.md) | Kim |
 |---|---|---|---|
-| Firma paneli | `my.kodbox.com.tr/` | Katman 1 — Core | tenant_admin, tenant_user |
-| Platform paneli | `my.kodbox.com.tr/admin` | Katman 1 — Core | platform_admin |
-| Misafir yüzey | `{firmaSlug}.kodbox.com.tr/...` | Katman 2 — Tenant-Branded | Anonim misafir |
+| Firma paneli | `my.example.com/` | Katman 1 — Core | tenant_admin, tenant_user |
+| Platform paneli | `my.example.com/admin` | Katman 1 — Core | platform_admin |
+| Misafir yüzey | `{firmaSlug}.example.com/...` | Katman 2 — Tenant-Branded | Anonim misafir |
 
 > **Katman 1 (Core):** Sabit kurumsal tasarım; firma değiştiremez. Tüm panel.
 > **Katman 2 (Tenant-Branded):** Firma `--brand-*` token'larını override eder; yapı sabit. Misafir yüzeyler.
@@ -57,7 +57,7 @@ Bu belgedeki **her sayfa** şu kalıpla anlatılır:
 - **Misafir (`{slug}.`):** **SSR/ISR** — ilk yük hızlı (DESIGN/PRD hedefi: <2 sn 3G), paylaşılabilir, menü içeriği cache'lenebilir (firma yayını değişince revalidate).
 
 ### 2.2 Config yüzeyi (env)
-`NEXT_PUBLIC_API_BASE`, `NEXT_PUBLIC_SOCKET_URL`, `NEXT_PUBLIC_R2_PUBLIC_BASE`, `NEXT_PUBLIC_APP_DOMAIN` (`kodbox.com.tr`), `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (Web Push — bkz. §4.11), build sürüm/ID (cache invalidation için). Sırlar asla client'a gömülmez (prd.md NFR).
+`NEXT_PUBLIC_API_BASE`, `NEXT_PUBLIC_SOCKET_URL`, `NEXT_PUBLIC_R2_PUBLIC_BASE`, `NEXT_PUBLIC_APP_DOMAIN` (`example.com`), `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (Web Push — bkz. §4.11), build sürüm/ID (cache invalidation için). Sırlar asla client'a gömülmez (prd.md NFR).
 
 ---
 
@@ -122,7 +122,7 @@ Her modül manifesti frontend için şunları ilan eder (çatıya dokunmadan kay
     ],
   },
   misafirYuzey: {                 // genel desen — QR'a özel değil
-    yolOneki: "/menu",            // qr.kodbox.com.tr/{slug}/menu/[masa]
+    yolOneki: "/menu",            // qr.example.com/{slug}/menu/[masa]
     publicVeri: ["menu", "kategori", "urun"],
     yazmaEylemleri: ["garson_cagri.olustur"],  // entitlement'a bağlı
   },
@@ -148,7 +148,7 @@ Her modül manifesti frontend için şunları ilan eder (çatıya dokunmadan kay
 - Yetkisiz öğe **DOM'a hiç basılmaz** (`display:none` değil).
 
 ### 4.3 Host→tenant çözümleme
-- `lib/host`: `my.` → panel; `{slug}.kodbox.com.tr` veya özel domain → misafir + firma çözümü (sunucudan firma brand+yayın verisi).
+- `lib/host`: `my.` → panel; `{slug}.example.com` veya özel domain → misafir + firma çözümü (sunucudan firma brand+yayın verisi).
 - Misafir kabuk mount'ta firma `--brand-*` token'larını `<html>` style'ına enjekte eder (BrandThemeProvider).
 
 ### 4.4 Tema
@@ -196,12 +196,12 @@ Her modül manifesti frontend için şunları ilan eder (çatıya dokunmadan kay
 ## 5. Layout Kabukları
 
 ### 5.1 Auth kabuğu (`(auth)`)
-Sidebar/topbar yok. Ortalı kart, üstte Kodbox logosu, altında ince footer.
+Sidebar/topbar yok. Ortalı kart, üstte Çarşı logosu, altında ince footer.
 
 ```
 ┌───────────────────────────────────────────────┐
 │                                                 │
-│                  [ Kodbox logo ]                │
+│                  [ Çarşı logo ]                │
 │           ┌───────────────────────────┐         │
 │           │   Başlık (H1, Geist 24)   │         │
 │           │   açıklama (muted 14)     │         │
@@ -210,7 +210,7 @@ Sidebar/topbar yok. Ortalı kart, üstte Kodbox logosu, altında ince footer.
 │           │   [ Primary buton ]       │         │
 │           │   yardımcı link (ghost)   │         │
 │           └───────────────────────────┘         │
-│              © Kodbox · gizlilik                 │
+│              © Çarşı · gizlilik                 │
 └───────────────────────────────────────────────┘
 ```
 
@@ -280,7 +280,7 @@ Auth yok. Üstte sticky firma başlığı (logo + ad, `--brand-*`), altta içeri
 │                                        │
 │  [ 🔔 Garson Çağır ]  ← brand-primary  │ (entitlement açıksa)
 ├───────────────────────────────────────┤
-│   Bu menü Kodbox ile hazırlandı →      │ ← funnel, nötr
+│   Bu menü Çarşı ile hazırlandı →      │ ← funnel, nötr
 └───────────────────────────────────────┘
 ```
 
@@ -300,7 +300,7 @@ Auth yok. Üstte sticky firma başlığı (logo + ad, `--brand-*`), altta içeri
 - **Realtime:** yok.
 
 ```
-[ Kodbox ]
+[ Çarşı ]
 Giriş yap
 E-posta  [____________________]
 Şifre    [____________________] 👁
@@ -329,7 +329,7 @@ E-posta  [____________________]
 
 ---
 
-### 6.B — Platform Paneli (`my.kodbox.com.tr/admin`, platform_admin)
+### 6.B — Platform Paneli (`my.example.com/admin`, platform_admin)
 
 #### 6.B.1 Genel Bakış — `/admin`
 - **Amaç:** Sistem nabzı.
@@ -367,7 +367,7 @@ Firmalar                                     [+ Yeni firma]
 - **Amaç:** Firma oluştur (slug + logo + kullanıcı limiti).
 - **Form (RHF+zod):**
   - Firma adı (zorunlu).
-  - **Slug** (zorunlu, DNS-güvenli: küçük harf/rakam/tire, benzersiz, yasaklı listede değil). Yan bilgi: "Misafir adresi: `slug.kodbox.com.tr` — **sonra değişmez**". Canlı uygunluk kontrolü (debounce → API: `GET /api/v1/firmalar/slug-kontrol?slug=`).
+  - **Slug** (zorunlu, DNS-güvenli: küçük harf/rakam/tire, benzersiz, yasaklı listede değil). Yan bilgi: "Misafir adresi: `slug.example.com` — **sonra değişmez**". Canlı uygunluk kontrolü (debounce → API: `GET /api/v1/firmalar/slug-kontrol?slug=`).
   - **Logo** yükleme (R2; önizleme; maks boyut).
   - Kullanıcı limiti (sayı, öneri 2–5+).
 - **Aksiyonlar:** [Oluştur] → firma detayına git; sonraki adım entitlement atama (akış 7.3).
@@ -376,7 +376,7 @@ Firmalar                                     [+ Yeni firma]
 ```
 Yeni Firma
 Firma adı [__________________]
-Slug      [kosekafe________]  → kosekafe.kodbox.com.tr  ✓ uygun
+Slug      [kosekafe________]  → kosekafe.example.com  ✓ uygun
           ⚠ Slug sonradan değiştirilemez (QR kodları buna bağlı)
 Logo      [ ▣ yükle ]  (önizleme)
 Kullanıcı limiti [ 5 ]
@@ -426,7 +426,7 @@ Köşe Kafe › Modüller
 Köşe Kafe › Kullanıcılar (3/5)        [+ Kullanıcı]
 [ tablo: Ad · E-posta · Rol · Durum · Son giriş · ⋯ ]
 — modal: Kullanıcı oluşturuldu —
-Davet linki: https://my.kodbox.com.tr/kurulum/abc123  [Kopyala]
+Davet linki: https://my.example.com/kurulum/abc123  [Kopyala]
 ⚠ Bu linki kullanıcıya siz iletin (72 saat geçerli)
 ```
 
@@ -492,7 +492,7 @@ Gövde  [ <html> … {{link}} … </html> ]   Placeholder: {{ad}} {{link}}
 
 ---
 
-### 6.C — Firma Paneli (`my.kodbox.com.tr/`, tenant_admin + tenant_user)
+### 6.C — Firma Paneli (`my.example.com/`, tenant_admin + tenant_user)
 
 #### 6.C.1 Genel Bakış — `/`
 - **Amaç:** Firmanın günlük nabzı; yetkili olunan modüllere hızlı giriş.
@@ -598,7 +598,7 @@ Kategori ▿  Durum ▿   🔍
 #### 6.D.4 Masalar (QR üretme) — `/qr-menu/masalar`
 - **Erişim:** `qr.masa.yonet`.
 - **Bölgeler:** PageHeader + [+ Masa]; masa listesi (ad/no · QR önizleme · misafir URL · [QR indir/yazdır] · ⋯).
-- **Aksiyonlar:** masa ekle (ad/no) → QR üretilir (`qr.kodbox.com.tr/{slug}/menu/[masaKodu]`); QR PNG indir / toplu yazdır. Masa sil (onay). masaKodu stabil (immutable, QR kırılmasın). masaKodu verilmezse backend `ad`'dan benzersiz üretir.
+- **Aksiyonlar:** masa ekle (ad/no) → QR üretilir (`qr.example.com/{slug}/menu/[masaKodu]`); QR PNG indir / toplu yazdır. Masa sil (onay). masaKodu stabil (immutable, QR kırılmasın). masaKodu verilmezse backend `ad`'dan benzersiz üretir.
 
 ```
 QR Menü › Masalar                         [+ Masa]
@@ -661,13 +661,13 @@ QR Menü › Garson Çağrı   ● canlı
 
 ---
 
-### 6.G — Misafir Yüzey (`qr.kodbox.com.tr/{firmaSlug}/menu/[masaKodu]`)
+### 6.G — Misafir Yüzey (`qr.example.com/{firmaSlug}/menu/[masaKodu]`)
 
 #### 6.G.1 QR Dijital Menü (misafir)
 - **Amaç:** Anonim misafir menüyü görür; firma açtıysa garson çağırır.
 - **Erişim:** Auth yok. Firma host'tan, masa path'ten. Salt-okunur public endpoint (yalnız yayınlanmış menü). Rate-limit.
 - **Tasarım:** **Katman 2 Tenant-Branded** (DESIGN.md §9) — firma logo/renk/font; yapı sabit.
-- **Bölgeler:** sticky firma başlığı (logo+ad+masa) → sticky kategori sekmeleri → kategori bazlı ürün kartları (görsel, ad, açıklama, fiyat mono) → (opsiyonel) firma duyuru şeridi (cross-module kapı) → **Garson Çağır** butonu (entitlement açıksa) → alt funnel "Kodbox ile hazırlandı".
+- **Bölgeler:** sticky firma başlığı (logo+ad+masa) → sticky kategori sekmeleri → kategori bazlı ürün kartları (görsel, ad, açıklama, fiyat mono) → (opsiyonel) firma duyuru şeridi (cross-module kapı) → **Garson Çağır** butonu (entitlement açıksa) → alt funnel "Çarşı ile hazırlandı".
 - **Garson çağır:** `--brand-primary` buton → public write endpoint POST → başarı animasyonu + masa başına **cooldown** (tekrar spam engeli) → firmanın çalışan ekranlarına realtime düşer.
 - **Durumlar:** menü boş → "Menü hazırlanıyor"; entitlement kapalı → garson butonu hiç yok; yükleme → skeleton kartlar; hatalı masa/firma → nazik 404 (brand'siz nötr).
 
@@ -682,7 +682,7 @@ QR Menü › Garson Çağrı   ● canlı
  │ ₺45      │ │ ₺35      │
  └──────────┘ └──────────┘
         [ 🔔 Garson Çağır ]
-   ── Bu menü Kodbox ile hazırlandı → ──
+   ── Bu menü Çarşı ile hazırlandı → ──
 ```
 
 ---

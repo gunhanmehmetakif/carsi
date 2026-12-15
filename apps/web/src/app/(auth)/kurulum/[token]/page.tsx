@@ -34,8 +34,8 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { apiFetch, setAccessToken, ApiRequestError } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store";
-import type { LoginResponseDto } from "@kodbox/shared-types";
-import type { AbilitiesDto } from "@kodbox/shared-types";
+import type { LoginResponseDto } from "@carsi/shared-types";
+import type { AbilitiesDto } from "@carsi/shared-types";
 
 // ── Şifre gücü doğrulama ──────────────────────────────────────────────────────
 

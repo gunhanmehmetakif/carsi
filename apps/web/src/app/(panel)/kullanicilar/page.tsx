@@ -61,7 +61,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { ConfirmDialog } from "@/components/core/ConfirmDialog";
-import type { UserOzetDto } from "@kodbox/shared-types";
+import type { UserOzetDto } from "@carsi/shared-types";
 
 // ── Şema ─────────────────────────────────────────────────────────────────────
 

@@ -1,11 +1,11 @@
 /**
- * @kodbox/capability — okuma/yazma ayrımı (dondurulmuş modül kapısının temeli).
+ * @carsi/capability — okuma/yazma ayrımı (dondurulmuş modül kapısının temeli).
  *
  * Bu kural fail-closed olmak ZORUNDA: bilinmeyen bir aksiyon yazma sayılmalı ki
  * yarın bir modül yeni bir aksiyon (örn. `arsivle`) ilan ettiğinde, kimse listeyi
  * güncellemeyi unutsa bile dondurulmuş modülde o aksiyon sızmasın.
  */
-import { yazmaCapabilityMi, modulIdOf } from "@kodbox/capability";
+import { yazmaCapabilityMi, modulIdOf } from "@carsi/capability";
 
 describe("yazmaCapabilityMi — dondurulmuş modül salt-okunurluğu", () => {
   it("okuma aksiyonları yazma DEĞİLDİR", () => {

@@ -127,7 +127,7 @@ export class AlertsService {
       }
 
       const kaynakEtiketi = a.kaynak ? `[${a.kaynak}] ` : "";
-      const text = `[Kodbox ${a.severity.toUpperCase()}] ${kaynakEtiketi}${a.mesaj}`;
+      const text = `[Çarşı ${a.severity.toUpperCase()}] ${kaynakEtiketi}${a.mesaj}`;
       const url = `https://api.telegram.org/bot${botToken}/sendMessage`;
 
       const res = await fetch(url, {

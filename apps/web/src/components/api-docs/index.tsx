@@ -12,7 +12,7 @@ import Link from 'next/link';
 import { Globe, KeyRound, AlertCircle, ChevronRight, Copy, Check, ShieldCheck, Server, Download } from 'lucide-react';
 
 import { Skeleton } from '@/components/ui/skeleton';
-import type { ModulApiTanimi } from '@kodbox/module-contract';
+import type { ModulApiTanimi } from '@carsi/module-contract';
 import { apiRouteId } from './helpers';
 import {
   N8N_API_BASE,
@@ -290,7 +290,7 @@ export function GenelBilgiler({ sunucu = false }: { sunucu?: boolean }) {
             ) : (
               <p className="text-sm text-core-muted">
                 <strong className="text-core-fg">Bu yüzey halka açık değildir.</strong> n8n, API&apos;ye yalnız
-                sunucunun iç ağından ulaşır; public <code className="font-mono text-xs text-core-fg">api.kodbox.com.tr</code>{' '}
+                sunucunun iç ağından ulaşır; public <code className="font-mono text-xs text-core-fg">api.example.com</code>{' '}
                 üzerinden <code className="font-mono text-xs text-core-fg">/n8n/*</code> bloklanır (DEPLOY.md §5.1).
               </p>
             )

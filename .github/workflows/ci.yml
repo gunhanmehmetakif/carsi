@@ -1,6 +1,6 @@
 name: CI
 
-# KodBox CI — TESTING.md deseni. İki iş:
+# Çarşı CI — TESTING.md deseni. İki iş:
 #  1) checks   : DB'siz statik kapı — typecheck + hassasAlan migration taraması
 #                (SECURITY.md §13, apps/api/scripts/check-hassas-alan-migrations.ts) + build.
 #                Her PR'da HIZLI ve GÜVENİLİR gate.
@@ -27,11 +27,11 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @kodbox/api prisma:generate
+      - run: pnpm --filter @carsi/api prisma:generate
       - name: Typecheck (tüm paketler)
         run: pnpm typecheck
       - name: HassasAlan migration taraması (SECURITY §13 — v1: şifreli kolon sözleşmesi)
-        run: pnpm --filter @kodbox/api check:hassas-alan
+        run: pnpm --filter @carsi/api check:hassas-alan
       - name: Build
         run: pnpm build
 
@@ -44,11 +44,11 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: kodbox
+          POSTGRES_DB: carsi
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d kodbox"
+          --health-cmd "pg_isready -U postgres -d carsi"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -63,8 +63,8 @@ jobs:
           --health-retries 10
     env:
       # İki RLS rolü (db/init/00-init.sql tarafından kurulur).
-      DATABASE_URL: postgresql://kodbox_app:app@localhost:5432/kodbox?schema=public
-      DATABASE_URL_ADMIN: postgresql://kodbox_admin:admin@localhost:5432/kodbox?schema=public
+      DATABASE_URL: postgresql://carsi_app:app@localhost:5432/carsi?schema=public
+      DATABASE_URL_ADMIN: postgresql://carsi_admin:admin@localhost:5432/carsi?schema=public
       REDIS_URL: redis://localhost:6379
       JWT_ACCESS_SECRET: ci-access-secret
       JWT_REFRESH_SECRET: ci-refresh-secret
@@ -80,18 +80,18 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @kodbox/api prisma:generate
+      - run: pnpm --filter @carsi/api prisma:generate
 
       - name: Postgres rollerini kur (db/init/00-init.sql)
         env:
           PGPASSWORD: postgres
-        run: psql -h localhost -U postgres -d kodbox -v ON_ERROR_STOP=1 -f db/init/00-init.sql
+        run: psql -h localhost -U postgres -d carsi -v ON_ERROR_STOP=1 -f db/init/00-init.sql
 
       - name: Migrationları uygula (app rolü)
-        run: pnpm --filter @kodbox/api migrate:deploy
+        run: pnpm --filter @carsi/api migrate:deploy
 
       - name: Şifreleme anahtarı üret (KEK — CI'ya özel, kalıcı değil)
-        run: echo "KODBOX_KEK_V1=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+        run: echo "CARSI_KEK_V1=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
 
       - name: Testler (--runInBand — paylaşılan test DB'si)
-        run: pnpm --filter @kodbox/api test
+        run: pnpm --filter @carsi/api test

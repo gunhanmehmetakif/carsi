@@ -18,7 +18,7 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { copKutusuApi } from '@/lib/api/endpoints';
 import { queryKeys } from '@/lib/query/keys';
-import type { TrashItemDto } from '@kodbox/shared-types';
+import type { TrashItemDto } from '@carsi/shared-types';
 
 function KalanGunBadge({ gun }: { gun: number }) {
   if (gun <= 3) {

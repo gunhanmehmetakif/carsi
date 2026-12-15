@@ -13,7 +13,7 @@
 -- push_subscription.endpoint: kısmi unique WHERE deleted_at IS NULL (SCHEMA §3.9,
 --     §0.1.1 konvansiyonu — user.eposta ile aynı desen, 0002_rls'teki
 --     user_eposta_aktif_key ile birebir).
--- GRANT ALL → kodbox_admin (bypass rolü için).
+-- GRANT ALL → carsi_admin (bypass rolü için).
 
 -- ---------------------------------------------------------------------------
 -- 1) Enum
@@ -146,6 +146,6 @@ CREATE POLICY tenant_isolation ON "push_subscription"
 --    sonraki tablolar için açıkça tekrar grant gerekir.
 -- ---------------------------------------------------------------------------
 
-GRANT ALL ON TABLE "notification"         TO kodbox_admin;
-GRANT ALL ON TABLE "notification_receipt" TO kodbox_admin;
-GRANT ALL ON TABLE "push_subscription"    TO kodbox_admin;
+GRANT ALL ON TABLE "notification"         TO carsi_admin;
+GRANT ALL ON TABLE "notification_receipt" TO carsi_admin;
+GRANT ALL ON TABLE "push_subscription"    TO carsi_admin;

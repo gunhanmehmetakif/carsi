@@ -29,7 +29,7 @@ async function bootstrap(): Promise<void> {
     origin: true,
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    // x-kodbox-tenant-slug: misafir yüzey (qr.kodbox.com.tr) tenant'ı bu header'la
+    // x-carsi-tenant-slug: misafir yüzey (qr.example.com) tenant'ı bu header'la
     // gönderir; cross-origin preflight'ta izinli olmazsa menü fetch'i düşer.
     // X-Api-Key + Idempotency-Key: /public/randevu/* (R4) — CORS `*` niyeti (PRD
     // §"Public API Endpoint'leri") `origin: true` (yansıtılan origin) ile zaten
@@ -39,7 +39,7 @@ async function bootstrap(): Promise<void> {
       "Content-Type",
       "Authorization",
       "X-CSRF-Token",
-      "x-kodbox-tenant-slug",
+      "x-carsi-tenant-slug",
       "X-Api-Key",
       "Idempotency-Key",
     ],
@@ -57,7 +57,7 @@ async function bootstrap(): Promise<void> {
   // sadece JSON olarak servis edilir (interaktif UI herkese açılmaz). Global prefix
   // dışında sabit yol (bkz. FRONTEND API Dokümanları sayfası: /api-dokumanlari).
   const swaggerConfig = new DocumentBuilder()
-    .setTitle("KodBox Entegrasyon API")
+    .setTitle("Çarşı Entegrasyon API")
     .setDescription(
       "Entegratöre açık B2B uçlar. İki yüzey: (1) `/public/*` — firma web sitesi formu " +
         "(API-key + Turnstile + Origin); (2) `/n8n/*` — sunucu-sunucu otomasyon (n8n/WhatsApp, " +
@@ -81,7 +81,7 @@ async function bootstrap(): Promise<void> {
   const port = Number(process.env.API_PORT ?? 3001);
   await app.listen(port);
   new Logger("Bootstrap").log(
-    `Kodbox API ${port} portunda · /health · /api/v1`,
+    `Çarşı API ${port} portunda · /health · /api/v1`,
   );
 }
 

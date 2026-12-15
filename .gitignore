@@ -28,3 +28,7 @@ Thumbs.db
 
 # yerel deneme/scratch — git'e girmez
 lottie-test/
+
+# yerel AI araç dosyaları
+.claude/
+CLAUDE.md

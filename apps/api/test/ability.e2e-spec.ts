@@ -12,7 +12,7 @@
  *
  * AbilityService'i doğrudan çağırmıyoruz (Nest DI kurmaya gerek yok); onun
  * yaptığı ile dışa dönük olarak AYNI şeyi yapıyoruz: entitlement + grant
- * listelerini tenant-scoped RLS istemcisinden oku → @kodbox/capability'nin
+ * listelerini tenant-scoped RLS istemcisinden oku → @carsi/capability'nin
  * `can()`'iyle kesiştir. Bu, "dışa dönük davranışı test et" ilkesine uyar
  * (TESTING.md giriş notu).
  *
@@ -30,7 +30,7 @@
  */
 import { PrismaClient } from "@prisma/client";
 import { createTenantClient } from "../src/core/prisma/tenant-extension";
-import { can as capCan, anyMatch } from "@kodbox/capability";
+import { can as capCan, anyMatch } from "@carsi/capability";
 import { AbilityService } from "../src/common/ability.service";
 import type { PrismaService } from "../src/core/prisma/prisma.service";
 import type { CurrentUser } from "../src/common/decorators/current-user.decorator";
@@ -61,7 +61,7 @@ async function temizle(): Promise<void> {
 /**
  * AbilityService.can(user, cap) ile dışa dönük olarak AYNI hesap:
  * entitlement + grant, tenant-scoped RLS istemcisinden (forCurrentTenant ile
- * aynı uzantı) okunur → @kodbox/capability.can() ile kesiştirilir.
+ * aynı uzantı) okunur → @carsi/capability.can() ile kesiştirilir.
  * `tenant_user` (varsayılan) rolü içindir.
  */
 async function effectiveCan(cap: string): Promise<boolean> {

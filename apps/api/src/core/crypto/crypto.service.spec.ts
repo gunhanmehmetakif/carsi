@@ -32,7 +32,7 @@ interface DekSatir {
  * tenant_dek'i taklit eden sahte bypass servisi.
  * `auditKayitlari` ile "DEK fetch kaç kez audit'lendi" sayılır (iddia #6).
  */
-function sahteOrtam(kekEnv: Record<string, string> = { KODBOX_KEK_V1: KEK_A }) {
+function sahteOrtam(kekEnv: Record<string, string> = { CARSI_KEK_V1: KEK_A }) {
   const tablo: DekSatir[] = [];
   const auditKayitlari: string[] = [];
 
@@ -202,7 +202,7 @@ describe("CryptoService — envelope encryption (SECURITY.md §13)", () => {
     expect(
       () =>
         new EnvKekProvider({
-          KODBOX_KEK_V1: "dev-totp-encryption-key-change-me-32b",
+          CARSI_KEK_V1: "dev-totp-encryption-key-change-me-32b",
         } as NodeJS.ProcessEnv),
     ).toThrow(/64 hex karakter olmalı/);
   });
@@ -211,8 +211,8 @@ describe("CryptoService — envelope encryption (SECURITY.md §13)", () => {
     expect(
       () =>
         new EnvKekProvider({
-          KODBOX_KEK_V1: KEK_A,
-          KODBOX_KEK_AKTIF_VERSIYON: "2",
+          CARSI_KEK_V1: KEK_A,
+          CARSI_KEK_AKTIF_VERSIYON: "2",
         } as NodeJS.ProcessEnv),
     ).toThrow(/tanımlı değil/);
   });
@@ -290,13 +290,13 @@ describe("CryptoService — envelope encryption (SECURITY.md §13)", () => {
 
   it("7c. TEHDİT MODELİ: DB'nin tamamına sahip olan biri YANLIŞ KEK ile PII'yi çözemez", async () => {
     // Firma A, KEK_A ile şifreliyor.
-    const ortam = sahteOrtam({ KODBOX_KEK_V1: KEK_A });
+    const ortam = sahteOrtam({ CARSI_KEK_V1: KEK_A });
     const id = ortam.service.yeniSatirId();
     const sifreli = await ortam.service.sifrele(FIRMA_A, alan(id), "05321234567");
 
     // Saldırgan tüm DB'yi (tenant_dek dahil) ele geçirdi ama KEK env'de kaldı;
     // elindeki başka bir anahtarla açmaya çalışıyor.
-    const saldirgan = sahteOrtam({ KODBOX_KEK_V1: KEK_B });
+    const saldirgan = sahteOrtam({ CARSI_KEK_V1: KEK_B });
     saldirgan.tablo.push(...ortam.tablo); // çalınmış tenant_dek satırları
 
     await expect(saldirgan.service.coz(FIRMA_A, alan(id), sifreli)).rejects.toThrow(
@@ -305,11 +305,11 @@ describe("CryptoService — envelope encryption (SECURITY.md §13)", () => {
   });
 
   it("7d. eski KEK sürümü env'den silinirse o DEK'ler açılamaz (rotasyon uyarısı)", async () => {
-    const ortam = sahteOrtam({ KODBOX_KEK_V1: KEK_A });
+    const ortam = sahteOrtam({ CARSI_KEK_V1: KEK_A });
     await ortam.service.tenantDekGarantiEt(FIRMA_A);
 
     // v1 ile sarılı DEK var ama env'de yalnız v2 kaldı → erken silme senaryosu.
-    const sonraki = sahteOrtam({ KODBOX_KEK_V2: KEK_B });
+    const sonraki = sahteOrtam({ CARSI_KEK_V2: KEK_B });
     sonraki.tablo.push(...ortam.tablo);
 
     await expect(sonraki.service.tenantDekGarantiEt(FIRMA_A)).rejects.toThrow(

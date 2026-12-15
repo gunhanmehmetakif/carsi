@@ -1,4 +1,4 @@
-# Kodbox — Backend Mimari & API Sözleşmesi (BACKEND.md)
+# Çarşı — Backend Mimari & API Sözleşmesi (BACKEND.md)
 
 > Sürüm: 1.5 · Tarih: 2026-07-20 · Durum: Onay için taslak
 >
@@ -29,7 +29,7 @@
 Tek repo; backend + frontend + paylaşılan paketler.
 
 ```
-kodbox/
+carsi/
 ├── apps/
 │   ├── api/                     # NestJS (backend)
 │   │   ├── src/
@@ -112,11 +112,11 @@ prisma.$extends({
 Tavuk-yumurta çözümü. Şifre asla env'de durmaz.
 
 ```
-pnpm --filter api create-admin --email=ben@kodbox.com.tr --ad="Mehmet Akif"
+pnpm --filter api create-admin --email=admin@example.com --ad="Ayşe Yılmaz"
 ```
 - `user` (rol=platform_admin, tenant_id=NULL, sifre_hash=NULL) oluşturur.
 - Bir **kurulum (davet) token**'ı üretir; **kurulum linkini stdout'a** yazar.
-- Sen linke gidip (`my.kodbox.com.tr/kurulum/<token>`) şifreni belirlersin.
+- Sen linke gidip (`my.example.com/kurulum/<token>`) şifreni belirlersin.
 - Idempotent: e-posta varsa "zaten var" der (yanlışlıkla ikinci admin yok).
 - Aynı komut ileride ek platform_admin için de kullanılabilir.
 

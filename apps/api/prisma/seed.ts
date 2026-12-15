@@ -5,11 +5,11 @@
  *   - module upsert: 'qr' (QR Menü), 'duyuru' (Duyurular)
  *   - email_template upsert: 'sifre_sifirlama', 'yeni_cihaz', 'sistem_uyarisi', '2fa_dogrulama_kodu'
  *   - 3 demo firma (tenant) + her birine 1 tenant_admin + 1 tenant_user
- *   - platform_admin kullanıcı (admin@kodbox.local, giriş hazır)
+ *   - platform_admin kullanıcı (admin@carsi.local, giriş hazır)
  *   - Köşe Kafe: entitlements + tenant_modules + grants + QR/duyuru demo verisi
  *   - Banu Kafe: duyuru entitlement
  *   - Deniz Restoran: qr entitlement (garson_cagri KAPALI — iç-özellik testi)
- *   - DEV şifreler: platform_admin = Admin1234!, Köşe Kafe = Kodbox123!
+ *   - DEV şifreler: platform_admin = Admin1234!, Köşe Kafe = Carsi123!
  *
  * Tüm işlemler bypass rolüyle (DATABASE_URL_ADMIN) yapılır: cross-tenant +
  * platform yazımı tek bypass mekanizmasıyla (SCHEMA.md §1.2). Idempotent.
@@ -68,7 +68,7 @@ async function main(): Promise<void> {
   //     YALNIZ demo veri bloğu içinde kullanılır (yorum satırında).
   // ---------------------------------------------------------------------------
   // const platformAdminPass = await bcrypt.hash("Admin1234!", 10);
-  // const tenantDevPass = await bcrypt.hash("Kodbox123!", 10);
+  // const tenantDevPass = await bcrypt.hash("Carsi123!", 10);
 
   // ---------------------------------------------------------------------------
   // 1) Modül registry (module tablosu) — idempotent upsert
@@ -104,13 +104,13 @@ async function main(): Promise<void> {
     create: {
       anahtar: "sifre_sifirlama",
       ad: "Şifre Sıfırlama",
-      subject: "Kodbox — Şifre Sıfırlama Talebi",
+      subject: "Çarşı — Şifre Sıfırlama Talebi",
       html: `<!DOCTYPE html>
 <html lang="tr">
 <head><meta charset="UTF-8"><title>Şifre Sıfırlama</title></head>
 <body style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px">
   <h2 style="color:#1e293b">Merhaba {{ad}},</h2>
-  <p>Kodbox hesabınız için şifre sıfırlama talebinde bulundunuz.</p>
+  <p>Çarşı hesabınız için şifre sıfırlama talebinde bulundunuz.</p>
   <p>Yeni şifrenizi oluşturmak için aşağıdaki bağlantıya tıklayın:</p>
   <p style="margin:24px 0">
     <a href="{{link}}" style="background:#6d28d9;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;display:inline-block">
@@ -130,13 +130,13 @@ async function main(): Promise<void> {
     create: {
       anahtar: "yeni_cihaz",
       ad: "Yeni Cihaz Girişi",
-      subject: "Kodbox — Yeni Cihazdan Giriş Yapıldı",
+      subject: "Çarşı — Yeni Cihazdan Giriş Yapıldı",
       html: `<!DOCTYPE html>
 <html lang="tr">
 <head><meta charset="UTF-8"><title>Yeni Cihaz Girişi</title></head>
 <body style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px">
   <h2 style="color:#1e293b">Merhaba {{ad}},</h2>
-  <p>Kodbox hesabınıza yeni bir cihazdan giriş yapıldı.</p>
+  <p>Çarşı hesabınıza yeni bir cihazdan giriş yapıldı.</p>
   <p>Bu girişi siz yapmadıysanız hesabınızı güvenceye almak için hemen şifrenizi sıfırlayın:</p>
   <p style="margin:24px 0">
     <a href="{{link}}" style="background:#dc2626;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;display:inline-block">
@@ -156,17 +156,17 @@ async function main(): Promise<void> {
     create: {
       anahtar: "sistem_uyarisi",
       ad: "Sistem Uyarısı",
-      subject: "Kodbox — Sistem Uyarısı",
+      subject: "Çarşı — Sistem Uyarısı",
       html: `<!DOCTYPE html>
 <html lang="tr">
 <head><meta charset="UTF-8"><title>Sistem Uyarısı</title></head>
 <body style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px">
-  <h2 style="color:#b45309">Kodbox Sistem Uyarısı</h2>
+  <h2 style="color:#b45309">Çarşı Sistem Uyarısı</h2>
   <p>Aşağıdaki sistem olayı tespit edildi:</p>
   <div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:6px;padding:16px;margin:16px 0">
     <p style="margin:0;color:#92400e">{{mesaj}}</p>
   </div>
-  <p style="color:#64748b;font-size:14px">Bu uyarı Kodbox platform izleme sistemi tarafından otomatik olarak gönderilmiştir.</p>
+  <p style="color:#64748b;font-size:14px">Bu uyarı Çarşı platform izleme sistemi tarafından otomatik olarak gönderilmiştir.</p>
 </body>
 </html>`,
       placeholders: ["{{mesaj}}"],
@@ -179,7 +179,7 @@ async function main(): Promise<void> {
     create: {
       anahtar: "2fa_dogrulama_kodu",
       ad: "2FA Doğrulama Kodu",
-      subject: "Kodbox — Doğrulama Kodunuz",
+      subject: "Çarşı — Doğrulama Kodunuz",
       html: `<!DOCTYPE html>
 <html lang="tr">
 <head><meta charset="UTF-8"><title>Doğrulama Kodu</title></head>
@@ -299,20 +299,20 @@ async function main(): Promise<void> {
   //    NOT: yalnız DEV seed; prod'da kurulum linki akışı kullanılır.
   // ---------------------------------------------------------------------------
 
-  const platformAdminMevcut = await idForEposta("admin@kodbox.local");
+  const platformAdminMevcut = await idForEposta("admin@carsi.local");
   await prisma.user.upsert({
     where: { id: platformAdminMevcut },
     update: { sifreHash: platformAdminPass },
     create: {
       tenantId: null,
-      eposta: "admin@kodbox.local",
+      eposta: "admin@carsi.local",
       ad: "Platform Yöneticisi",
       rol: "platform_admin",
       sifreHash: platformAdminPass,
     },
   });
 
-  console.log("  ✓ platform_admin upsert edildi (admin@kodbox.local)");
+  console.log("  ✓ platform_admin upsert edildi (admin@carsi.local)");
 
   // ---------------------------------------------------------------------------
   // 5) Dev şifreler — Köşe Kafe admin + çalışan için demo giriş şifresi
@@ -608,9 +608,9 @@ async function main(): Promise<void> {
   // ---------------------------------------------------------------------------
 
   console.log("\n--- DEV GİRİŞ BİLGİLERİ (yalnız local/dev) ---");
-  console.log("Platform Admin : admin@kodbox.local  / Admin1234!");
-  console.log("Köşe Kafe Admin: admin@kosekafe.local / Kodbox123!");
-  console.log("Köşe Kafe User : calisan@kosekafe.local / Kodbox123!");
+  console.log("Platform Admin : admin@carsi.local  / Admin1234!");
+  console.log("Köşe Kafe Admin: admin@kosekafe.local / Carsi123!");
+  console.log("Köşe Kafe User : calisan@kosekafe.local / Carsi123!");
   console.log("--------------------------------------------------");
   */
   // ======================================================================

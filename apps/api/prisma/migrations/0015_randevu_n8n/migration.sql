@@ -91,8 +91,8 @@ CREATE POLICY tenant_isolation ON "randevu_yetkili_telefon"
   WITH CHECK ("tenant_id" = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
 
 -- ---------------------------------------------------------------------------
--- 4) GRANT — bypass rolüne (kodbox_admin) yeni tablolar açılır (0014 deseni).
+-- 4) GRANT — bypass rolüne (carsi_admin) yeni tablolar açılır (0014 deseni).
 -- ---------------------------------------------------------------------------
 
-GRANT ALL ON TABLE "randevu_n8n_key"           TO kodbox_admin;
-GRANT ALL ON TABLE "randevu_yetkili_telefon"   TO kodbox_admin;
+GRANT ALL ON TABLE "randevu_n8n_key"           TO carsi_admin;
+GRANT ALL ON TABLE "randevu_yetkili_telefon"   TO carsi_admin;

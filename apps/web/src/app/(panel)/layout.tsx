@@ -4,7 +4,7 @@ import { Topbar } from "@/components/core/Topbar";
 import { BottomNav } from "@/components/core/BottomNav";
 
 /**
- * (panel) kabuğu — Firma paneli (tenant_admin + tenant_user), my.kodbox.com.tr/.
+ * (panel) kabuğu — Firma paneli (tenant_admin + tenant_user), my.example.com/.
  * DESIGN.md §8.1/§8.2; FRONTEND.md §5.3.
  * Sidebar varyant=tenant: Genel Bakış + manifest modüller (ability filtreli) +
  *   tenant_admin ise Kullanıcılar/Ayarlar/Oturumlar.

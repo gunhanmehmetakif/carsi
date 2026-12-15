@@ -3,7 +3,7 @@
 /**
  * / — Firma Genel Bakış (FRONTEND.md §6.C.1).
  *
- * - Apex host kontrolü: kodbox.com.tr üzerindeyse Landing bileşeni render et.
+ * - Apex host kontrolü: example.com üzerindeyse Landing bileşeni render et.
  *   Landing.tsx auth+landing agent tarafından sağlanır; yoksa panel görünür.
  * - Firma logo + ad (firmaApi.getProfil)
  * - Erişilebilir modül kartları (moduleManifests + useAbility, yetkisizse yok)
@@ -162,7 +162,7 @@ function FirmaGenelBakisContent() {
           </p>
           {profil?.slug && (
             <p className="text-sm text-core-muted">
-              {profil.slug}.kodbox.com.tr
+              {profil.slug}.example.com
             </p>
           )}
         </div>

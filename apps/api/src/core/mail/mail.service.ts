@@ -23,7 +23,7 @@ export const MAIL_QUEUE = "mail";
 
 /**
  * MailService — merkezî kuyruklu mail servisi (prd.md Bildirim & E-posta).
- * Kodbox e-postayı doğrudan GÖNDERMEZ: şablonu DB'den render eder, email_log yazar,
+ * Çarşı e-postayı doğrudan GÖNDERMEZ: şablonu DB'den render eder, email_log yazar,
  * BullMQ 'mail' kuyruğuna iş bırakır. Worker (MailProcessor) webhook'a {to,subject,html} POST eder.
  */
 @Injectable()
@@ -65,7 +65,7 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
       where: { anahtar: templateAnahtar },
     });
 
-    const subject = tpl ? this.render(tpl.subject, variables) : `Kodbox: ${templateAnahtar}`;
+    const subject = tpl ? this.render(tpl.subject, variables) : `Çarşı: ${templateAnahtar}`;
     const html = tpl
       ? this.render(tpl.html, variables)
       : `<p>${this.render("{{mesaj}}", variables) || templateAnahtar}</p>`;

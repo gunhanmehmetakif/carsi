@@ -1,5 +1,5 @@
 /**
- * Excel/CSV export — eski bul.kodbox.com.tr panelinin kolon mapping'i (server.js
+ * Excel/CSV export — eski müşteri bulucu panelinin kolon mapping'i (server.js
  * §EXPORT ENDPOINTS) native TS'e taşınmıştır. Yalnız en az bir satırda dolu olan
  * kolonlar dahil edilir (boş kolonları göstermeme deseni korunur).
  */

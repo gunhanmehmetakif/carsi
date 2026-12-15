@@ -1,5 +1,5 @@
 /**
- * Kodbox Service Worker — FRONTEND.md §4.10.
+ * Çarşı Service Worker — FRONTEND.md §4.10.
  *
  * Strateji:
  *   - Install: uygulama kabuğunu önbellekle + skipWaiting
@@ -14,7 +14,7 @@
  * SW SKIP_WAITING mesajı alınca hemen aktive olur (sessiz güncelleme).
  */
 
-const CACHE_VERSION = 'kodbox-v2';
+const CACHE_VERSION = 'carsi-v2';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 
 /** Uygulama kabuğu (install'da önbelleklenir). */
@@ -130,7 +130,7 @@ self.addEventListener('push', (event) => {
     data = {};
   }
 
-  const baslik = data.baslik || 'Kodbox';
+  const baslik = data.baslik || 'Çarşı';
   const options = {
     body: data.govde || '',
     icon: '/favicon-32x32.png',

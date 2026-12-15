@@ -18,8 +18,8 @@ import { Providers } from '@/lib/providers';
 
 export const metadata: Metadata = {
   title: {
-    default: 'Kodbox',
-    template: '%s — Kodbox',
+    default: 'Çarşı',
+    template: '%s — Çarşı',
   },
   description: 'Çok-kiracılı modüler B2B SaaS platformu',
   manifest: '/manifest.webmanifest',
@@ -34,7 +34,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'Kodbox',
+    title: 'Çarşı',
   },
   other: {
     // iOS "Ana Ekrana Ekle" desteği

@@ -45,6 +45,7 @@ import { useUiStore } from '@/lib/store';
 import { logout } from '@/lib/auth/session';
 import { useNavGroups, type NavGroup, type SidebarVaryant } from '@/lib/nav-groups';
 
+import { CarsiMark } from '@/components/core/CarsiMark';
 export type { SidebarVaryant };
 
 /** `lg` (1024px) ile `xl` (1280px) arası — rail hâlâ görünür ama 264px'e yer yok. */
@@ -408,7 +409,7 @@ export function Sidebar({ varyant = 'platform' }: SidebarProps) {
         )}
       >
         <div className="flex h-11 w-11 flex-none items-center justify-center rounded-[14px] bg-core-accent-bright font-display text-[17px] font-bold text-white">
-          K
+          <CarsiMark size={28} />
         </div>
         <div
           className={cn(
@@ -418,7 +419,7 @@ export function Sidebar({ varyant = 'platform' }: SidebarProps) {
           )}
         >
           <span className="truncate font-display text-lg font-bold leading-tight text-white">
-            KodBox
+            Çarşı
           </span>
           <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-rail-sub">
             {varyant === 'platform' ? 'Platform' : 'Firma'}

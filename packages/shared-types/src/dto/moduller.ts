@@ -2,7 +2,7 @@
  * Platform — Modüller (registry) DTO sözleşmesi — BACKEND.md §5.5 / GET /moduller.
  * Self-registered modüllerin manifest yansıması (salt görüntüleme).
  *
- * Not: `ModuleDetayDto`/`ModulOzetDto` şekli @kodbox/module-contract'taki
+ * Not: `ModuleDetayDto`/`ModulOzetDto` şekli @carsi/module-contract'taki
  * `ModuleManifest`/`ModulOzetDto` ile birebir eşdeğerdir; paketler arası
  * bağımlılık eklememek için burada yerel kopya tanımlanır (registered-modules.ts
  * ile aynı gerekçe — circular/gereksiz bağımlılık önleme).

@@ -1,7 +1,7 @@
 /**
  * create-admin — ilk platform_admin bootstrap CLI (BACKEND.md §4).
  *
- *   pnpm --filter @kodbox/api create-admin --email=ben@kodbox.com.tr --ad="Mehmet Akif"
+ *   pnpm --filter @carsi/api create-admin --email=admin@example.com --ad="Ayşe Yılmaz"
  *
  * - `user` (rol=platform_admin, tenant_id=NULL, sifre_hash=NULL) oluşturur.
  * - Tek kullanımlık KURULUM token'ı üretir; kurulum LİNKİNİ stdout'a yazar.
@@ -19,7 +19,7 @@ import { randomBytes, createHash } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 
 const KURULUM_TTL_SAAT = 72;
-const PANEL_HOST = process.env.PANEL_HOST ?? "my.kodbox.com.tr";
+const PANEL_HOST = process.env.PANEL_HOST ?? "my.example.com";
 
 function parseArgs(argv: string[]): Record<string, string> {
   const out: Record<string, string> = {};
@@ -41,7 +41,7 @@ async function main(): Promise<void> {
 
   if (!email || !ad) {
     console.error(
-      'Kullanım: create-admin --email=ben@kodbox.com.tr --ad="Mehmet Akif"',
+      'Kullanım: create-admin --email=admin@example.com --ad="Ayşe Yılmaz"',
     );
     process.exit(1);
   }

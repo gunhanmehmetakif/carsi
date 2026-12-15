@@ -5,9 +5,9 @@
  * - İstek `credentials: 'include'` (refresh httpOnly cookie).
  * - 401 → bir kez /auth/refresh dener → başarısızsa oturum temizlenir + /giris.
  * - JSON (apiFetch) ve multipart (apiUpload) aynı auth + refresh-retry + zarf mantığını paylaşır.
- * - Yanıt zarfı: { data, meta } / { error } (BACKEND.md §5.2; @kodbox/shared-types).
+ * - Yanıt zarfı: { data, meta } / { error } (BACKEND.md §5.2; @carsi/shared-types).
  */
-import type { ApiError, ApiSuccess } from "@kodbox/shared-types";
+import type { ApiError, ApiSuccess } from "@carsi/shared-types";
 import { getAccessToken, setAccessToken } from "./token";
 
 const API_BASE =

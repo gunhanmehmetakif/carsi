@@ -4,8 +4,8 @@
  * "Bu üç test geçmeden R1'e geçilmez."
  *
  * GERÇEK Postgres ile çalışır (mock değil):
- *   - base  (DATABASE_URL)        → RLS'e tabi app rolü (kodbox_app)
- *   - admin (DATABASE_URL_ADMIN)  → BYPASSRLS rolü (kodbox_admin)
+ *   - base  (DATABASE_URL)        → RLS'e tabi app rolü (carsi_app)
+ *   - admin (DATABASE_URL_ADMIN)  → BYPASSRLS rolü (carsi_admin)
  *
  * A) İki farklı tenant, EŞZAMANLI istek → connection pool sızıntısı yok. `randevu`
  *    ana tablosu VE `randevu_etiket_iliskisi` join tablosu dahil (MODULE-STANDARD

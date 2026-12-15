@@ -100,5 +100,5 @@ CREATE POLICY tenant_isolation ON "musteri_bulma_sonuc"
 -- 4) GRANT — bypass rolüne yeni tablolar açılır (0002_rls/0003_modules deseniyle uyumlu).
 -- ---------------------------------------------------------------------------
 
-GRANT ALL ON TABLE "musteri_bulma_arama" TO kodbox_admin;
-GRANT ALL ON TABLE "musteri_bulma_sonuc" TO kodbox_admin;
+GRANT ALL ON TABLE "musteri_bulma_arama" TO carsi_admin;
+GRANT ALL ON TABLE "musteri_bulma_sonuc" TO carsi_admin;

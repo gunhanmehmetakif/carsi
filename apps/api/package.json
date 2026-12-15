@@ -1,8 +1,8 @@
 {
-  "name": "@kodbox/api",
+  "name": "@carsi/api",
   "version": "0.0.0",
   "private": true,
-  "description": "Kodbox API — NestJS (çekirdek: auth, tenant/rls, prisma)",
+  "description": "Çarşı API — NestJS (çekirdek: auth, tenant/rls, prisma)",
   "scripts": {
     "build": "nest build",
     "dev": "nest start --watch",
@@ -23,8 +23,8 @@
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1077.0",
     "@aws-sdk/s3-request-presigner": "^3.1077.0",
-    "@kodbox/capability": "workspace:*",
-    "@kodbox/module-contract": "workspace:*",
+    "@carsi/capability": "workspace:*",
+    "@carsi/module-contract": "workspace:*",
     "@nestjs/common": "^11.0.1",
     "@nestjs/core": "^11.0.1",
     "@nestjs/jwt": "^11.0.2",

@@ -3,7 +3,7 @@
  * Yalnız agrege/salt-okunur; `prisma.admin` (RLS bypass, platform görünümü).
  */
 import { Injectable } from "@nestjs/common";
-import type { ModulOzetProvider, ModulOzetDto } from "@kodbox/module-contract";
+import type { ModulOzetProvider, ModulOzetDto } from "@carsi/module-contract";
 import { PrismaService } from "../../core/prisma/prisma.service";
 
 @Injectable()

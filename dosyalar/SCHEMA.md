@@ -1,4 +1,4 @@
-# Kodbox — Veri Modeli (SCHEMA.md)
+# Çarşı — Veri Modeli (SCHEMA.md)
 
 > Sürüm: 1.5 · Tarih: 2026-07-20 · Durum: Onay için taslak
 >

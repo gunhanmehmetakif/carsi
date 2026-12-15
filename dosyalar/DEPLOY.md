@@ -1,10 +1,10 @@
-# Kodbox — Altyapı & Dağıtım (DEPLOY.md)
+# Çarşı — Altyapı & Dağıtım (DEPLOY.md)
 
 > Sürüm: 1.4 · Tarih: 2026-08-18 · Durum: Onay için taslak
 >
 > Revizyon 1.4: **Randevu n8n API — iç-ağ izolasyonu** (prd-randevu-n8n.md kararı, 2026-08-18). `/api/v1/n8n/*` yüzeyi halka açık Traefik router'ından çıkarıldı; yalnız Coolify **iç Docker ağından** erişilir (§5.1). Sebep: n8n güvenilir sunucu-sunucu yüzeyi PII döndürür; kod katmanı (`nk_` anahtarı + K1 yetkili-telefon + KVKK log) yerinde kalır, üstüne **ağ katmanı "dışarı erişemez" garantisi** eklenir. Uygulama katmanında IP ile "local" ayrımı **GÜVENSİZDİR** (`X-Forwarded-For` istemci-kontrollü + `main.ts`'te `trust proxy` yok → spoof edilebilir); bu yüzden kararı ağ katmanı verir, kod değil.
 >
-> Revizyon 1.3: **Randevu Modülü** (prd-randevu.md v1.6) senkronu — env tablosuna `TURNSTILE_SECRET_KEY` (api, secret) + `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (web, public) eklendi; PII envelope encryption kök anahtarı `KODBOX_KEK_V{n}` (+ `KODBOX_KEK_AKTIF_VERSIYON`) tabloya işlendi (§3). Deploy sırası notu: `hassasAlanlar` boot doğrulaması için `migrate deploy` app boot'undan ÖNCE (mevcut Dockerfile CMD zaten böyle).
+> Revizyon 1.3: **Randevu Modülü** (prd-randevu.md v1.6) senkronu — env tablosuna `TURNSTILE_SECRET_KEY` (api, secret) + `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (web, public) eklendi; PII envelope encryption kök anahtarı `CARSI_KEK_V{n}` (+ `CARSI_KEK_AKTIF_VERSIYON`) tabloya işlendi (§3). Deploy sırası notu: `hassasAlanlar` boot doğrulaması için `migrate deploy` app boot'undan ÖNCE (mevcut Dockerfile CMD zaten böyle).
 >
 > Revizyon 1.2: **Bildirim Çekirdek Servisi** için Web Push (VAPID) ortam değişkenleri ve `push`/`notification-purge` BullMQ kuyrukları eklendi; çok-instance realtime (Socket.io Redis adapter) için `user:{userId}` odasına dair "gelecek sağlamlaştırma" notu işlendi.
 >
@@ -64,19 +64,19 @@ pnpm dev                        # turbo: api + web + worker watch
 | `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` | api | Kısa access + rotating refresh |
 | `ACCESS_TOKEN_TTL` (15m) / `REFRESH_TOKEN_TTL` (30d) | api | |
 | `TOTP_ENC_KEY` | api | 2FA secret şifreleme (envelope) |
-| `KODBOX_KEK_V{n}` (`KODBOX_KEK_V1`, …) | api/worker | PII envelope encryption kök anahtarı (KEK, 64 hex) — DB'de asla bulunmaz (SECURITY.md §13). Randevu modülü ilk tüketici |
-| `KODBOX_KEK_AKTIF_VERSIYON` (opsiyonel) | api/worker | Aktif KEK sürüm no (rotasyon; yoksa en yüksek `_V{n}`) |
+| `CARSI_KEK_V{n}` (`CARSI_KEK_V1`, …) | api/worker | PII envelope encryption kök anahtarı (KEK, 64 hex) — DB'de asla bulunmaz (SECURITY.md §13). Randevu modülü ilk tüketici |
+| `CARSI_KEK_AKTIF_VERSIYON` (opsiyonel) | api/worker | Aktif KEK sürüm no (rotasyon; yoksa en yüksek `_V{n}`) |
 | `TURNSTILE_SECRET_KEY` | api | Cloudflare Turnstile server doğrulama (siteverify) — Randevu public POST bot koruması (**secret**) |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | web | Turnstile widget site key (public — sır değil; firma web sitesine gömülür) |
 | `R2_*` (account, bucket, key, secret, public_base) | api/worker | Cloudflare R2 |
-| `MAIL_WEBHOOK_URL` / `MAIL_WEBHOOK_SECRET` | worker | `{to,email,subject,html}` POST + HMAC imza (`x-kodbox-signature`) |
+| `MAIL_WEBHOOK_URL` / `MAIL_WEBHOOK_SECRET` | worker | `{to,email,subject,html}` POST + HMAC imza (`x-carsi-signature`) |
 | `MAIL_WEBHOOK_AUTH_HEADER` / `MAIL_WEBHOOK_AUTH_VALUE` | worker | Opsiyonel: alıcı webhook statik header auth (ör. n8n "Header Auth") istiyorsa header adı+değeri; ikisi de set ise isteğe eklenir |
 | `TELEGRAM_*` (opsiyonel) | worker | DB'deki `integration_setting` öncelikli |
 | `VAPID_PUBLIC_KEY` | api/worker | Web Push VAPID public anahtar |
 | `VAPID_PRIVATE_KEY` | api/worker | Web Push VAPID private anahtar (**secret**, koda gömülmez) |
 | `VAPID_SUBJECT` | api/worker | `mailto:` iletişim adresi (web-push spesifikasyonu gereği) |
 | `SENTRY_DSN` | api/web | |
-| `APP_DOMAIN` (`kodbox.com.tr`) / `PANEL_HOST` (`my.kodbox.com.tr`) | hepsi | Host çözümleme |
+| `APP_DOMAIN` (`example.com`) / `PANEL_HOST` (`my.example.com`) | hepsi | Host çözümleme |
 | `NEXT_PUBLIC_API_BASE` / `NEXT_PUBLIC_SOCKET_URL` / `NEXT_PUBLIC_R2_PUBLIC_BASE` | web | |
 | `NEXT_PUBLIC_N8N_API_BASE` | web | Randevu **n8n** API'sinin iç-ağ base URL'i (ör. `http://<api-servis-adı>:3001/api/v1`) — API dokümanları sayfasında n8n yüzeyi için gösterilir (§5.1). Sır değil (iç Docker adı). Boşsa doküman "yapılandırılmadı" uyarısı verir; public adrese düşmez |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | web | İstemci `PushManager.subscribe` için public anahtar (public — sır değil) |
@@ -90,13 +90,13 @@ pnpm dev                        # turbo: api + web + worker watch
 
 | Host | Hedef |
 |---|---|
-| `kodbox.com.tr` | Tanıtım sitesi (ayrı proje) |
-| `my.kodbox.com.tr` | Web (panel) |
-| `*.kodbox.com.tr` | Web (misafir; `{slug}.` host'tan firma) |
-| `api.kodbox.com.tr` | API (veya web ile aynı origin altında `/api`) |
+| `example.com` | Tanıtım sitesi (ayrı proje) |
+| `my.example.com` | Web (panel) |
+| `*.example.com` | Web (misafir; `{slug}.` host'tan firma) |
+| `api.example.com` | API (veya web ile aynı origin altında `/api`) |
 
-- **Wildcard DNS:** `*.kodbox.com.tr` → sunucu IP (A/AAAA). `my` ve `api` ayrıca tanımlı.
-- **Wildcard TLS:** `*.kodbox.com.tr` sertifikası **DNS-01 challenge** ile (Cloudflare API token). Coolify/Traefik Let's Encrypt DNS-01 ile yeniler. Yeni firma subdomain'i otomatik kapsanır (ek iş yok).
+- **Wildcard DNS:** `*.example.com` → sunucu IP (A/AAAA). `my` ve `api` ayrıca tanımlı.
+- **Wildcard TLS:** `*.example.com` sertifikası **DNS-01 challenge** ile (Cloudflare API token). Coolify/Traefik Let's Encrypt DNS-01 ile yeniler. Yeni firma subdomain'i otomatik kapsanır (ek iş yok).
 - **Yasaklı subdomain listesi** uygulamada zorlanır (BACKEND slug-kontrol): `my, admin, api, www, app, static, cdn, mail` (SCHEMA/PRD).
 - **İleri-dönük özel domain (v1 dışı):** firma `menu.banukafe.com` → CNAME; Coolify'a domain eklenir + `firma_domain` eşleştirmesi; middleware host'tan çözer (mimari değişmez). **Not:** `firma_domain` tablosu v1 şemasında **tanımlı değildir** (bkz. prd.md Kapsam Dışı, SCHEMA.md); bu adım yalnızca özel domain özelliği açıldığında devreye girer.
 
@@ -105,7 +105,7 @@ pnpm dev                        # turbo: api + web + worker watch
 ## 5. Coolify Dağıtımı
 
 - **Üç kaynak (resource):** `api` (HTTP+WS), `web` (Next), `worker` (komut: BullMQ consumer). Aynı repo, farklı build/start.
-- **Domainler:** `web`'e `my.kodbox.com.tr` + `*.kodbox.com.tr`; `api`'ye `api.kodbox.com.tr`.
+- **Domainler:** `web`'e `my.example.com` + `*.example.com`; `api`'ye `api.example.com`.
 - **Migration:** deploy adımında `prisma migrate deploy` (release komutu) — uygulama başlamadan şema güncel.
 - **Sağlık kontrolü:** `/health` (api), Next health (web). Coolify health check + otomatik restart.
 - **WebSocket:** Traefik sticky/upgrade ayarı; Socket.io Redis adapter çoklu-instance için.
@@ -122,7 +122,7 @@ pnpm dev                        # turbo: api + web + worker watch
 
 **1. Ortak ağ.** `api` ve `n8n` servisleri aynı Coolify/Docker ağına bağlanır (Coolify → resource → *Connect to predefined network* / *Networks*).
 
-**2. n8n yönlendirmesi.** n8n'deki HTTP Request node'larının base URL'i `https://api.kodbox.com.tr/...` yerine **iç servis adı** olur:
+**2. n8n yönlendirmesi.** n8n'deki HTTP Request node'larının base URL'i `https://api.example.com/...` yerine **iç servis adı** olur:
 ```
 http://<api-servis-adı>:3001/api/v1/n8n/randevu/...
 ```
@@ -130,7 +130,7 @@ http://<api-servis-adı>:3001/api/v1/n8n/randevu/...
 
 **3. Public router'da path bloğu (Traefik).** `api` resource'una, ana router'dan **daha yüksek öncelikli** bir deny-router eklenir (Coolify → `api` → *Custom Traefik Labels*):
 ```
-traefik.http.routers.n8n-deny.rule=Host(`api.kodbox.com.tr`) && PathPrefix(`/api/v1/n8n`)
+traefik.http.routers.n8n-deny.rule=Host(`api.example.com`) && PathPrefix(`/api/v1/n8n`)
 traefik.http.routers.n8n-deny.priority=100
 traefik.http.routers.n8n-deny.entrypoints=https
 traefik.http.routers.n8n-deny.middlewares=n8n-deny-mw
@@ -140,7 +140,7 @@ traefik.http.middlewares.n8n-deny-mw.ipallowlist.sourcerange=127.0.0.1/32
 Alternatif: ana router kuralını `... && !PathPrefix(`/api/v1/n8n`)` yapmak (public'te 404). Ancak Coolify auto-label'ı ezebileceğinden ek **deny-router** daha dayanıklıdır.
 
 **4. Doğrulama (deploy sonrası — şart).**
-- **Dışarıdan:** `curl -i https://api.kodbox.com.tr/api/v1/n8n/randevu/musait-gunler` → **403/404** (erişilemez olmalı).
+- **Dışarıdan:** `curl -i https://api.example.com/api/v1/n8n/randevu/musait-gunler` → **403/404** (erişilemez olmalı).
 - **İçeriden** (n8n test workflow, iç URL): geçerli `nk_` anahtarıyla **200**, anahtarsız **401** → erişilebilir olmalı.
 - Bu iki test geçmeden kapı "kapandı" sayılmaz.
 

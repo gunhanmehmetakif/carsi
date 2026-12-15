@@ -256,7 +256,7 @@ export class AyarlarService {
       const res = await fetch(url, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ chat_id: chatId, text: "[Kodbox TEST] Telegram bağlantısı başarıyla doğrulandı." }),
+        body: JSON.stringify({ chat_id: chatId, text: "[Çarşı TEST] Telegram bağlantısı başarıyla doğrulandı." }),
       });
 
       if (res.ok) {
@@ -293,7 +293,7 @@ export class AyarlarService {
         variables: {
           severity: "info",
           kaynak: "test",
-          mesaj: "Bu bir Kodbox test e-postasıdır. Entegrasyon başarıyla doğrulandı.",
+          mesaj: "Bu bir Çarşı test e-postasıdır. Entegrasyon başarıyla doğrulandı.",
         },
         tenantId: null,
       });

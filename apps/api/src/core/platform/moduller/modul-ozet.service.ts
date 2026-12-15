@@ -10,7 +10,7 @@
  * yazılır (MODULE-STANDARD §1.3 — bypass yalnız loglu bağlamda).
  */
 import { Inject, Injectable } from "@nestjs/common";
-import type { ModulOzetDto, ModulOzetProvider } from "@kodbox/module-contract";
+import type { ModulOzetDto, ModulOzetProvider } from "@carsi/module-contract";
 import { AuditService } from "../../../common/audit.service";
 import { MODUL_OZET_PROVIDERS } from "./moduller.tokens";
 

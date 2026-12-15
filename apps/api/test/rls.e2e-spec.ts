@@ -3,8 +3,8 @@
  * "Bu üç test geçmeden Faz 1'e geçilmez."
  *
  * GERÇEK Postgres ile çalışır (mock değil). İki bağlantı:
- *   - base  (DATABASE_URL)        → RLS'e tabi app rolü (kodbox_app)
- *   - admin (DATABASE_URL_ADMIN)  → BYPASSRLS rolü (kodbox_admin)
+ *   - base  (DATABASE_URL)        → RLS'e tabi app rolü (carsi_app)
+ *   - admin (DATABASE_URL_ADMIN)  → BYPASSRLS rolü (carsi_admin)
  *
  * A) İki farklı tenant_id ile EŞZAMANLI istek → connection pool sızıntısı yok.
  * B) app.tenant_id set edilmeden sorgu → 0 satır (fail-closed); INSERT WITH CHECK reddedilir.

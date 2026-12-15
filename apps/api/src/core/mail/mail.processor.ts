@@ -67,9 +67,9 @@ export class MailProcessor implements OnModuleInit, OnModuleDestroy {
     try {
       const headers: Record<string, string> = {
         "content-type": "application/json",
-        "x-kodbox-signature": signature,
+        "x-carsi-signature": signature,
         // Ayırt edici UA — log'da tanımayı ve gerekiyorsa WAF allowlist'i kolaylaştırır.
-        "user-agent": "Kodbox-Mailer/1.0",
+        "user-agent": "Çarşı-Mailer/1.0",
       };
       // n8n "Header Auth" gibi statik header kimlik doğrulaması için: kanal
       // header adı+değeri env'den gelir (n8n credential ile birebir aynı olmalı).

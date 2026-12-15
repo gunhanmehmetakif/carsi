@@ -32,4 +32,4 @@ CREATE POLICY tenant_isolation ON "qr_menu_ayarlari"
   USING      ("tenant_id" = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
   WITH CHECK ("tenant_id" = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
 
-GRANT ALL ON TABLE "qr_menu_ayarlari" TO kodbox_admin;
+GRANT ALL ON TABLE "qr_menu_ayarlari" TO carsi_admin;

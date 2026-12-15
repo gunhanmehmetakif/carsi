@@ -1,6 +1,6 @@
 /**
  * TR il/ilçe statik veri — cascading il→ilçe select için (MODULE-STANDARD §1.10).
- * Kaynak: eski bul.kodbox.com.tr panelinin üretimde kullanılmış cities.json'ı
+ * Kaynak: eski müşteri bulucu panelinin üretimde kullanılmış cities.json'ı
  * (backend'deki apps/api/src/modules/musteri-bulma/data/tr-konumlar.json ile
  * birebir aynı dosya — koordinat verisi uydurulmamıştır).
  *

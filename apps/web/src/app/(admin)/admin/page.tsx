@@ -29,7 +29,7 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { firmalarApi, auditLogApi, copKutusuApi } from '@/lib/api/endpoints';
 import { queryKeys } from '@/lib/query/keys';
 import { useRealtime } from '@/lib/realtime';
-import type { AuditLogDto } from '@kodbox/shared-types';
+import type { AuditLogDto } from '@carsi/shared-types';
 
 interface SistemUyarisi {
   id: string;

@@ -1,4 +1,4 @@
-# Kodbox — Modül Standardı, Checklist & Şablon (MODULE-STANDARD.md)
+# Çarşı — Modül Standardı, Checklist & Şablon (MODULE-STANDARD.md)
 
 > Sürüm: 1.9 · Tarih: 2026-08-11 · Durum: Onay için taslak
 >
@@ -131,7 +131,7 @@ Entitlement ∩ Grant kesişiminin **üstünde**, firmanın o modüldeki durumu 
 | `donduruldu` | **Salt-okunur.** Okuma capability'leri geçer, **yazma capability'leri 403**. Kullanıcı hub'ı ve okuma sayfalarını görür; yazma butonları UI'da hiç basılmaz. |
 | `gizli` / `silindi` | **Tam kapalı.** Modülün hiçbir capability'si geçmez; capability'ler `/me/abilities` listesinden **düşürülür** → modül sidebar'da hiç görünmez, hub 403 verir. |
 
-**Okuma/yazma ayrımı** `@kodbox/capability`de tek yerde durur (`yazmaCapabilityMi`) — API ve web aynı kuralı kullanır, drift olmaz:
+**Okuma/yazma ayrımı** `@carsi/capability`de tek yerde durur (`yazmaCapabilityMi`) — API ve web aynı kuralı kullanır, drift olmaz:
 - **Okuma:** `goruntule`, `disari_aktar` (dondurulmuş firma bile kendi verisini dışa aktarabilmelidir — veri taşınabilirliği).
 - **Yazma:** `olustur`, `duzenle`, `sil`, `yonet`, `istek` — ve **listede olmayan her aksiyon** (fail-closed: yeni bir aksiyon eklendiğinde varsayılan olarak kısıtlı tarafta kalır).
 
@@ -217,7 +217,7 @@ Bir modülün katmanlara göre **farklı** string'i olur; bunlar karıştırılm
 
 `/admin/moduller/[modulId]` detay ekranı, bir modülün manifest'ini (kimlik, capability, tablo) değil, **operasyonel verisini** gösterir: "şu ne kadar oldu" (istatistik) ve "nerede ne oldu" (son hareket). Bu veri modülden modüle tamamen farklıdır — bu yüzden **tek bir standart sözleşme** ile self-register edilir; core hiçbir modülü isimle bilmez (cross-module gate deseninin — §1.6 — birebir aynısı: injection token + self-register).
 
-**Sözleşme** (`@kodbox/module-contract`):
+**Sözleşme** (`@carsi/module-contract`):
 ```ts
 interface ModulOzetIstatistik {
   etiket: string;                          // "Bugünkü garson çağrısı"
@@ -289,7 +289,7 @@ söz konusudur.
 gerekmez. Modül, ayarlarını manifestinde **veri olarak** ilan eder; admin formu bu ilandan
 otomatik üretilir; değerler tek bir jenerik kolonda saklanır.
 
-Sözleşme (`@kodbox/module-contract`):
+Sözleşme (`@carsi/module-contract`):
 ```ts
 interface ModulAyarAlani {
   key: string;                         // "urunLimiti" — ayarlar objesindeki anahtar
@@ -496,7 +496,7 @@ Bu yüzden **açıkça ilan edilir** ve **boot'ta doğrulanır**
 Bu, §1.13'teki tire/alt-çizgi hatasının doğurduğu tuzağın (manifest'te sorunsuz görünür,
 yalnız kullanımda patlar) tekrarını önlemek içindir.
 
-**Nabız sözleşmesi** (`@kodbox/module-contract`) — §1.14/§1.16'nın **tenant ölçekli üçüncü
+**Nabız sözleşmesi** (`@carsi/module-contract`) — §1.14/§1.16'nın **tenant ölçekli üçüncü
 ikizi**:
 ```ts
 interface ModulNabizIstatistik {
@@ -575,7 +575,7 @@ modelini değil. Bu, §1.14/§1.16/§1.17'nin "jenerik depolama" ilkesinden **bi
 sapmadır**: oralarda değer tipleri (sayı/switch/metin) sonsuz çeşitlilikte değildir ve tek
 bir jsonb şemasına sığar; API-key modelleri sığmaz.
 
-**Sözleşme** (`@kodbox/module-contract`):
+**Sözleşme** (`@carsi/module-contract`):
 ```ts
 interface ModulApiTanimi {
   id: string;                 // modül içinde benzersiz, örn. "public"
@@ -644,7 +644,7 @@ beklenmez.
 **Neden §1.15 yetmiyor:** `ayarSemasi` statik alanlar üretir (`sayi`/`switch`/`metin`). Bağlantı
 ise iki aşamalıdır ve ikinci aşama **canlıdır**:
 
-1. **Kimlik kaynağı** seçilir — "kimin hesabı": platformun (KodBox'ın) hesabı mı, firmanın kendi
+1. **Kimlik kaynağı** seçilir — "kimin hesabı": platformun (Çarşı'nın) hesabı mı, firmanın kendi
    hesabı mı. Firmanın kendi hesabıysa süper admin o hesabın kimlik alanlarını girer.
 2. **Seçenek** seçilir — o kimlikle sağlayıcıdan **o an çekilen** listeden (örn. hesaba bağlı
    telefon numaraları) biri işaretlenir.
@@ -658,7 +658,7 @@ hardcode `modulId === 'randevu'` bloğu vardı ve sözleşme değildi).
 duyacağı "OAuth refresh token + scope" veya "SMTP kimliği" modeliyle aynı olmak zorunda değildir.
 Core yalnız ortak **davranışı** (kaynak seç → listele → bağla → kaldır → durum) standartlaştırır.
 
-**Sözleşme** (`@kodbox/module-contract`):
+**Sözleşme** (`@carsi/module-contract`):
 ```ts
 /** Kimlik kaynağı — "kimin hesabı". */
 interface ModulBaglantiKimlikAlani {
@@ -668,7 +668,7 @@ interface ModulBaglantiKimlikAlani {
 }
 interface ModulBaglantiKaynagi {
   id: string;                  // "platform" | "firma"
-  ad: string;                  // "KodBox Hesabı" / "Firmanın Kendi Hesabı"
+  ad: string;                  // "Çarşı Hesabı" / "Firmanın Kendi Hesabı"
   aciklama?: string;
   /** Boş/yoksa: platform kimliği kullanılır, süper adminden hiçbir şey istenmez. */
   kimlikAlanlari?: ModulBaglantiKimlikAlani[];
@@ -1092,7 +1092,7 @@ firmaModulBaglantilar: [
   {
     id: "<baglanti>", ad: "<Görünen Ad>", icOzellik: "<modul>.<kanal>", secimEtiketi: "<Seçim>",
     kaynaklar: [
-      { id: "platform", ad: "KodBox Hesabı" },                    // kimlikAlanlari YOK → platform kimliği
+      { id: "platform", ad: "Çarşı Hesabı" },                    // kimlikAlanlari YOK → platform kimliği
       { id: "firma",    ad: "Firmanın Kendi Hesabı", kimlikAlanlari: [
           { key: "hesapId",     ad: "Hesap ID",     tip: "metin",  zorunlu: true },
           { key: "erisimToken", ad: "Erişim Token", tip: "sifre",  zorunlu: true },

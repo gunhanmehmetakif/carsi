@@ -12,7 +12,7 @@
  * `originlerGuncelle` yalnız "public" için geçerlidir (n8n `originDestekli:false`).
  */
 import { Injectable } from "@nestjs/common";
-import type { ModulApiKeyDurum, ModulApiProvider } from "@kodbox/module-contract";
+import type { ModulApiKeyDurum, ModulApiProvider } from "@carsi/module-contract";
 import { RandevuService } from "./randevu.service";
 
 @Injectable()

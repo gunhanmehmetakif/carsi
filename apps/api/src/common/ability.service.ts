@@ -6,7 +6,7 @@ import {
   grantsAnyUnder,
   modulIdOf,
   yazmaCapabilityMi,
-} from "@kodbox/capability";
+} from "@carsi/capability";
 import type { CurrentUser } from "./decorators/current-user.decorator";
 
 /**
@@ -23,7 +23,7 @@ import type { CurrentUser } from "./decorators/current-user.decorator";
  *   - tenant_admin    → getEffectiveCapabilities: entitlement'lar aynen,
  *                       can: yalnız entitlement kontrolü (grant'a bakılmaz)
  *   - tenant_user     → entitlement ve grant forCurrentTenant() ile okunur
- *                       (RLS korumalı), @kodbox/capability'nin `can()` ile kesişim
+ *                       (RLS korumalı), @carsi/capability'nin `can()` ile kesişim
  *
  * ÜÇÜNCÜ KAPI — modül durumu (MODULE-STANDARD §1.4):
  * Entitlement ∩ Grant kesişiminin ÜSTÜNDE, firmanın o modüldeki `tenant_module.durum`u
@@ -204,7 +204,7 @@ export class AbilityService {
    * salt-okunur görünmelidir.
    *
    * `grantsAnyUnder` kullanılır çünkü joker YÖN önemlidir: elimizde somut
-   * ability'ler var, aradığımız ise `qr.*` gibi bir pattern (bkz. @kodbox/capability).
+   * ability'ler var, aradığımız ise `qr.*` gibi bir pattern (bkz. @carsi/capability).
    */
   async hasModul(user: CurrentUser, modulId: string): Promise<boolean> {
     if (user.role === "platform_admin") {

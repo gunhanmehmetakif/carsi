@@ -12,7 +12,7 @@
  * tabi değildir, o yüzden "musteri-bulma" tireli kalabilir.
  *
  * SerpAPI (google_maps) ile Google Maps'te işletme arar, web sitesinden e-posta/
- * telefon/sosyal medya zenginleştirmesi yapar (eski n8n tabanlı bul.kodbox.com.tr
+ * telefon/sosyal medya zenginleştirmesi yapar (eski n8n tabanlı müşteri bulucu
  * panelinin native BullMQ worker'a taşınmış hali).
  *
  * Kota (§1.17): aylikIstekKotasi — kaynak="sayac", birim = SerpAPI İSTEĞİ (sayfa
@@ -21,7 +21,7 @@
  * otomatik sayar. Platform tavanı = SerpAPI hesabının aylık limiti (super_admin
  * /admin/moduller/musteri-bulma'da girer).
  */
-import type { ModuleManifest } from "@kodbox/module-contract";
+import type { ModuleManifest } from "@carsi/module-contract";
 import { MusteriBulmaEvents } from "./events";
 
 export const manifest: ModuleManifest = {

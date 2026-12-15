@@ -12,7 +12,7 @@
  * bağımsız çalıştırılabilir bir kapı olarak yazıldı; CI kurulduğunda doğrudan
  * bir adım olarak eklenir.
  *
- * Çalıştırma: pnpm --filter @kodbox/api check:hassas-alan
+ * Çalıştırma: pnpm --filter @carsi/api check:hassas-alan
  * Çıkış kodu: 0 = tüm hassasAlanlar migration'da doğrulandı; 1 = en az bir eksik/hatalı.
  */
 import { readFileSync, readdirSync } from "node:fs";

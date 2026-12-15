@@ -1,7 +1,7 @@
 /**
  * backfill-tenant-dek — mevcut firmalara DEK üretir (SECURITY.md §13).
  *
- *   pnpm --filter @kodbox/api exec ts-node -P tsconfig.json src/cli/backfill-tenant-dek.ts
+ *   pnpm --filter @carsi/api exec ts-node -P tsconfig.json src/cli/backfill-tenant-dek.ts
  *
  * Kripto altyapısı eklenmeden ÖNCE var olan firmaların DEK'i yoktur. `CryptoService`
  * ilk PII kullanımında zaten lazy-create yapar (yani bu script şart değil), ama:
@@ -28,7 +28,7 @@ async function main(): Promise<void> {
   const logger = new Logger("backfill-tenant-dek");
 
   // Sadece servisleri ayağa kaldır (HTTP dinleme yok). AppModule boot'unda
-  // EnvKekProvider da yüklenir → KODBOX_KEK_V1 yoksa burada da fail-fast.
+  // EnvKekProvider da yüklenir → CARSI_KEK_V1 yoksa burada da fail-fast.
   const app = await NestFactory.createApplicationContext(AppModule, {
     logger: ["error", "warn", "log"],
   });

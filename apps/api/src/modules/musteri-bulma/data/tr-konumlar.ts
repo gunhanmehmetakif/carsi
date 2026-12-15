@@ -1,8 +1,8 @@
 /**
  * TR il/ilçe + lat/lng statik veri (MODULE-STANDARD §1.10 — server konum doğrulama).
  *
- * Kaynak: eski bul.kodbox.com.tr panelinin üretimde kullanılmış cities.json'ı
- * (C:/Users/MehmetAkif/projeler/bul.kodbox.com.tr/public/cities.json) — uyarlanmıştır,
+ * Kaynak: eski müşteri bulucu panelinin üretimde kullanılmış cities.json'ı
+ * (public/cities.json) — uyarlanmıştır,
  * yeniden üretilmemiştir (koordinat verisi uydurulmaz).
  *
  * Server, client'tan çıplak lat/lng KABUL ETMEZ: yalnız il+ilçe slug'ı alır, koordinatı

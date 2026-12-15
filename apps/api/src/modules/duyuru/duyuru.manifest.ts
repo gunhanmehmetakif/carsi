@@ -9,10 +9,10 @@
  * Kapı: aktifDuyurulariGetir(tenantId) — QR modülü misafir menüsü kullanır.
  *
  * Not: ModuleManifest tipi core/modules/registered-modules.ts'te yerel kopya olarak
- * tanımlı (circular import önlemek için @kodbox/module-contract doğrudan import edilmez).
+ * tanımlı (circular import önlemek için @carsi/module-contract doğrudan import edilmez).
  * Şekil registered-modules.ts'teki ModuleManifest[] atamasında doğrulanır.
  */
-import type { ModuleManifest } from "@kodbox/module-contract";
+import type { ModuleManifest } from "@carsi/module-contract";
 
 export const manifest: ModuleManifest = {
   id: "duyuru",

@@ -21,7 +21,7 @@
  */
 import { Injectable, Optional } from "@nestjs/common";
 import { createHash, randomBytes } from "node:crypto";
-import { anyMatch } from "@kodbox/capability";
+import { anyMatch } from "@carsi/capability";
 import { PrismaService } from "../../core/prisma/prisma.service";
 import { RandevuPublicRedisService } from "./public/randevu-public-redis.service";
 import { CryptoService } from "../../core/crypto/crypto.service";

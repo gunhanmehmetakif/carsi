@@ -1,5 +1,5 @@
 /**
- * @kodbox/capability — birim testleri (SCHEMA.md §2.5 örnekleri)
+ * @carsi/capability — birim testleri (SCHEMA.md §2.5 örnekleri)
  *
  * API jest konfigürasyonu ile de koşulabilir (standart export; ts-jest).
  */

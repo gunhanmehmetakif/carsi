@@ -1,9 +1,9 @@
 /**
  * Host → tenant tek çözümleme mekanizması (prd.md "Frontend Mimari", FRONTEND.md §4.3).
  *
- *   my.kodbox.com.tr            → panel  (firma JWT'den; /admin = platform)
- *   qr.kodbox.com.tr/{slug}/... → misafir (firma PATH'ten; auth aranmaz)
- *   kodbox.com.tr (apex/www)    → apex   (tanıtım — ayrı proje; burada placeholder)
+ *   my.example.com            → panel  (firma JWT'den; /admin = platform)
+ *   qr.example.com/{slug}/... → misafir (firma PATH'ten; auth aranmaz)
+ *   example.com (apex/www)    → apex   (tanıtım — ayrı proje; burada placeholder)
  *
  * Misafir yüzeyi tek proxy'li subdomain'dedir (qr.); firma slug'ı subdomain'den
  * DEĞİL, path'in ilk segmentinden çözülür → `slugFromGuestPath`. Böylece Cloudflare
@@ -20,7 +20,7 @@ export interface HostResolution {
   slug?: string;
 }
 
-const APP_DOMAIN = process.env.NEXT_PUBLIC_APP_DOMAIN ?? "kodbox.com.tr";
+const APP_DOMAIN = process.env.NEXT_PUBLIC_APP_DOMAIN ?? "example.com";
 
 const PANEL_LABELS = new Set(["my"]);
 /** Misafir yüzeyi label'ı — slug subdomain'den DEĞİL, path'ten çözülür. */
@@ -33,7 +33,7 @@ export function resolveHost(rawHost: string | null | undefined): HostResolution 
   // Port'u at, küçük harfe indir.
   const host = rawHost.split(":")[0].toLowerCase().trim();
 
-  // Apex kök (kodbox.com.tr / www) veya düz localhost → panel'e yönlendir kabul et.
+  // Apex kök (example.com / www) veya düz localhost → panel'e yönlendir kabul et.
   if (host === APP_DOMAIN || host === `www.${APP_DOMAIN}`) {
     return { kind: "apex" };
   }
@@ -49,7 +49,7 @@ export function resolveHost(rawHost: string | null | undefined): HostResolution 
     return { kind: "panel" };
   }
   if (GUEST_LABELS.has(label)) {
-    // qr.kodbox.com.tr / qr.localhost / qr.lvh.me — slug path'ten çözülür.
+    // qr.example.com / qr.localhost / qr.lvh.me — slug path'ten çözülür.
     return { kind: "guest" };
   }
 

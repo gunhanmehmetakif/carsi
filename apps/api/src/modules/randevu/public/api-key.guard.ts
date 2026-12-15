@@ -21,7 +21,7 @@
 import { CanActivate, ExecutionContext, Injectable, Optional } from "@nestjs/common";
 import { createHash } from "node:crypto";
 import type { Request } from "express";
-import { anyMatch } from "@kodbox/capability";
+import { anyMatch } from "@carsi/capability";
 import { PrismaService } from "../../../core/prisma/prisma.service";
 import { AuditService } from "../../../common/audit.service";
 import { AppError } from "../../../common/errors";

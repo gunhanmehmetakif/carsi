@@ -1,4 +1,4 @@
-# KodBox — Tasarım Sistemi (DESIGN.md)
+# Çarşı — Tasarım Sistemi (DESIGN.md)
 
 Çok-kiracılı (multi-tenant) B2B SaaS platformu için iki katmanlı tasarım sistemi.
 
@@ -20,7 +20,7 @@
 | **Amaç** | Kurumsal, tutarlı yönetim deneyimi | Firmanın markasını taşıyan ürün yüzü |
 | **Özelleştirme** | **Yok.** Tüm firmalar aynı çekirdeği görür (bilinçli ürün kararı) | **Sınırlı.** Sadece izinli token'lar |
 | **Tema** | Light + Dark | Light (varsayılan); dark opsiyoneli firma tema token'ından türetilir |
-| **Marka** | Yalnızca KodBox | Yalnızca firma (logo + renk) |
+| **Marka** | Yalnızca Çarşı | Yalnızca firma (logo + renk) |
 
 ### 1.2 Token mimarisi — neyin sabit, neyin override edilebilir olduğu
 
@@ -432,7 +432,7 @@ Misafirin gördüğü ekran. Her bileşende **hangi parçanın `--brand-*` token
 | Yükseklik (44px min), köşe (`--radius-sm`), padding, font/ağırlık | 🔒 **Sabit** |
 | Yükleniyor/başarı durumu animasyonu | 🔒 Sabit davranış |
 
-> **Özet kural:** Tenant yüzünde renk firmanın; **boyut, boşluk, köşe, tipografi yapısı, kontrast ve hit-target (≥44px) her zaman KodBox'ın** — firma bunları bozamaz.
+> **Özet kural:** Tenant yüzünde renk firmanın; **boyut, boşluk, köşe, tipografi yapısı, kontrast ve hit-target (≥44px) her zaman Çarşı'nın** — firma bunları bozamaz.
 
 ---
 
@@ -460,7 +460,7 @@ Her iki katman WCAG 2.1 AA hedefler: normal metin ≥4.5:1, büyük metin (≥18
 ## 11. Ton Notu
 
 **Core panel — "kurumsal, güvenilir, gösterişsiz ama modern":**
-KodBox paneli işini sessizce yapan bir araçtır; dikkat kendine değil veriye gider. Nötr zeminler ve tek bir marka mavisi vurgu, üç kullanıcı tipinin de aynı sakin, öngörülebilir ve profesyonel deneyimi yaşamasını sağlar. Modernlik gradient ya da süslemeyle değil; net tipografi, ölçülü boşluk ve tutarlı bileşenlerle gelir.
+Çarşı paneli işini sessizce yapan bir araçtır; dikkat kendine değil veriye gider. Nötr zeminler ve tek bir marka mavisi vurgu, üç kullanıcı tipinin de aynı sakin, öngörülebilir ve profesyonel deneyimi yaşamasını sağlar. Modernlik gradient ya da süslemeyle değil; net tipografi, ölçülü boşluk ve tutarlı bileşenlerle gelir.
 
-**Tenant-branded yüz — "firmanın atmosferi + KodBox'ın standardı":**
-Misafir gördüğü ekranda kafenin, kliniğin ya da mağazanın kendi sıcaklığını hissetmeli — renk ve logo o markaya ait. Ama deneyimin omurgası (okunabilirlik, hizalama, dokunma hedefleri, kontrast) görünmez biçimde KodBox tarafından garanti edilir. Firma markasını giydirir; KodBox ürünün her zaman çalışır, erişilebilir ve net kalmasını sağlar.
+**Tenant-branded yüz — "firmanın atmosferi + Çarşı'nın standardı":**
+Misafir gördüğü ekranda kafenin, kliniğin ya da mağazanın kendi sıcaklığını hissetmeli — renk ve logo o markaya ait. Ama deneyimin omurgası (okunabilirlik, hizalama, dokunma hedefleri, kontrast) görünmez biçimde Çarşı tarafından garanti edilir. Firma markasını giydirir; Çarşı ürünün her zaman çalışır, erişilebilir ve net kalmasını sağlar.

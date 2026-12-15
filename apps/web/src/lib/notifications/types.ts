@@ -1,6 +1,6 @@
 /**
  * Bildirim tipleri — backend `BildirimOzetDto`/`BildirimListeResult` ile birebir
- * (apps/api/src/core/notifications/notification.service.ts). @kodbox/shared-types'ta
+ * (apps/api/src/core/notifications/notification.service.ts). @carsi/shared-types'ta
  * tanımlı DEĞİL (BACKEND.md §5.5) — qrApi deseninde olduğu gibi modül kendi tipini
  * tanımlar (bkz. FRONTEND.md §4.11/§6.C.7).
  */
@@ -31,7 +31,7 @@ export interface BildirimListeMeta {
 /**
  * Push abonelik istek gövdeleri — backend `PushAboneDto`/`PushAbonelikIptalDto`
  * ile birebir (apps/api/src/core/notifications/push-subscription.service.ts,
- * BACKEND.md §5.5). @kodbox/shared-types'ta tanımlı DEĞİL — bkz. BildirimOzetDto notu.
+ * BACKEND.md §5.5). @carsi/shared-types'ta tanımlı DEĞİL — bkz. BildirimOzetDto notu.
  */
 export interface PushAboneRequestDto {
   endpoint: string;

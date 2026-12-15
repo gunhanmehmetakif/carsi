@@ -31,7 +31,7 @@ import { MusteriBulmaModule } from "./modules/musteri-bulma/musteri-bulma.module
 import { RandevuModule } from "./modules/randevu/randevu.module";
 
 /**
- * AppModule — Kodbox API kök modülü.
+ * AppModule — Çarşı API kök modülü.
  *
  * Modül sırası: CommonModule ilk (global servisler hazır olmalı),
  * ardından çekirdek modüller, son olarak feature modülleri.

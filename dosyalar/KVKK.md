@@ -76,7 +76,7 @@ gerekirse büyük değişikliklere hazırım"* — 2026-08-16).
 - **Durum:** [ ] açık.
 
 ### 4. DPA + veri işleyen açıklaması
-- **Soru:** Firma (veri sorumlusu) ile KodBox (veri işleyen) arasındaki ilişkiyi
+- **Soru:** Firma (veri sorumlusu) ile Çarşı (veri işleyen) arasındaki ilişkiyi
   tanımlayan yazılı veri işleme sözleşmesi (DPA) ve aydınlatma metnindeki veri işleyen
   açıklaması. **Bu hukuki bir belge** — kodla çözülecek bir madde değil.
 - **Not:** `SECURITY.md` §12'de zaten "AÇIK BORÇ" olarak işaretli; şifrelemenin tek

@@ -12,7 +12,7 @@
  */
 import { Inject, Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
-import type { ModulRaporProvider, ModulRaporKpi } from "@kodbox/module-contract";
+import type { ModulRaporProvider, ModulRaporKpi } from "@carsi/module-contract";
 import { PrismaService } from "../../prisma/prisma.service";
 import { AuditService } from "../../../common/audit.service";
 import { notFound } from "../../../common/errors";

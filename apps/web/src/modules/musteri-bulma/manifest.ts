@@ -3,7 +3,7 @@
  * İki sayfa → sidebar'da açılır grup (tip: "grup").
  * API öneki: /musteri-bulma (id="musteri-bulma").
  */
-import type { ModuleManifest } from '@kodbox/module-contract';
+import type { ModuleManifest } from '@carsi/module-contract';
 
 export const musteriBulmaManifest: ModuleManifest = {
   id: 'musteri_bulma',

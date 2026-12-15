@@ -310,7 +310,7 @@ export default function FirmaAyarlarPage() {
                 </Label>
                 <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
                   <span className="shrink-0 text-sm text-core-muted font-mono">
-                    qr.kodbox.com.tr/
+                    qr.example.com/
                   </span>
                   <Input
                     value={firma.slug}

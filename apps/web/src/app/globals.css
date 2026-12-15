@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 /*
-  Kodbox Core token'ları — DESIGN.md §2 (Light/Dark). Hex'ler birebir DESIGN.md'den
+  Çarşı Core token'ları — DESIGN.md §2 (Light/Dark). Hex'ler birebir DESIGN.md'den
   (renk uydurma yok — CLAUDE.md). Yapısal token'lar (boşluk/köşe/tipografi) Tailwind
   config'te. Brand (Katman 2) token'ları misafir yüzeyinde BrandThemeProvider ile
   enjekte edilecek (Faz 3+).

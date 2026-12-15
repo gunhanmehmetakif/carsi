@@ -59,7 +59,7 @@ import { Input } from '@/components/ui/input';
 import { qrApi, firmaApi } from '@/lib/api/endpoints';
 import { queryKeys } from '@/lib/query/keys';
 import { useAbility } from '@/lib/ability';
-import type { FirmaProfilDto } from '@kodbox/shared-types';
+import type { FirmaProfilDto } from '@carsi/shared-types';
 
 // ── Tipler ───────────────────────────────────────────────────────────────────
 
@@ -85,8 +85,8 @@ type MasaForm = z.infer<typeof masaSchema>;
 // ── Sabitler ─────────────────────────────────────────────────────────────────
 
 const APP_DOMAIN =
-  process.env.NEXT_PUBLIC_APP_DOMAIN ?? 'kodbox.com.tr';
-// Yerelde qr.kodbox.com.tr'ye erişilemediği için override edilebilir
+  process.env.NEXT_PUBLIC_APP_DOMAIN ?? 'example.com';
+// Yerelde qr.example.com'ye erişilemediği için override edilebilir
 // (örn. NEXT_PUBLIC_GUEST_BASE_URL="http://qr.localhost:3000").
 const GUEST_BASE_URL =
   process.env.NEXT_PUBLIC_GUEST_BASE_URL ?? `https://qr.${APP_DOMAIN}`;
