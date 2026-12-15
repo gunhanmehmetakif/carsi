@@ -89,6 +89,8 @@ jobs:
         run: pnpm --filter @carsi/api migrate:deploy
 
       - name: Modül ve şablon seed'i
+        env:
+          NODE_ENV: development
         run: pnpm --filter @carsi/api seed
 
       - name: Şifreleme anahtarı üret (KEK — CI'ya özel, kalıcı değil)
