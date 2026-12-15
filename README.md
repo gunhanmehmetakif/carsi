@@ -8,30 +8,48 @@ Küçük işletmeler için modüler, çok firmalı bir yönetim platformu. Her f
 
 ## Ne işe yarar
 
-Bir kafe QR menüsünü, bir diş kliniği randevularını, bir satış ekibi potansiyel müşteri listesini ayrı ayrı programlarla yönetiyor. Çarşı bunları tek platformda toplar: platform yöneticisi firmayı açar ve hangi modülleri kullanacağını seçer, firma yöneticisi çalışanlarını davet eder, her çalışan yalnız yetkisi olan ekranları görür.
+Bir kafe QR menüsünü, bir diş kliniği randevularını, bir satış ekibi potansiyel müşteri listesini ayrı ayrı programlarla yönetiyor. Çarşı bunları tek platformda toplar. Adı da buradan geliyor: bir çarşıda bütün dükkânlar aynı çatının altındadır ama her birinin kendi kepengi vardır.
 
-Firmalar aynı veritabanını paylaşır ama birbirinin verisini göremez. Bu kural uygulama kodunda değil PostgreSQL'in satır düzeyi güvenliğinde (RLS) uygulanır; kodda bir filtre unutulsa bile başka firmanın satırı dönmez. Telefon gibi kişisel veriler firma başına ayrı anahtarla şifrelenir.
+## Nasıl çalışır
 
-Adı da buradan geliyor: bir çarşıda bütün dükkânlar aynı çatının altındadır ama her birinin kendi kepengi vardır.
+![Platform yöneticisi firmayı açar, firma yöneticisi ekibini davet eder, her çalışan yalnız yetkili olduğu bölümü görür](docs/vitrin/02-nasil.png)
+
+Platform yöneticisi firmayı açar ve hangi modülleri kullanacağını seçer. Firma yöneticisi çalışanlarını davet eder. Her çalışan yalnız yetkisi olan ekranları görür; yetkiler modül ve işlem bazındadır (`randevu.randevu.olustur` gibi).
 
 ## Modüller
 
-![Modüller](docs/vitrin/02-moduller.png)
+### QR Menü
 
-**Randevu.** Haftalık çalışma saatleri (öğle arası dahil), tatil günleri, çalışan ve sebep tanımları, etiketler. Takvim ve gün görünümü, randevu talepleri, onay/ret, tamamlandı/gelmedi işaretleme, gelmeme oranı ve sebep dağılımı raporu. Firmanın kendi web sitesi için API anahtarı ve Cloudflare Turnstile ile korunan herkese açık randevu API'si, n8n otomasyonları için ayrı uçlar. KVKK aydınlatma ve açık rıza metinleri sürümlü saklanır.
+![Masadan menüye, menüden garsona](docs/vitrin/03-qr-menu.png)
 
-**QR Menü.** Kategori ve ürün yönetimi (görsel, fiyat, tükendi durumu), masa başına QR kod (indir/yazdır), misafirin telefonunda açılan menü, masadan garson çağırma (anlık bildirim ve ses).
+Kategori ve ürün yönetimi (görsel, fiyat, tükendi durumu), masa başına QR kod (indir/yazdır), misafirin telefonunda açılan menü, masadan garson çağırma (panelde anlık bildirim ve ses).
 
-**Duyurular.** Taslak/aktif duyurular; aktif olanlar QR menünün üstünde misafire görünür.
+### Randevu
 
-**Müşteri Bulma.** Sektör ve il/ilçe seçilerek Google Maps üzerinden işletme araması (SerpAPI), web sitesinden e-posta, telefon ve sosyal medya hesabı toplama, arama geçmişi, Excel/CSV dışa aktarma, aylık kota.
+![Randevu kendiliğinden takvime düşer](docs/vitrin/04-randevu.png)
+
+Haftalık çalışma saatleri (öğle arası dahil), tatil günleri, çalışan ve sebep tanımları, etiketler. Takvim ve gün görünümü, randevu talepleri, onay/ret, tamamlandı/gelmedi işaretleme, gelmeme oranı ve sebep dağılımı raporu. Firmanın kendi web sitesi için API anahtarı ve Cloudflare Turnstile ile korunan herkese açık randevu API'si, n8n otomasyonları için ayrı uçlar. KVKK aydınlatma ve açık rıza metinleri sürümlü saklanır.
+
+Uygulamanın kendisinden, uydurma veriyle bir kayıt: klinik yöneticisi yarına randevu ekler (sebep, müsait saat, etiket, KVKK onayı), randevu takvime düşer, sonra rapora geçer.
+
+![Randevu ekleme ve rapor](docs/vitrin/anim-randevu.gif)
+
+### Duyurular
+
+Taslak/aktif duyurular; aktif olanlar QR menünün üstünde misafire görünür.
+
+### Müşteri Bulma
+
+Sektör ve il/ilçe seçilerek Google Maps üzerinden işletme araması (SerpAPI), web sitesinden e-posta, telefon ve sosyal medya hesabı toplama, arama geçmişi, Excel/CSV dışa aktarma, aylık kota.
 
 ## Platform
 
-![Firma izolasyonu ve şifreleme](docs/vitrin/05-izolasyon.png)
+![Her firmanın kendi kepengi](docs/vitrin/05-izolasyon.png)
 
-- Üç katman: platform yöneticisi, firma yöneticisi, firma çalışanı; modül ve işlem bazında yetki (`randevu.randevu.olustur` gibi)
-- PostgreSQL RLS ile firma izolasyonu; platform yöneticisi işlemleri ayrı rolle ve audit log'a "RLS bypass" olarak düşer
+Firmalar aynı veritabanını paylaşır ama birbirinin verisini göremez. Bu kural uygulama kodunda değil PostgreSQL'in satır düzeyi güvenliğinde (RLS) uygulanır; kodda bir filtre unutulsa bile başka firmanın satırı dönmez.
+
+- Üç katman: platform yöneticisi, firma yöneticisi, firma çalışanı
+- Platform yöneticisi işlemleri ayrı rolle yapılır ve audit log'a "RLS bypass" olarak düşer
 - Kişisel veriler için zarf şifreleme: firma başına veri anahtarı, ortam değişkenindeki ana anahtarla (KEK) sarılır, sürümlü anahtar döndürme
 - Giriş, dönen yenileme belirteci, iki adımlı doğrulama (TOTP), oturum listesi ve uzaktan kapatma
 - Audit log, çöp kutusu (silinenler süreli saklanır), Web Push ve uygulama içi bildirimler
@@ -40,20 +58,10 @@ Adı da buradan geliyor: bir çarşıda bütün dükkânlar aynı çatının alt
 
 ## Ekranlar
 
-![Randevu](docs/vitrin/03-randevu.png)
-
-### Kullanımda
-
-Klinik yöneticisi giriş yapar, yarına randevu ekler (sebep, müsait saat, etiket, KVKK onayı), randevu takvime düşer, sonra rapora geçer. Uygulamanın kendisinden, uydurma veriyle kaydedildi.
-
-![Randevu ekleme ve rapor](docs/vitrin/anim-randevu.gif)
-
-![QR Menü](docs/vitrin/04-qr-menu.png)
-
 <details>
 <summary>Bütün ekran görüntüleri</summary>
 
-Görüntülerdeki firmalar, kişiler, telefonlar ve e-posta adresleri uydurmadır; menü fotoğrafları yapay zekâ ile üretildi.
+Görüntülerdeki firmalar, kişiler, telefonlar ve e-posta adresleri uydurmadır. Menü fotoğrafları yapay zekâ ile üretildi.
 
 | | |
 |---|---|
